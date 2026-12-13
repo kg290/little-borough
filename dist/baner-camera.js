@@ -1,0 +1,45 @@
+// Bearing in map coordinates (east is zero, positive turns south). The
+// Syngenta entrance is to the left of the road as it leaves the junction.
+const heading=-13*Math.PI/180;
+let cos=Math.cos(heading),sin=Math.sin(heading);
+export let radarRotation=-Math.PI/2-heading,viewTurn=0;
+// Keep the eight bearings shared by ground tiles, picking, steering and radar.
+export function turnStreet(steps){
+  viewTurn=(viewTurn+steps+8)%8;
+  const angle=heading+viewTurn*Math.PI/4;
+  cos=Math.cos(angle);sin=Math.sin(angle);radarRotation=-Math.PI/2-angle;
+}
+export const viewAxes=(east,south)=>[south*cos-east*sin,east*cos+south*sin];
+export const worldAxes=(right,forward)=>[forward*cos-right*sin,forward*sin+right*cos];
+// The original character and cycle art take an isometric facing vector.
+export function spriteDirection(dx,dy){
+  const [right,forward]=viewAxes(dx,dy);
+  return [(right-forward)*Math.SQRT1_2,-(right+forward)*Math.SQRT1_2];
+}
+export function streetDirection(horizontal,vertical){
+  const norm=Math.max(1,Math.hypot(horizontal,vertical));
+  return worldAxes(horizontal/norm,-vertical/norm);
+}
+
+// A level lens with a vertical offset keeps walls upright. Zoom changes
+// the boom length and eye height together, keeping the player's feet framed.
+export function camera(x,y,w,h,zoom,rise=0,ceiling=Infinity,windowSeat=false){
+  const portrait=w<h,center=w/2;
+  const focal=Math.max(w*.56,h*.405);
+  const distance=windowSeat?1.5:22/zoom;
+  const eye=rise+Math.min(ceiling,Math.min(5.8,7.4*h/focal)/zoom);
+  const horizon=windowSeat?h*.425:h*(portrait?.615:.70)-(eye-rise)*focal/distance;
+  const [right,ahead]=viewAxes(x,y),origin=ahead-distance;
+  const far=235,near=Math.max(2,distance*.19);
+  function project(x,y,z=0){
+    const u=y*cos-x*sin-right,d=x*cos+y*sin-origin,scale=focal/Math.max(.1,d);
+    return [center+u*scale,horizon+(eye-z)*scale,d];
+  }
+  function ground(u,v){
+    if(v<=horizon)return null;
+    const d=focal*(eye-rise)/(v-horizon);
+    if(d>far)return null;
+    return worldAxes(right+(u-center)*d/focal,origin+d);
+  }
+  return {w,h,center,eye,rise,focal,horizon,right,origin,distance,far,near,project,ground};
+}

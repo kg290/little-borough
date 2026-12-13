@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#233d36">
+  <meta name="description" content="Walk and cycle through Little Borough, an isometric pixel neighborhood with shops, courtyards, a station and a canal.">
+  <title>Little Borough</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%233c574c' d='M1 8 8 1l7 7v1h-2v6H3V9H1z'/%3E%3Cpath fill='%23c8784e' d='m2 8 6-6 6 6z'/%3E%3Cpath fill='%23ecd39e' d='M5 9h6v5H5z'/%3E%3Cpath fill='%233c574c' d='M8 10h2v5H8z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="preload" href="./art/lookout.png" as="image">
+  <link rel="preload" href="./art/PixelifySans-Medium.ttf" as="font" type="font/ttf" crossorigin>
+</head>
+<body>
+  <main id="player-frame">
+    <div id="stage">
+      <canvas id="world" tabindex="0" role="application" aria-label="Little Borough game world" aria-describedby="instructions">This game uses Canvas 2D.</canvas>
+      <p class="sr-only" id="instructions">Move with WASD or arrows, or tap the ground. E interacts. Press J to punch or K for a knife attack. M opens the map. Escape opens the game menu.</p>
+      <div id="identity">
+        <button id="location" title="Open map (M)" aria-label="Open map" data-art="map"><span id="district"></span></button>
+        <button id="locker" title="Stars and outfits (B)" data-art="star"><span id="balance">0 / 30</span></button>
+      </div>
+      <nav id="tools" aria-label="Quick actions">
+        <button id="runs" title="Street runs (R)" data-art="flag">Runs</button>
+        <button id="wardrobe" title="Stars and outfits (B)" data-art="bag">Outfits</button>
+        <button id="photo" title="Photo mode (C)" data-art="camera">Photo</button>
+        <button id="watch" title="City view (V)" data-art="city">City view</button>
+        <button id="listen" title="Lo-fi rooms (L)" data-art="music">Lo-fi</button>
+      </nav>
+      <div id="race-hud" hidden>
+        <button id="quit-run" aria-label="Pause street run">Ⅱ</button>
+        <div><span id="track-name"></span><span id="split"></span></div>
+        <span id="timer"></span>
+      </div>
+      <output id="countdown" hidden></output>
+      <button id="dash" data-art="bolt" title="Dash (Space)" aria-label="Dash">Dash</button>
+      <div id="tip" role="status" hidden></div>
+      <button id="clock" class="city-glass" title="Time and weather (T)" aria-label="Time and weather" aria-haspopup="dialog">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="7.25"/><path d="M9 4.8V9l3 2"/></svg><span id="clock-label"></span>
+      </button>
+      <button class="menu-trigger" id="menu" title="Game menu (Esc)" aria-label="Game menu" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+      </button>
+      <div id="toast" role="status" aria-live="polite" hidden></div>
+      <button id="prompt" hidden><kbd>E</kbd><span id="prompt-label">Interact</span></button>
+      <div id="combat" role="group" aria-label="Combat" hidden>
+        <output id="opponent" hidden><span></span><i></i><i></i><i></i></output>
+        <button class="city-glass" data-attack="punch" aria-label="Punch" aria-keyshortcuts="J">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" shape-rendering="crispEdges">
+            <path d="M3 5h3V3h4V2h4v2h3v7h-2v3h-2v3H5v-4H3z"/>
+            <path fill="#845136" d="M6 5h1v4H6zm4-2h1v6h-1zm4 1h1v6h-1zM3 9h6v2h3v2H7v-2H3zm2 6h8v2H5z"/>
+          </svg>
+          Punch <kbd>J</kbd>
+        </button>
+        <button class="city-glass" data-attack="knife" aria-label="Knife" aria-keyshortcuts="K">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" shape-rendering="crispEdges">
+            <path fill="#a4c6c5" d="M7 10l7-7 4-1-1 5-6 6z"/>
+            <path fill="#fff7db" d="M9 12l9-10-1 5-6 6z"/>
+            <path d="M5 9l2-2 6 6-2 2-2-2-6 6-2-2 6-6z"/>
+          </svg>
+          Knife <kbd>K</kbd>
+        </button>
+      </div>
+      <div id="touch-controls">
+        <div id="stick" role="group" aria-label="Movement pad"><span></span></div>
+        <div class="touch-actions"><button id="touch-run" aria-pressed="false">Run</button><button id="touch-brake" hidden>Brake</button><button id="touch-use">Use</button></div>
+      </div>
+      <div id="paused-cover" hidden><button id="resume">Resume game</button></div>
+    </div>
+    <dialog id="title-screen" aria-label="Little Borough">
+      <a class="arcade" href="./" style="position:absolute;left:16px;top:14px;padding:9px 16px;text-decoration:none">← Baner</a>
+      <div class="title-menu">
+        <canvas id="logo" width="258" height="94" role="img" aria-label="Little Borough"></canvas>
+        <div class="title-buttons">
+          <button class="arcade primary" id="play" data-art="play" disabled><span>Loading…</span></button>
+          <button class="arcade" id="quick-run" data-art="flag" disabled>Street runs</button>
+          <button class="arcade" id="chill" data-art="music" disabled>Lo-fi rooms</button>
+        </div>
+      </div>
+      <button id="title-sound" class="arcade" aria-pressed="true">Sound on</button>
+    </dialog>
+    <script>document.getElementById('title-screen').showModal()</script>
+    <dialog id="arcade" aria-labelledby="arcade-name">
+      <header><h1 id="arcade-name"></h1><button aria-label="Close" id="arcade-close">×</button></header>
+      <div id="arcade-body"></div>
+    </dialog>
+    <dialog id="time-panel" aria-label="Time and weather">
+      <div class="sheet-head"><strong>Time &amp; weather</strong><button id="time-close" aria-label="Close time controls">×</button></div>
+    </dialog>
+    <dialog id="observer" aria-label="Watch Little Borough">
+      <canvas id="city" tabindex="0" aria-label="Living city. Drag to pan, scroll or pinch to zoom. Choose a building or follow a resident."></canvas>
+      <div id="city-caption" class="city-glass"><div><strong id="city-name">Little Borough</strong><span id="city-detail"></span></div>
+        <button id="city-clear" aria-label="Return to city overview" hidden>×</button>
+      </div>
+      <button id="city-return" class="city-glass" title="Return to your character (V)"><span aria-hidden="true">↩</span> Free roam</button>
+      <output id="city-hover" hidden></output>
+      <div id="room-tabs" class="city-glass" role="group" aria-label="Building levels" hidden></div>
+      <div id="watch-tools">
+        <section id="city-sheet" aria-label="City controls" hidden>
+          <div class="sheet-head"><strong id="sheet-title"></strong><button id="sheet-close" aria-label="Close controls">×</button></div>
+          <div id="places" class="watch-list" hidden></div>
+          <div id="people" hidden>
+            <input id="person-filter" type="search" autocomplete="off" placeholder="Name or occupation" aria-label="Find a resident">
+            <div id="residents" class="watch-list"></div>
+          </div>
+          <div id="sky" hidden>
+            <div class="time-readout"><output id="watch-hour" for="watch-time"></output><span id="time-phase"></span><button id="clock-rate" type="button" title="Change clock speed or stop time">1×</button></div>
+            <input type="range" min="0" max="1439" step="1" id="watch-time" aria-label="Time of day">
+            <div id="time-stops" role="group" aria-label="Jump to a time"></div>
+            <div id="calendar">
+              <button id="previous-day" aria-label="Previous day">‹</button>
+              <output id="watch-day">Day 1</output>
+              <button id="next-day" aria-label="Next day">Next day ›</button>
+            </div>
+            <div id="climate">
+              <label>Weather<select id="watch-weather"><option value="auto">World weather</option><option value="clear">Clear</option><option value="rain">Rain</option></select></label>
+              <label>Season<select id="watch-season"><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></label>
+              <label>Street festival<select id="watch-festival"><option value="auto">Scheduled</option><option value="on">Celebrate now</option><option value="off">Off</option></select></label>
+              <label>Power outage<select id="watch-blackout"><option value="auto">Scheduled</option><option value="off">Off</option></select></label>
+            </div>
+            <p id="evening-info"></p>
+          </div>
+        </section>
+        <div id="city-dock" class="city-glass">
+          <button data-watch="places" aria-expanded="false">Places</button>
+          <button data-watch="people" aria-expanded="false">Follow</button>
+          <button id="city-listen" aria-label="Lo-fi rooms" title="Lo-fi rooms (L)">♫</button>
+          <button data-watch="sky" aria-expanded="false" title="Time, weather and season"><span id="watch-now">Time</span></button>
+          <span class="dock-rule"></span>
+          <button id="city-out" aria-label="Zoom out" class="city-scale">−</button>
+          <button id="city-in" aria-label="Zoom in" class="city-scale">+</button>
+        </div>
+      </div>
+      <section id="studio" aria-label="Lo-fi rooms" hidden>
+        <div id="studio-top">
+          <button class="city-glass" id="radio-back">‹ City view</button>
+          <button class="city-glass" id="radio-return">Free roam</button>
+        </div>
+        <div id="record-player">
+          <section class="city-glass" id="mix-panel" aria-label="Sound levels" hidden>
+            <label>Music<input id="music-level" type="range" min="0" max="100" value="55"></label>
+            <label>Ambience<input id="room-level" type="range" min="0" max="100" value="70"></label>
+          </section>
+          <div class="city-glass" id="radio-bar">
+            <button id="audio-play" title="Play or pause audio (Space)" aria-label="Pause audio"><span></span></button>
+            <div id="record-title">
+              <label for="record-select" id="record-label">Lo-fi rooms</label>
+              <select id="record-select" aria-label="Listening scene">
+                <option value="apartment">Rain at home</option><option value="cafe">Juniper Café</option>
+                <option value="train">Night train</option><option value="city">Borough tour</option>
+              </select>
+            </div>
+            <button id="scene-next" title="Next scene" aria-label="Next scene"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3v14l10-7zM15 3h2v14h-2z"/></svg></button>
+            <button id="mix" aria-label="Sound levels" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 2v16m6-16v16m6-16v16"/><path d="M2 5h4v4H2zm6 7h4v4H8zm6-5h4v4h-4z"/></svg></button>
+          </div>
+        </div>
+      </section>
+    </dialog>
+    <dialog id="device" aria-labelledby="device-name">
+      <header><h2 id="device-name"></h2><button aria-label="Close device">×</button></header>
+      <canvas width="256" height="144" aria-label="Display"></canvas>
+      <p></p><footer></footer>
+    </dialog>
+    <dialog id="panel" aria-labelledby="panel-title">
+      <header class="panel-head"><div><h1 id="panel-title">Little Borough</h1><p id="where"></p></div><button id="close-menu" aria-label="Close menu" title="Resume game">×</button></header>
+      <nav id="tabs" aria-label="Game menu sections">
+        <button data-tab="map">Map</button><button data-tab="notes">Field notes</button><button data-tab="guide">Controls</button><button data-tab="settings">Settings</button>
+      </nav>
+      <div id="panel-body"></div>
+    </dialog>
+    <dialog id="lift-panel" aria-labelledby="lift-title">
+      <header><div><h1 id="lift-title">Elevator</h1><p id="lift-address"></p></div><button type="button" id="leave-lift" aria-label="Leave elevator">×</button></header>
+      <div id="lift-floors" aria-label="Choose a floor"></div>
+    </dialog>
+  </main>
+  <script src="./boot.js"></script>
+</body>
+</html>
