@@ -6,6 +6,7 @@ import {createTraffic} from '../dist/baner-flow.js';
 import {createPaths} from '../dist/baner-path.js';
 import {streetTemplate} from '../dist/baner-life.js';
 import {perimeter,west} from '../dist/baner-forecourt.js';
+import {amarLayout} from '../dist/baner-amar.js';
 import {plazaObstacles} from '../dist/baner-plaza.js';
 import {indexWorld,makeStops,nearby,placesForMap,segment} from '../dist/baner-world.js';
 
@@ -19,6 +20,7 @@ const visible=()=>true;
 
 test('a minute of foot traffic near Amar uses continuous paths clear of walls, buildings and parking',()=>{
   let samples=0,rests=0;
+  const {lane,half}=amarLayout(map.roads);
   const previous=new Map(),paces=new Set();
   const parked=[[9,36],[25,43],[5,58],[-25,-31],[-28.4,-84],[-25.1,-99],[-23.2,-105]];
   for(let frame=0;frame<1200;frame++){
@@ -36,7 +38,11 @@ test('a minute of foot traffic near Amar uses continuous paths clear of walls, b
       assert.ok(paths.canWalk(x,y),'blocked '+road.id+' at '+[x,y]);
       for(const [u,v] of parked)assert.ok(Math.hypot(x-u,y-v)>1.45,'parked vehicle or stall at '+[u,v]);
       assert.ok(Math.abs(Math.hypot(dx,dy)-1)<1e-6);
-      if(road.id===103404832&&y>=-106&&y<=12)assert.ok(x<west(y)-2.4,'scooter stand at '+[x,y]);
+      if(road.id===103404832&&y>=-106&&y<=12){
+        assert.ok(x<west(y)-2.4,'scooter stand at '+[x,y]);
+        const side=Math.sign(x-lane(y)[0]);
+        if(y<=7.1)assert.ok(side*(x-lane(y,side*half(y))[0])>.12,'walking in traffic at '+[x,y]);
+      }
       if(!motion.speed)rests++;
       paces.add(Math.round(motion.speed*10));
     });

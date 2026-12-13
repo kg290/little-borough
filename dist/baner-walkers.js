@@ -1,5 +1,5 @@
 import {clamp,distance,segment} from './baner-world.js';
-import {west} from './baner-forecourt.js';
+import {west,westHalf} from './baner-amar.js';
 import {plazaObstacles} from './baner-plaza.js';
 import {blockObstacles} from './baner-blocks.js';
 
@@ -107,13 +107,17 @@ function pavement(road,at,station,side,offset){
     else width=5.7+(offset-.48)*.43;
   }
   if(amar&&side<0){
-    // Shop side, behind the parked autos then in front of the mobile stalls.
-    if(y< -78)width=4.95;
-    else if(y< -40)width=9.8;
+    // Stay between the kerb and the autos. Follow the taper past the stalls.
+    if(y< -110)width=4.95;
+    else if(y<10)width=westHalf(y-dx*5,road.width)+(y< -78?.65:1.12);
   }
   let east=x-dy*side*width;
   const south=y+dx*side*width;
-  if(amar&&side>0)east=Math.min(east,west(south)-2.96);
+  if(amar&&side>0){
+    // Beyond the last scooter there is room to follow the flared kerb.
+    const stand=3.41-.74*clamp((-south-95)/6,0,1);
+    east=Math.min(east,west(south)-stand);
+  }
   return [east,south];
 }
 

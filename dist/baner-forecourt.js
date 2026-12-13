@@ -11,8 +11,8 @@ import {laneWalls,laneGround} from './baner-sumati-lane.js';
 import {courtWalls,courtGround} from './baner-court.js';
 import {blockWalls,blockGround} from './baner-blocks.js';
 
-const front=x=>24+.39*x;
-export const west=y=>y< -54?-19.7-(y+54)*.275:-28.9-y*.17;
+import {amarGround,front,west,westSlope,parkingRows,scooterRows,autoRows} from './baner-amar.js';
+export {west};
 const onFront=x=>[x,front(x)];
 const onWest=y=>[west(y),y];
 const walls=[
@@ -22,7 +22,8 @@ const walls=[
   [onFront(5.5),onFront(13.9),4,2],
   [onFront(22),onFront(26),2,2],
   [onFront(26),[31,5],10,2],
-  [onWest(12),onWest(-34.3),21,2.04],
+  [onWest(12),onWest(0),6,2.04],
+  [onWest(0),onWest(-34.3),15,2.04],
   [onWest(-36.6),onWest(-37.2),1,2.04],
   [onWest(-46),onWest(-54),4,2.04],
   [onWest(-54),onWest(-106),24,2.04],
@@ -48,7 +49,7 @@ function stroke(c,a,b,ink,w=1){
 }
 
 // Baked once with the ground tiles, so paver joints stay put while scrolling.
-export function forecourtGround(c,p,view){
+export function forecourtGround(c,p,view,roads){
   const slab=(a,b,d,e,ink)=>face(c,[a,b,d,e].map(([x,y])=>p(x,y)),ink);
   // Both ground cameras project onto flat tiles. All pavers lie inside
   // their parent corners. Leave two pixels for rounding and thin seams.
@@ -84,29 +85,8 @@ export function forecourtGround(c,p,view){
   laneGround(view,path,slab);
   courtGround(view,path,slab);
   if(view.right< -92||view.left>133||view.top>116)return;
-  // The mapped grass court separates the two entries to the loop drive.
-  slab([-31,12],[21,32],[25,5],[-26,-5],'#918e7f');
-  path([-31,12],[24,33],[22,42],[-34,19],9,52,'#b8aa9b');
-  path([-20,-.5],[24,6.7],[23,12],[-21,5],7,42,'#aa9b90');
-  path([-20,1],[-10,3],[-15,26],[-23,23],26,10,'#b4a296');
-  path([16,9],[25,10],[20,40],[13,38],29,9,'#b2a292');
-  path([-6,2],[16,5],[14,14],[-8,10],9,21,'#c4b7a2');
-  path([-8,23],[11,31],[10,36],[-10,28],5,24,'#89905d');
-  slab([-8.2,26.2],[11.6,30.1],[14.6,14.7],[-5.2,10.8],'#809350');
-  for(let j=0;j<13;j++){
-    const a=j/13,b=(j+1)/13;
-    if(j%2===0)slab(mix([-5.2,10.8],[-8.2,26.2],a),mix([14.6,14.7],[11.6,30.1],a),
-      mix([14.6,14.7],[11.6,30.1],b),mix([-5.2,10.8],[-8.2,26.2],b),'#acc35331');
-  }
-  // Side gate, apron, scooter strip and ground-floor parking.
-  for(const [a,b] of [[-107,-54],[-54,12]]){
-    const edge=(y,d)=>[west(y)+d,y];
-    slab(edge(a,-2.3),edge(b,-2.3),edge(b,13),edge(a,13),'#99978c');
-    for(let y=a;y<b-1;y+=1.1)if(y< -48||y> -35)stroke(c,p(...edge(y,-2.3)),p(...edge(y,-.1)),'#e5daaf6b',.7);
-  }
-  path([-29,-46],[-4,-41],[-6,-33],[-30,-38],9,25,'#a69d93');
-  path([-24,43],[-6,51],[-9,56],[-25,48],6,18,'#b4a897');
   path([-63,28],[-34,40],[-37,49],[-66,39],8,24,'#aba193');
+  amarGround(c,p,view,roads,path,slab);
   // The shopfronts have a dusty shoulder and a red paved parking apron.
   path([52,42],[85,58],[84,70],[50,55],8,34,'#ad987d');
   path([95,63],[128,72],[127,88],[92,74],11,28,'#ac957e');
@@ -115,22 +95,9 @@ export function forecourtGround(c,p,view){
     const x=-71+i*3.1,y=36+i*1.16;
     stroke(c,p(x,y),p(x+2,y-5.3),'#e6d9bd90',.74);
   }
-  for(const [a,b] of [[[-29,10],[-21,14]],[[-9,20],[13,29]],[[-30,10],[-27,-10]]]){
-    stroke(c,p(...a),p(...b),'#292f3655',5);
-  }
-  for(const [x,y,dx,dy,num] of [[-21,-30,-.59,3.6,10],[28,6,-.55,3.5,6]]){
-    for(let i=0;i<=num;i++){
-      const a=x+dx*i,b=y+dy*i;
-      stroke(c,p(a-3,b-.6),p(a+3,b+.6),'#fff0cb97',1.1);
-    }
-  }
-  for(const [x,y] of [[-10,29.6],[9,37.6],[28,46.3],[-30,43.2],[-7,53.25]]){
-    const [u,v]=p(x,y);
-    c.save();c.transform(.66,.82,-.98,.23,u,v);
-    c.fillStyle='#c0af98';c.fillRect(-5,-3,10,6);
-    c.fillStyle='#4f4a43';c.fillRect(-4,-2,8,4);
-    c.fillStyle='#998e7f';for(let i=-3;i<=3;i+=2)c.fillRect(i,-2,1,4);
-    c.restore();
+  for(let i=0;i<=6;i++){
+    const x=28-.55*i,y=6+3.5*i;
+    stroke(c,p(x-3,y-.6),p(x+3,y+.6),'#fff0cb97',1.1);
   }
 }
 
@@ -263,12 +230,12 @@ export function forecourt(c,p,s,add,visible,person){
     }
     prop(x,y,()=>booth(c,p,n,x,y,side),side?22:26,side?32:34,true);
   }
-  // Red-and-white barrier and white umbrella by the right return.
-  prop(-15,17,()=>{
-    const at=(t,z)=>p(-18.5+6.3*t,15.7+2.45*t,z);
-    for(let i=0;i<13;i++)stroke(c,at(i/13,1.04),at((i+1)/13,1.04),i%2?'#c34534':'#fffcf0',2.1);
-    for(const t of [0,.99])stroke(c,at(t,0),at(t,1.24),'#af493b',2.2);
-  },36,18,true);
+  // The drive is open. Keep the raised boom clear of the taxi approach.
+  prop(-12.2,18.1,()=>{
+    const at=t=>p(-12.2-2.56*t,18.1-t,1.05+5.64*t);
+    stroke(c,p(-12.2,18.1),at(0),'#a74633',3.2);
+    for(let i=0;i<13;i++)stroke(c,at(i/13),at((i+1)/13),i%2?'#c34534':'#fffcf0',2.1);
+  },22,52,true);
   prop(-10,18.5,()=>{
     const top=p(-10,18.5,3.23);
     stroke(c,top,p(-10,18.5),'#867c65',1.6);
@@ -276,14 +243,14 @@ export function forecourt(c,p,s,add,visible,person){
     for(let i=0;i<8;i++)face(c,[top,rim(i),rim(i+1)],n?'#a59a8f':i%2?'#e0dccb':'#fff9e6');
   },23,36,true);
   board(-10.75,20.06,6,7,9,'P','#ab4131','#fdf2cf');
-  for(const y of [-45.5,-44,-42.4,-38.8,-37.3,-35.7]){
-    const x=west(y);
-    if(y< -41.8||y> -39)prop(x,y,()=>{
-      for(let i=0;i<6;i++)stroke(c,p(x,y+i*.25,0),p(x,y+i*.25,1.58),n?'#6e6557':'#c4b8a0',1.1);
-      for(const z of [.15,1.42])stroke(c,p(x,y,z),p(x,y+1.32,z),'#766c5e');
+  for(const [a,b] of [[-46,-44.55],[-38.25,-37.2]]){
+    const at=(t,z)=>p(...onWest(a+(b-a)*t),z);
+    prop(...onWest((a+b)/2),()=>{
+      for(let i=0;i<=5;i++)stroke(c,at(i/5,0),at(i/5,1.58),n?'#6e6557':'#c4b8a0',1.1);
+      for(const z of [.15,1.42])stroke(c,at(0,z),at(1,z),'#766c5e');
     },10,19,true);
   }
-  for(const [x,y] of [[-19,-42],[-13,-40.2],[-17,-36.8],[-26,-30],[-17.8,-64]]){
+  for(const [x,y] of [[-19,-42],[-13,-40.2],[-17,-36.8],[west(-34.25)-1.75,-34.25],[west(-58.95)-1.43,-58.95]]){
     prop(x,y,(u,v)=>{
       face(c,[[u-2,v],[u,v-7],[u+2,v]],'#c44723');
       stroke(c,[u-1,v-3],[u+1,v-3],'#ffddac');stroke(c,[u-3,v],[u+3,v],'#81342b',1.5);
@@ -299,8 +266,8 @@ export function forecourt(c,p,s,add,visible,person){
   }
   for(let i=0;i<13;i++){
     const x=-11+i*1.9,y=front(x);
-    plant(x,y+6,5+i,'bush',.84);
-    if(i%3===0)plant(x,y+2.1,i,'cycad',.55);
+    if(i>0&&i<12)plant(x,y+1.2,5+i,'bush',.84);
+    if(i%3===1)plant(x,y+2.05,i,'cycad',.55);
     if(i%2===1)plant(x,y-1.6,i+2,'bush',1.2);
   }
   plant(-9.8,22.5,1,'cycad',1.45);
@@ -317,17 +284,23 @@ export function forecourt(c,p,s,add,visible,person){
     if(add.vehicle)add.vehicle(x,y,dx,dy,kind,id);
     else if(visible(x,y,55))prop(x,y,()=>drawVehicle(c,p,x,y,dx,dy,kind,id,0),19,21);
   }
-  for(const y of [3,-1,-5,-9,-13,-17,-21,-25,-29,-53,-59,-64,-68,-73,-79,-84]){
-    vehicle(west(y)+6,y,1,.17,'car',Math.floor(Math.abs(y))%6);
-  }
-  for(const [start,end] of [[-28,1],[-58,-48],[-94,-76]]){
-    for(let i=0,y=start;y<end;i++,y+=1.12){
-      vehicle(west(y)-1.28,y,1,.24+frac(i)*.34,'parked',i);
+  for(const [start,end] of parkingRows){
+    for(let y=start+2;y<end;y+=4){
+      if(y===-77||y===-57)continue;
+      vehicle(west(y)+6,y,1,westSlope(y),'car',Math.abs(y)%6);
     }
   }
-  for(const y of [3.4,7.3,11.3,-61,-65,-69,-73])vehicle(west(y)-1.62,y,-.24,1,'auto',Math.abs(y)|0);
+  for(const [start,end] of scooterRows){
+    for(let i=0,y=start;y<end;i++,y+=1.12){
+      vehicle(west(y)-1.71,y,1,westSlope(y)+(frac(i)-.5)*.08,'parked',i);
+    }
+  }
+  for(const [start,end,count] of autoRows){
+    const step=(end-start)/count;
+    for(let y=start+step/2;y<end;y+=step)vehicle(west(y)-1.43,y,-westSlope(y),1,'auto',Math.abs(y)|0);
+  }
   for(let i=0;i<6;i++)vehicle(-68.5+i*3.1,33.8+i*1.16,-.39,1,'car',[1,6,0,5,12,3][i]);
-  for(const [x,y,dx,dy,id] of [[-25,-31,-.16,1,4],[9,36,.92,.4,0],[25,43,.92,.4,5],[5,58,1,.42,2]]){
+  for(const [x,y,dx,dy,id] of [[west(-31.35)-1.62,-31.35,-.17,1,4],[9,36,.92,.4,0],[25,43,.92,.4,5],[5,58,1,.42,2]]){
     vehicle(x,y,dx,dy,'car',id);
   }
   for(const [x,y,kind,variant] of [[-17.7,17.5,'post',1],[-26,16,'reader',0],[-22.2,-39,'post',1],[-18,-41,'walker',3],[19,31,'walker',2]]){

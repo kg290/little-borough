@@ -148,7 +148,7 @@ export function junction(c,p,s,add){
   };
   fixture(-24,32.5,(x,y)=>highMast(c,p,x,y,n));
   add.light?.(-24,32.5,14,'#ffdd98',.34);
-  for(const [x,y,arm,side] of [[-26.2,31.55,1,false],[-20.6,22.2,0,true],[-61,16,0,false]]){
+  for(const [x,y,arm,side] of [[-26.2,31.55,1,false],[-24.2,20.6,0,true],[-61,16,0,false]]){
     fixture(x,y,()=>{
       const h=arm?7.3:5.25,k=pillar(c,p,x,y,h,.105,n);
       line(c,p(x,y,.25),p(x,y,h),Math.max(.6,k*.14),n?'#977044':'#bc8b43');
@@ -161,7 +161,7 @@ export function junction(c,p,s,add){
       }
     });
   }
-  for(const [x,y] of [[-28,18],[-13.5,23.6],[6,32.5],[20,38],[33,43],[-11,50],[15,62]]){
+  for(const [x,y] of [[-28,18],[-11.4,23.7],[4.3,34.7],[23,38.65],[33,43],[-11,50.8],[15,62.5]]){
     add.light?.(x,y,3.9);
     fixture(x,y,()=>{
       const k=pillar(c,p,x,y,3.55,.085,n),[a,b]=p(x,y,3.55);

@@ -2,13 +2,14 @@ import {bounds,nearby} from './baner-world.js';
 import {viewAxes,worldAxes,viewTurn} from './baner-camera.js';
 import {drawGround} from './baner-roads.js';
 import {forecourtGround} from './baner-forecourt.js';
+import {streetKerbs} from './baner-amar.js';
 import {hillGround} from './baner-hill.js';
 import {cache,surface} from './baner-canvas.js';
 
 // A horizontal scanline on the ground has constant camera depth. Store
 // the road art in camera-aligned tiles, then sample one strip per screen row.
 const size=128,density=4,pixels=size*density;
-export function streetGround(grid){
+export function streetGround(grid,allRoads){
   const tiles=cache(10000000);
   function paint(i,j){
     const x=i*size,y=j*size;
@@ -21,7 +22,7 @@ export function streetGround(grid){
     };
     drawGround(g,view,point,roads.filter(r=>r.kind!=='rail'),areas,0);
     hillGround(g,point,view,roads,areas);
-    forecourtGround(g,point,view);
+    forecourtGround(g,point,view,allRoads);
     // Contact shade stays attached to the mapped footprint as the camera moves.
     for(const b of buildings){
       if(b.kind==='train_station')continue;
@@ -55,6 +56,8 @@ export function streetGround(grid){
         c.drawImage(tile,0,sy,pixels,1,left,v,end-left,1);
       }
     }
+    const {x,y}=s.player;
+    if(x> -160&&x<150&&y> -215&&y<178)streetKerbs(c,cam,allRoads);
     if(s.night){
       c.fillStyle='rgba(12,23,48,'+s.night*.73+')';c.fillRect(0,first,w,h-first);
     }

@@ -1,11 +1,12 @@
 {
-  "build": "268b97f0e60f0a32",
+  "build": "21b9437939bca3d5",
   "modules": [
     "actors.js",
     "apartments.js",
     "arcade.js",
     "asset-url.js",
     "audio.js",
+    "baner-amar.js",
     "baner-atlas.js",
     "baner-bizbay.js",
     "baner-blocks.js",

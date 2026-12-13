@@ -330,6 +330,34 @@ function wear(c,r,view){
   });
 }
 
+// Use the same upstream distances as traffic at the Amar signals. A small
+// amount of the worn white paint survives on either side of the junction.
+function amarApproach(c,r,view){
+  if(view.left>42||view.right< -58||view.top>66||view.bottom< -1)return;
+  const side=r.id===103404832;
+  if(side){
+    stations(r.poly,view,Infinity,23,(x,y,dx,dy)=>local(c,x,y,dx,dy,rect=>{
+      rect(-.12,.42,.31,3.54,'#f6efd9b5');
+      for(let i=-4;i<=4;i++)rect(-4.42,i*.93-.22,2.26,.44,'#ede6d19c');
+    }));
+    return;
+  }
+  const east=r.id===239844585,node=east?-43.1:-28.2;
+  const i=r.poly.findIndex(([x])=>x===node);
+  if(i<1)return;
+  stations([r.poly[i],r.poly[i-1]],view,Infinity,10,(x,y,dx,dy)=>local(c,x,y,dx,dy,rect=>{
+    rect(-.17,-4.12,.33,8.16,'#ede6d1bb');
+    for(let j=0;j<8;j++)rect(-.12,j-3.89,.25,hash(j,x)*.36,'#726a638f');
+  }));
+  stations(r.poly,view,6.4,2,(x,y,dx,dy)=>{
+    if(x<(east?-22:-16)||x>(east?36:17))return;
+    local(c,x,y,dx,dy,rect=>{
+      rect(-1.32,-.1,2.64,.2,'#f4ecd6aa');
+      rect(hash(x,y)*2-1,-.1,.37,.15,'#8581798f');
+    });
+  });
+}
+
 function markings(c,r,view,joins){
   const {width:w,kind:k,poly:p}=r,big=arterial(k);
   if(trail(k)||loose(r))return;
@@ -342,17 +370,24 @@ function markings(c,r,view,joins){
     }
     wear(c,r,view);
   }
+  const sideStreet=r.id===103404832;
+  if(sideStreet||r.id===239844585||r.id===250162145)amarApproach(c,r,view);
   if((big||r.laneMarkings)&&r.laneMarkings!==false&&!baner(r)){
-    // The four-lane side street continues across both Baner carriageways in
-    // the routing graph. Its paint and divider stop at the junction mouth.
-    // The concrete restaurant lane has a painted speed strip, no divider.
-    const lines=r.id===103404832?p.slice(2,14):p;
+    // Only two running lanes fit between the stands. Keep the divider
+    // but resume the outer dashes only past the wide end of the taper.
+    const lines=sideStreet?p.slice(2,14):p;
     for(const side of [-1,1])stripe(c,lines,.12,'#f1dcc554',[],side*(half-.37));
     for(let i=1;i<lanes;i++){
       const offset=w*(i/lanes-.5);
       if(!r.oneway&&offset===0&&lanes>=4){
         stripe(c,lines,.6,'#3f4443');stripe(c,lines,.5,'#cf9f47',[1.15,1.15]);
-      }else stripe(c,lines,.15,'#f7eede83',[2.5,3.7],offset);
+      }else{
+        if(sideStreet){
+          c.save();c.beginPath();c.rect(-26*S,-120*S,32*S,12*S);c.clip();
+        }
+        stripe(c,lines,.15,'#f7eede83',[2.5,3.7],offset);
+        if(sideStreet)c.restore();
+      }
     }
     if(r.oneway&&k==='trunk')stations(p,view,54,19,(x,y,dx,dy)=>{
       local(c,x,y,dx,dy,rect=>{

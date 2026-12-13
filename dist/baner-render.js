@@ -146,7 +146,7 @@ export function cityRenderer(canvas,map){
       if(roads.some(r=>r.kind==='rail'))img.deck=surface(CHUNK,CHUNK);
       drawGround(g,view,local,roads,areas,0,img.deck?.getContext('2d'));
       hillGround(g,local,view,roads,areas);
-      forecourtGround(g,local,view);
+      forecourtGround(g,local,view,map.roads);
       return img;
     });
   }

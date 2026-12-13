@@ -160,7 +160,7 @@ export function vendors(c,point,s,add,visible){
     sprite(x,y,()=>{c.translate(0,-16);drawGreen(c,i+2,'pot',s.night);});
   }
   panel(-28.4,-84,48,pickup);
-  for(const [x,y,dx,kind,id] of [[-33.1,-69,.25,'auto',2],[-34.5,-63,.23,'car',0],[-37.6,-48,.16,'auto',4]]){
+  for(const [x,y,dx,kind,id] of [[-33.1,-69,.25,'auto',2],[-34.31,-63,.21,'car',0],[-37.6,-48,.16,'auto',4]]){
     if(add.vehicle)add.vehicle(x,y,dx,-1,kind,id);
     else if(visible(x,y,60))add(x,y,()=>drawVehicle(c,point,x,y,dx,-1,kind,id));
   }

@@ -232,7 +232,7 @@ function keepPlayerVisible(){
 }
 
 export function streetRenderer(canvas,map,grid=indexWorld(map)){
-  const c=canvas.getContext('2d',{alpha:false}),ground=streetGround(grid),walls=streetWalls();
+  const c=canvas.getContext('2d',{alpha:false}),ground=streetGround(grid,map.roads),walls=streetWalls();
   const playerView=keepPlayerVisible(),trains=createTrains(map),region=district(map);
   const tracks=railFrames(map.roads);
   let cam,view;
