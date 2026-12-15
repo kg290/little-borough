@@ -118,3 +118,28 @@ test('passenger seats can close without moving the driver and reject a fourth gu
   await call(a,{...car,seat:false});
   assert.equal((await call(b,ride)).passenger,null);
 });
+
+test('the first game tick joins the shared city and later ticks sync without a room prompt',async t=>{
+  const {createFriends}=await import('../dist/baner-friends.js');
+  const original={document:globalThis.document,window:globalThis.window,fetch:globalThis.fetch};
+  t.after(()=>Object.assign(globalThis,original));
+  globalThis.document={getElementById(){},querySelector(){}};
+  globalThis.window={addEventListener(){}};
+  const requests=[],send=createService();
+  globalThis.fetch=async(url,options)=>{
+    const body=JSON.parse(options.body);
+    requests.push(body);
+    return Response.json(await send(body));
+  };
+  const s={mode:'walk',player:pose,peers:[]};
+  const client=createFriends({s,profile:{name:'Riya',avatar:'mint',key:a},el:()=>({}),getRoom:()=>null},{});
+  client.tick(100,0);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(requests[0]?.code,'BANER');
+  assert.equal(requests[0].action,'join');
+  assert.ok(client.connected);
+  client.tick(1200,.1);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(requests[1].action,'sync');
+  assert.equal(requests[1].code,'BANER');
+});

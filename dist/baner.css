@@ -494,6 +494,8 @@ select,input{min-height:44px;min-width:0;max-width:100%;padding:9px 12px;border-
 .profile-tip,.keep-local,.profile-error{font-size:14px;line-height:1.45;color:var(--soft);margin-top:9px}
 .profile-error{margin-top:14px;color:#ffc0ab;font-weight:600}
 .profile-error:empty{display:none}
+.public-note{font-size:12px;line-height:1.3;color:var(--soft);text-align:center;margin-top:12px;text-wrap:balance}
+@media(max-height:430px){.public-note{margin-top:6px;font-size:11px}}
 .keep-local{display:flex;align-items:center;justify-content:center;gap:9px;font-size:13px;margin-top:22px}
 .keep-local::before{content:"";width:14px;height:14px;background:linear-gradient(#19343d 0 0) 4px 0/6px 5px no-repeat,linear-gradient(#19343d 0 0) 2px 8px/10px 4px no-repeat currentColor;clip-path:polygon(0 0,80% 0,100% 20%,100% 100%,0 100%)}
 #profiles .profile-next{
