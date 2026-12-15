@@ -516,11 +516,11 @@ select,input{min-height:44px;min-width:0;max-width:100%;padding:9px 12px;border-
 .profile-check::before{content:"";width:12px;height:10px;background:#152634;clip-path:polygon(0 32%,20% 32%,20% 50%,38% 50%,38% 63%,50% 63%,50% 42%,64% 42%,64% 22%,82% 22%,82% 0,100% 0,100% 46%,82% 46%,82% 66%,66% 66%,66% 82%,50% 82%,50% 100%,30% 100%,30% 82%,14% 82%,14% 67%,0 67%)}
 .profile-preview{display:flex;align-items:center;gap:8px;margin-top:18px;padding:0 12px 0 0;background:#1026338c;border-radius:4px;min-height:84px}
 .walk-preview{width:74px;flex:none}
-.profile-preview strong,.saved-list strong{display:block;font-size:19px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.profile-preview strong,.saved-list strong{display:block;font-size:clamp(16px,4.3vw,19px);font-weight:650;line-height:1.3;overflow-wrap:anywhere;text-wrap:balance}
 .profile-preview span,.saved-list span span{display:block;color:var(--soft);margin-top:3px}
 .saved-list{display:grid;gap:12px;padding:7px;margin:-7px;max-height:min(40dvh,330px);overflow:auto;scrollbar-color:#729499 #162935}
-.saved-list .profile-choice{gap:15px;padding:8px 41px 8px 8px;background:#132a35}
-.saved-list .headshot{flex:none;width:66px}
+.saved-list .profile-choice{gap:clamp(8px,3vw,15px);padding:8px 41px 8px 8px;background:#132a35}
+.saved-list .headshot{flex:none;width:clamp(46px,15vw,66px)}
 .saved-list .profile-check{right:15px;bottom:auto;border:0}
 @media(min-width:821px) and (min-height:900px){
   .borough-mark{margin-top:9.5vh}
@@ -555,6 +555,8 @@ select,input{min-height:44px;min-width:0;max-width:100%;padding:9px 12px;border-
   #profile-panel{padding:20px}
 }
 @media(max-width:370px){
+  .saved-list .profile-choice{padding-right:8px}
+  .saved-list .profile-check{left:calc(15vw - 9px);bottom:4px;right:auto;border:2px solid var(--deep)}
   #profiles h2{font-size:24px}
   .profile-heading{gap:6px}
   .profile-steps i{width:11px}
