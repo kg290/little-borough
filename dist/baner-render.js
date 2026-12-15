@@ -1,4 +1,7 @@
 import {iso,unproject,bounds,district,indexWorld,nearby,facadeHeight} from './baner-world.js';
+import {animateBuilding,paintAtmosphere,stormLight,paintRailLights,wetMotion} from './baner-atmosphere.js';
+import {paintDrive} from './baner-driving.js';
+import {paintBus} from './baner-bus.js';
 import {drawGround} from './baner-roads.js';
 import {drawBuilding} from './baner-buildings.js';
 import {markGates} from './baner-carriage.js';
@@ -6,6 +9,7 @@ import {streets,playerSprite,busStops,gardens} from './baner-life.js';
 import {taxiFrame} from './baner-trip.js';
 import {paintCab} from './baner-taxi-art.js';
 import {forecourtGround} from './baner-forecourt.js';
+import {carMeet,meetBay} from './baner-car-meet.js';
 import {hillGround,hillWalk} from './baner-hill.js';
 import {bypassHeight,flyover} from './baner-bypass.js';
 
@@ -57,7 +61,7 @@ export function lightPass(c,w,h,s){
   edge.addColorStop(0,'rgba(14,20,36,0)');edge.addColorStop(1,'rgba(14,20,36,'+(.17+night*.11)+')');
   c.fillStyle=edge;c.fillRect(0,0,w,h);
   if(s.rain){
-    c.fillStyle='#29456e48';c.fillRect(0,0,w,h);
+    c.fillStyle=night>.4?'#24396927':'#29456e38';c.fillRect(0,0,w,h);
     c.strokeStyle='#cfe4f589';c.lineWidth=.7;c.beginPath();
     const t=s.reduced?0:s.t;
     for(let i=0;i<w*h/1750;i++){
@@ -67,6 +71,7 @@ export function lightPass(c,w,h,s){
     }
     c.stroke();
   }
+  stormLight(c,w,h,s);
 }
 // Depth at the same screen column handles streets running diagonally past long facades.
 function span(poly,u){
@@ -87,6 +92,11 @@ function compare(a,b){
   if(ay[1]<by[0])return -1;
   if(by[1]<ay[0])return 1;
   return a.y-b.y;
+}
+function occludes(d,[u,v]){
+  if(u<d.left||u>d.right)return false;
+  const [back,front]=span(d.poly,u);
+  return front>v&&back-d.height<v+5;
 }
 // Comparing a point against a footprint inside Array.sort is non-transitive.
 // Place each prop between the facades behind and in front of its own column.
@@ -158,7 +168,7 @@ export function cityRenderer(canvas,map){
     const d={poly,left,right,height,top:Math.floor(top-height-34),bottom:Math.ceil(bottom+8),y:(top+bottom)*.5};
     geometry.set(b,d);return d;
   }
-  function structure(b,d,n){
+  function structure(b,d,n,s){
     const left=Math.floor(d.left-28),top=d.top;
     const image=sprites(b.id+':'+n,()=>{
       const im=surface(d.right+28-left,d.bottom-top),g=im.getContext('2d');
@@ -166,6 +176,7 @@ export function cityRenderer(canvas,map){
       drawBuilding(g,b,(x,y,z)=>iso(x,y,z,-left,-top),n);
       return im;
     });
+    animateBuilding(image,s);
     c.drawImage(image,left+ox,top+oy);
   }
   function point(x,y,z){return iso(x,y,z,ox,oy);}
@@ -188,8 +199,9 @@ export function cityRenderer(canvas,map){
     if(fx==null||Math.abs(fx-pu)+Math.abs(fy-pv)>420){fx=pu;fy=pv;}
     fx+=(pu-fx)*follow;fy+=(pv-fy)*follow;
     const arrival=Math.max(0,1-Math.hypot(p.x-1,p.y-27)/65);
-    const nextX=Math.round(w*.50-fx-arrival*(width<600?49:42));
-    const nextY=Math.round(h*.61-fy+arrival*15);
+    const focus=s.lens&&iso(s.lens.x,s.lens.y,0);
+    const nextX=Math.round(w*.50-(focus?focus[0]:fx+arrival*(width<600?49:42)));
+    const nextY=Math.round(focus?h*.5-focus[1]:h*.61-fy+arrival*15);
     if(!atlas||ox!==nextX||oy!==nextY){
       ox=nextX;oy=nextY;
       atlas=nearby(grid,box(-ox,-oy,w,h+550,20));
@@ -207,17 +219,27 @@ export function cityRenderer(canvas,map){
       }
     }
     const n=s.night>.73?1:s.night>.27?.5:0;
+    // Reserve the same sight line for the display bays as for the player.
+    const show=s.showcase&&Math.hypot(p.x-carMeet.pos[0],p.y-carMeet.pos[1])<36;
+    const bays=show&&Array.from({length:6},(_,i)=>iso(...meetBay(i)));
+    // Follow both ends of the vehicle past building corners. Testing the
+    // centre column alone left the bonnet hidden at narrow entrances.
+    const reach=s.bus?.coach?5.4:s.mode==='car'||s.taxi?2.25:s.drive?1.1:0;
+    const sight=[[pu,pv]];
+    if(reach){
+      for(const d of [-reach,reach])sight.push(iso(p.x+p.fx*d,p.y+p.fy*d,rise));
+    }
     c.save();c.translate(ox,oy);
     for(const b of atlas.buildings){
       const d=dimensions(b);
       if(d.right+ox< -138||d.left+ox>w+138||d.top+oy>h+70||d.bottom+oy< -48)continue;
       if(b.kind!=='train_station')shadow(c,d,b.height,s.time,s.night,s.rain);
       if(d.right+ox< -35||d.left+ox>w+35)continue;
-      const [back,front]=span(d.poly,pu);
-      const behind=front>pv&&back-d.height<pv+5;
-      const opacity=behind?.16:1;
+      const display=show&&bays.some(bay=>occludes(d,bay));
+      const behind=display||sight.some(pt=>occludes(d,pt));
+      const opacity=display?.08:behind?.16:1;
       layers.push({...d,b,opacity,draw:()=>{
-        c.globalAlpha=opacity;structure(b,d,n);
+        c.globalAlpha=opacity;structure(b,d,n,s);
         if(!n||behind||b.kind==='train_station')return;
         c.globalCompositeOperation='screen';c.globalAlpha=s.night;
         for(let i=0;i<d.poly.length;i++){
@@ -243,6 +265,9 @@ export function cityRenderer(canvas,map){
     }
     const ride=taxiFrame(s);
     flyover(c,point,s,add,null,rise);
+    paintAtmosphere(c,point,s,atlas,add,visible,ride);
+    if(s.bus?.coach)wetMotion(c,point,s,p.x,p.y,p.fx,p.fy,'bus',-82,s.bus.coach,rise);
+    s.neighborhood?.paint(c,point,s,add,visible);
     streets(c,atlas.roads,point,s,s.night,add,glow,visible,ride);
     gardens(c,point,s,add,visible);
     hillWalk(c,point,s,add,visible,grid,map.terrain);
@@ -251,8 +276,12 @@ export function cityRenderer(canvas,map){
       const project=(x,y,z)=>[...playerPoint(x,y,z*1.7),100+ride.x+ride.y-x-y];
       add(ride.x,ride.y,()=>paintCab(c,project,s,ride,false),true,1,rise?[ride.x+6,ride.y+6]:undefined);
     }
-    if(!ride?.near&&!ride?.occupied){
-      add(p.x,p.y,()=>playerSprite(c,playerPoint,ride?{...s,mode:'walk'}:s,n),true,1,rise?[p.x+6,p.y+6]:undefined);
+    if(!ride?.near&&!ride?.occupied&&!s.selfie){
+      add(p.x,p.y,()=>{
+        if(s.bus?.coach)paintBus(c,playerPoint,s,false);
+        else if(s.drive)paintDrive(c,playerPoint,s,false);
+        else playerSprite(c,playerPoint,ride?{...s,mode:'walk'}:s,n);
+      },true,1,rise?[p.x+6,p.y+6]:undefined);
     }
     rows=[];
     function paint(layer){
@@ -278,8 +307,17 @@ export function cityRenderer(canvas,map){
         rail.globalCompositeOperation='source-atop';
         rail.fillStyle='rgba(13,27,58,'+s.night*.64+')';rail.fillRect(0,0,w,h);
       }
+      rail.globalCompositeOperation='source-over';
+      paintRailLights(rail,point,s,map);
       rail.globalCompositeOperation='destination-out';
-      glow(rail,s.screen[0],s.screen[1]-9,53,'#000');
+      // A full-width gap around a crossing reveals the road below, so a
+      // waiting rider and the adjacent traffic don't appear to use the tracks.
+      const [x,y]=s.screen;
+      const radius=s.bus?.coach?121:s.drive?105:93;
+      const fade=rail.createRadialGradient(x,y-10,0,x,y-10,radius);
+      fade.addColorStop(0,'#000');fade.addColorStop(.39,'#000');
+      fade.addColorStop(.69,'#0009');fade.addColorStop(1,'#0000');
+      rail.fillStyle=fade;rail.fillRect(x-radius,y-10-radius,radius*2,radius*2);
       rail.restore();
       c.drawImage(overpass,0,0);
       foreground.forEach(paint);

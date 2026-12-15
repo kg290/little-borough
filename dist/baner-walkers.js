@@ -197,6 +197,26 @@ function visit(path,doors,at,paths,crossing){
   return path;
 }
 
+// Only cross a short, undivided local street with two confirmed clear
+// footways. The crossing is part of one existing walk, not a new actor.
+function crossStreet(w,road,at,paths,crossing){
+  const last=w.points.at(-1),a=last.p;
+  const b=pavement(road,at,last.station,1,1.43);
+  if(crossing(b)||!paths.clear(a,b))return;
+  const span=distance(a,b),dx=(b[0]-a[0])/span,dy=(b[1]-a[1])/span;
+  if(span<4||span>10.5)return;
+  const points=w.points.concat({p:b,length:w.length+span});
+  for(let i=1;i<=3;i++){
+    const p=pavement(road,at,last.station-i*2.65,1,1.43),prev=points.at(-1);
+    if(crossing(p)||!paths.clear(prev.p,p))return;
+    points.push({p,length:prev.length+distance(prev.p,p)});
+  }
+  const length=points.at(-1).length;
+  const kerb={from:w.length,to:w.length+span,x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,
+    fx:dy,fy:-dx,half:span/2};
+  return {...w,length,points,travel:length/w.pace+w.rise,kerb};
+}
+
 function plan(road,paths,template,crossings,stops,places){
   const walks=[];
   if(road.width<4.5||['rail','trunk','motorway','construction'].includes(road.kind)||
@@ -242,8 +262,11 @@ function plan(road,paths,template,crossings,stops,places){
       const rest=1.5+random(seed+71)*4;
       const atStop=({p})=>stop&&Math.hypot(p[0]-stop.x,p[1]-stop.y)<4.5;
       const busEnd=atStop(path.points[0])?-1:atStop(path.points.at(-1))?1:0;
-      walks.push({...path,id:id+i,side,rise,travel,rest,busEnd,pace:path.length/(travel-rise),
-        offset:random(seed+31)*2*(travel+rest)});
+      const walk={...path,id:id+i,side,rise,travel,rest,busEnd,pace:path.length/(travel-rise),
+        offset:random(seed+31)*2*(travel+rest)};
+      if(side<0&&!i&&!pair&&!stop&&!road.oneway&&road.kind==='residential'&&road.width<=8.5&&j%3===0)
+        walk.detour=crossStreet(walk,road,at,paths,crossing);
+      walks.push(walk);
     }
   }
   return walks;
@@ -258,9 +281,9 @@ function position(points,d){
 
 // Integrate two short speed ramps with a constant-speed middle. Distance
 // keeps increasing on the return trip to keep heel strikes in phase.
-function draw(w,t,visible,paint){
-  const {points,length,travel,rise,rest,pace,side,id}=w;
-  const time=t+w.offset,period=travel+rest,extra=w.shop?3.5:0;
+function sample(w,time){
+  const {length,travel,rise,rest,pace}=w;
+  const period=travel+rest,extra=w.shop?3.5:0;
   const cycle=period*2+extra,first=period+(w.shop?.dir===1?extra:0);
   const returning=time%cycle>=first,leg=2*Math.floor(time/cycle)+Number(returning);
   const phase=time%cycle-(returning?first:0);
@@ -268,25 +291,141 @@ function draw(w,t,visible,paint){
   const d=pace*(phase<rise?phase*phase/(2*rise):phase-rise/2);
   const walked=left<rise?length-pace*left*left/(2*rise):d;
   const dir=leg%2?-1:1,along=dir>0?walked:length-walked;
+  return {dir,along,elapsed:phase-travel,speed:pace*ramp/rise,distance:leg*length+walked};
+}
+
+// Invert the eased route clock when someone changes direction for cover.
+// After the rain, resume from the same point on the same pavement.
+function timeAt(w,along,dir){
+  const {length,travel,rise,rest,pace}=w;
+  const run=dir>0?along:length-along,limit=rise*pace/2;
+  const elapsed=run<limit?Math.sqrt(2*rise*run/pace):length-run<limit?
+    travel-Math.sqrt(2*rise*(length-run)/pace):run/pace+rise/2;
+  return elapsed+(dir<0?travel+rest+(w.shop?.dir===1?3.5:0):0);
+}
+
+function shelter(w,s,along){
+  if(w.kerb)return;
+  let best=Infinity,target;
+  function offer(d){
+    if(Math.abs(d-along)<best){best=Math.abs(d-along);target=d;}
+  }
+  if(w.shop)offer(w.shop.dir===1?w.length:0);
+  if(w.busEnd)offer(w.busEnd===1?w.length:0);
+  // Project the shelter onto the vetted route. Cutting across a shop apron
+  // would let a commuter walk through its walls or the parked scooters.
+  for(const [x,y] of s.shelters||[]){
+    let nearest=2.35,at;
+    for(let i=1;i<w.points.length;i++){
+      const a=w.points[i-1],b=w.points[i];
+      const [u,v,d]=segment(x,y,a.p,b.p);
+      if(d>=nearest)continue;
+      nearest=d;at=a.length+Math.hypot(u-a.p[0],v-a.p[1]);
+    }
+    if(at!=null)offer(clamp(at,0,w.length));
+  }
+  return target;
+}
+
+function waitingAt(kerb,s){
+  const {x,y,fx,fy,half}=kerb;
+  if(s.drive&&Math.hypot(s.player.x-x,s.player.y-y)<10)return true;
+  for(const side of [-1,1]){
+    if(s.traffic.clearance(x,y,side*fx,side*fy,half,.42)<half*6)return true;
+  }
+  return false;
+}
+
+function respond(w,t,s){
+  let r=w.reaction;
+  if(!r||r.seen>t||r.seen<t-1){
+    const clock=t+w.offset;
+    const start=sample(w,clock);
+    r=w.reaction={seen:t,clock,distance:start.distance,open:0};
+    if(w.kerb&&start.along>w.kerb.from&&start.along<w.kerb.to){
+      r.clock=timeAt(w,start.dir===1?w.kerb.from:w.kerb.to,start.dir);
+    }
+  }
+  const dt=t-r.seen;
+  r.seen=t;
+  const current=sample(w,r.clock),{along,dir}=current;
+  const [x,y]=position(w.points,along);
+  const kerb=w.kerb;
+  const crossing=kerb&&along>kerb.from+.01&&along<kerb.to-.01;
+  if(!crossing&&s.hornAt!=null&&t>=s.hornAt&&t-s.hornAt<.7&&
+    Math.hypot(s.player.x-x,s.player.y-y)<14){
+    r.look={x:s.player.x,y:s.player.y,until:s.hornAt+.86};
+  }
+  if(s.rain!==r.rain){
+    r.rain=s.rain;r.cover=s.rain?shelter(w,s,along):undefined;
+  }
+  const startled=t<r.look?.until;
+  const target=r.cover;
+  let sheltered=false,waiting=false,hurry=false;
+  if(!startled&&target!=null){
+    const span=target-along;
+    const stride=Math.min(Math.abs(span),dt*Math.min(2.12,w.pace*1.52));
+    sheltered=Math.abs(span)-stride<.02;
+    hurry=!sheltered;
+    r.clock=timeAt(w,sheltered?target:along+Math.sign(span)*stride,Math.sign(span)||dir);
+  }else if(!startled){
+    const approach=kerb&&(dir===1?kerb.from-along:along-kerb.to);
+    if(approach!=null&&approach>=-.01&&approach<.55)waiting=waitingAt(kerb,s);
+    if(!waiting)r.clock+=dt*(crossing?1.25:1);
+  }
+  const next=sample(w,r.clock);
+  const distance=Math.abs(next.along-along);
+  r.distance+=distance;
+  if(startled||sheltered||waiting)next.speed=0;
+  else if(hurry||crossing)next.speed=dt?distance/dt:next.speed;
+  r.open=clamp(r.open+dt*(s.rain&&!sheltered?2.25:-2.25),0,1);
+  return {...next,distance:r.distance,waiting,sheltered,umbrellaOpen:r.open,look:startled?r.look:null};
+}
+
+function draw(w,t,visible,paint,s,blockers){
+  if(s?.reservedWalkers?.has(w.id))return;
+  const {points,length,rest,side,id}=w;
+  const active=s&&!s.reduced;
+  const motion=active?respond(w,t,s):sample(w,t+w.offset);
+  const {dir,along,elapsed}=motion;
   const [x,y]=position(points,along);
   if(!visible(x,y,45))return;
+  if(active&&w.kerb&&along>w.kerb.from&&along<w.kerb.to)blockers.set(id,{x,y,t});
   // Ease the facing through bends while keeping feet on the clear path.
   const [x0,y0]=position(points,Math.max(0,along-.9)),[x1,y1]=position(points,Math.min(length,along+.9));
   const span=Math.hypot(x1-x0,y1-y0)||1,u=(x1-x0)/span,v=(y1-y0)/span;
   // At the platform face the bus. Elsewhere look into the shop.
-  const elapsed=phase-travel,browsing=elapsed>0&&w.shop?.dir===dir;
+  const browsing=elapsed>0&&w.shop?.dir===dir;
   const turn=browsing?Math.acos(clamp(dir*(u*w.shop.dx+v*w.shop.dy),-1,1)):Math.PI/2;
-  const pause=rest+(browsing?extra:0);
+  const pause=rest+(browsing?3.5:0);
   const angle=elapsed<=0?0:Math.min(turn,elapsed*2.9)+Math.max(0,Math.PI-turn-(pause-elapsed)*2.9);
   const facing=browsing?Math.sign(u*w.shop.dy-v*w.shop.dx)||side:w.busEnd===dir?-side:side;
   const forward=dir*Math.cos(angle),out=facing*Math.sin(angle);
-  paint(x,y,u*forward-v*out,v*forward+u*out,'walk',id,{speed:pace*ramp/rise,distance:leg*length+walked});
+  let dx=u*forward-v*out,dy=v*forward+u*out;
+  if(motion.look){
+    const a=motion.look.x-x,b=motion.look.y-y,d=Math.hypot(a,b);
+    if(d>.1){dx=a/d;dy=b/d;}
+  }else if(motion.waiting){
+    const watch=Math.sin(t*2.5)>0?1:-1;
+    dx=w.kerb.fx*watch;dy=w.kerb.fy*watch;
+  }
+  paint(x,y,dx,dy,'walk',id,motion);
 }
 
 export function createWalkers(paths,streetTemplate,roads=[],stops=[],places=[]){
-  const routes=new WeakMap(),crossings=junctions(roads);
-  return (road,t,visible,paint)=>{
+  const routes=new WeakMap(),crossings=junctions(roads),blockers=new Map();
+  function walkers(road,t,visible,paint,state){
     if(!routes.has(road))routes.set(road,plan(road,paths,streetTemplate,crossings,stops,places));
-    for(const walk of routes.get(road))draw(walk,t,visible,paint);
+    for(const walk of routes.get(road)){
+      const route=walk.detour&&state?.traffic?.clearance&&!state.reduced?walk.detour:walk;
+      draw(route,t,visible,paint,state,blockers);
+    }
+  }
+  walkers.blockers=(t,avoid)=>{
+    for(const [id,person] of blockers){
+      if(t-person.t>.18||person.t>t)blockers.delete(id);
+      else avoid.push([person.x,person.y,.48]);
+    }
   };
+  return walkers;
 }

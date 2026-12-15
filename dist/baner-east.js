@@ -1,5 +1,6 @@
 // Baner Road from the pharmacy to Icon Tower, in metres east and south of Amar.
 import {blockProps,boundaries,lights,mast,stall,steps,line,rect,label} from './baner-west.js';
+import {ledPanel} from './baner-led.js';
 
 const axis=x=>x<195?45.23+x*.4:123.23+(x-195)*.426;
 const fence=x=>[x,axis(x)];
@@ -85,8 +86,8 @@ export function eastBlock(c,p,s,add,visible,panel,sprite){
   panel(172,103.2,12,menu,.95,.32);
   person(171,100.8,'server',3);person(176.6,103,'student',10,-1);
   plant(182.1,99.8,18,2.42,'palm');plant(190.6,102,31,1.56);
-  if(!behind(168,97))panel(168,97,55,g=>advert(g,false),.5,.86);
-  if(!behind(205,109.6))panel(205,109.6,62,g=>advert(g,true),.98,-.19);
+  if(!behind(168,97))panel(168,97,55,g=>advert(g,false,s),.5,.86);
+  if(!behind(205,109.6))panel(205,109.6,62,g=>advert(g,true,s),.98,-.19);
   // Five adjoining shops on the opposite side.
   panel(158.8,128,24,g=>snackCart(g,t),.95,.31);
   if(visible(156.7,126.7,60)&&!behind(156.7,126.7))stall(c,p,add,panel,156.7,126.7,'blue',t);
@@ -295,7 +296,7 @@ function offices(c,p,s,add,visible,panel,{plant,person,park,depth,street}){
   for(const x of [247,251.7,259])plant(x,163+(x-247)*.4,Math.round(x),1.24,'bush');
 }
 
-function advert(g,cricket){
+function advert(g,cricket,s){
   const r=rect(g);
   r(-3,-66,6,66,'#394044');r(-2,-42,2,42,'#726d68');
   r(-29,-94,58,54,'#292e32');r(-28,-93,56,51,cricket?'#3c6e9c':'#e57134');
@@ -308,4 +309,5 @@ function advert(g,cricket){
     r(x-6,y+13,4,2,'#efac53');r(x+2,y+13,4,2,'#efac53');r(x-4,y+19,8,2,'#ece6d9');
   }
   r(-28,-47,56,5,'#e4d9b5');r(-23,-45,23,1,'#4f4c52');
+  ledPanel(g,s,-28,-93,56,51,!cricket,cricket?8:2);
 }

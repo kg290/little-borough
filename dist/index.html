@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#152f31">
-  <meta name="description" content="Explore a miniature Baner and Balewadi in Pune. Walk, cycle and take an auto through a pixel-art city.">
+  <meta name="description" content="Explore Baner and Balewadi in pixel art. Drive through monsoon rain, ride Pune’s buses and metro, and watch the sunset from a rooftop in this free-roam browser game.">
   <title>Baner, Pune · Little Borough</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23193538'/%3E%3Cpath d='M5 19V9h5v10m2 0V4h7v15' fill='%23f9c370'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./baner.css">
@@ -13,7 +13,7 @@
 <body>
   <main data-city="baner">
     <canvas id="world" role="application" aria-label="Baner, Pune" aria-describedby="instructions" tabindex="0"></canvas>
-    <p id="instructions" class="sr">Use WASD or arrow keys, or tap the ground. E interacts. M opens the map. V switches the outdoor camera. B changes ride. L opens the metro. Escape opens the menu.</p>
+    <p id="instructions" class="sr">Use WASD or arrow keys, or tap the ground. E interacts. P opens your phone. F selects a floor indoors. M opens the map. V changes the camera. B opens rides and buses. L opens the metro. C takes you to the camera. Escape opens the menu or trip details.</p>
     <div id="hud">
       <button id="district" title="Map and destinations (M)">
         <span id="pin" data-icon="map"></span>
@@ -21,8 +21,10 @@
       </button>
       <div id="settings">
         <button id="clock" title="Time and weather (T)"><span id="sky"></span><span id="time"></span></button>
+        <button id="phone" title="Phone (P)" aria-label="Phone"><svg viewBox="0 0 18 24" aria-hidden="true"><path fill="#f4e8be" d="M3 1h12v1h1v20h-1v1H3v-1H2V2h1z"/><path fill="#18343a" d="M4 4h10v14H4zm4 16h3v1H8z"/><path fill="#7fcabb" d="M5 5h8v9H5z"/><path fill="#ffc66a" d="M5 12h4v-2h4v7H5z"/></svg></button>
         <button id="menu" aria-label="Game menu" title="Menu (Esc)"><i></i><i></i><i></i></button>
       </div>
+      <div id="drive-info"><span id="speed" hidden></span><button id="drive-view" hidden title="Switch camera (V)">Dashboard</button></div>
       <button id="trip" hidden title="Trip options"><span data-icon="flag"></span><span class="plate"><small id="journey"></small><b id="target"></b></span><strong id="length"></strong></button>
       <button id="radar" title="Open Baner map" aria-label="Open Baner map"><canvas width="310" height="310"></canvas><span>N</span></button>
       <div id="pad" aria-hidden="true"><i></i></div>
@@ -45,6 +47,7 @@
       <button id="sprint">Run</button>
       <button id="leave" hidden>Go outside</button>
       <button id="floors" hidden>Lift ↑</button>
+      <button id="directory" hidden title="Choose floor (F)">Floors</button>
       <div id="tip" hidden></div>
       <div id="rail" hidden>
         <button id="rail-status" title="Trip details (Esc)">
@@ -56,12 +59,14 @@
         <nav aria-label="Metro controls">
           <button id="rail-view"></button>
           <button id="rail-rate" title="Change metro time scale"></button>
+          <button id="rail-phone" title="Phone (P)" aria-label="Phone"></button>
           <button id="rail-photo" aria-label="Photo mode" data-icon="camera"></button>
           <button id="rail-trip">Trip</button>
         </nav>
       </div>
     </div>
-    <div id="camera" hidden><button id="return">Back</button><button id="snap" class="gold">Save PNG</button></div>
+    <div id="camera" hidden><button id="return">Back</button><button id="selfie" aria-pressed="false">Selfie</button><button id="filter">Original</button><button id="capture">Gallery</button><button id="snap" class="gold">Save PNG</button></div>
+    <div id="studio" hidden aria-label="Film controls"></div>
     <div id="toast" role="status" hidden></div>
     <div id="loading"><div lang="mr">बाणेर</div><h1>Baner, Pune</h1><p role="status">Loading the map…</p><button type="button" class="gold" hidden onclick="location.reload()">Try again</button></div>
   </main>

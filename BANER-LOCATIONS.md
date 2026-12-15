@@ -1,22 +1,44 @@
 # Little Borough · Baner location guide
 
-Press **M**, type a name from this guide and select **Route** or **Take taxi**. Start at **Amar Paradigm** for Syngenta India. Press `[` once from the default street view to face the entrance, then **E** by the door for reception and the lift. Search **Amar Paradigm · Gate 3** for the west lane.
+Press **M**, type a name from this guide and select **Route** or **Take taxi**. Start at **Amar Paradigm** for Syngenta India. Press `[` once from the default street view to face the entrance, then **E** by the door for reception and press **F** to choose from the basement, ground, seven upper floors and terrace. Search **Amar Paradigm · Gate 3** for the west lane.
 
-The [full spreadsheet](BANER-LOCATIONS.csv) lists **2,290 searchable names** in the Baner game, including its Balewadi and Pashan approaches. Some names share one entrance. The game has **884 listings with fixed arrival points** at **808 different positions**. Other listings use the nearest walkable point. A map entry can be an exterior, a business inside a larger building or a street.
+The [full spreadsheet](BANER-LOCATIONS.csv) lists **2,294 searchable names** in the Baner game, including its Balewadi and Pashan approaches. Some names share one entrance. The game has **888 listings with fixed arrival points** at **812 different positions**. Other listings use the nearest walkable point. A map entry can be an exterior, a business inside a larger building or a street.
 
-[Passport](#passport) · [Pink Line](#pink-line) · [Food](#food) · [Buildings and shops](#buildings-and-shops) · [Street names](#street-names) · [Other map features](#other-map-features)
+[Building numbers](#building-numbers) · [Passport](#passport) · [Pink Line](#pink-line) · [Food](#food) · [Buildings and shops](#buildings-and-shops) · [Street names](#street-names) · [Other map features](#other-map-features)
 
 | Search entries | Names | What the count includes |
 | --- | --- | --- |
-| Passport stop | 20 | The default list under M, including Sports Complex Metro and Balewadi Phata |
-| Hand-placed destination | 844 | Additional shops, offices, gates, stalls and landmarks with specific arrivals |
+| Passport stop | 23 | The default list under M, including Sports Complex Metro and Balewadi Phata |
+| Hand-placed destination | 846 | Additional shops, offices, gates, stalls and landmarks with specific arrivals |
 | Street or path | 123 | Public roads, lanes and walking trails |
 | Metro listing | 6 | Extra search names for the Pink Line. Sports Complex Metro is already in the passport. |
-| Map feature | 1,297 | Named buildings, bus stops, places of worship, neighbourhoods and other map data |
+| Map feature | 1,296 | Named buildings, bus stops, places of worship, neighbourhoods and other map data |
+
+## Building numbers
+
+Press **M** and type the code on the sign. For example, **BNR 9169** finds Pride Gateway, Croma and The Boardroom. Select a result and tap the star to save it in **Phone → Maps**. These are game addresses. A search result can lead to a street entrance shared by several businesses.
+
+| Code | Destination | What to look for |
+| --- | --- | --- |
+| BNR 7759 | Amar Paradigm | Reception, parking, seven upper floors and the roof terrace |
+| BNR 0208 | Baner Biz Bay | Creative foyer and film studio |
+| BNR 0264 | Avenue Imperia | Design gallery and furniture showroom |
+| BNR 0265 | Central Pollution Control Board | Air monitoring lab and rooftop weather station |
+| BNR 9168 | Ellora Pride | West lane, Equitas and MystyQ |
+| BNR 9169 | Pride Gateway | Croma and The Boardroom |
+| BNR 1779 | Treebo Sumati Baner | Sumati Lane |
+| BNR 5422 | Balewadi High Street | Shops, café and rooftop dining |
+| BNR 4080 | Amar Business Zone | Commercial towers |
+| BNR 4808 | R. K. Laxman Museum | Art and illustration |
+| BNR 8412 | Manipal Hospital | Hospital entrance |
+| BNR 5699 | Siemens | Workplace entrance |
+| BNR 7713 | Orchid Towers | Residential entrance |
+| BNR 1497 | Jupiter Hospital | Hospital entrance |
+| BNR 5239 | Amar Business Park | Business park entrance |
 
 ## Passport
 
-These are the 20 stops shown on the map before searching. Walk to the entrance and press **E**. Fifteen stops have playable interiors. At Agastya, choose **Go inside** from the food menu.
+These are the 23 stops shown on the map before searching. Walk to the entrance and press **E**. Eighteen stops have playable interiors. At Agastya, choose **Go inside** from the food menu.
 
 | Search name | Where to look | Action |
 | --- | --- | --- |
@@ -40,6 +62,9 @@ These are the 20 stops shown on the map before searching. Walk to the entrance a
 | K.K's Cafe | West of NH 48 | Enter building |
 | Sports Complex Metro | Northern approach | Ride the Pink Line |
 | White Bells Bakers & Cafe | Near Jupiter Hospital | Enter building |
+| Baner Biz Bay | West lane | Enter the creative foyer and film studio |
+| Avenue Imperia | Baner Road | Visit the design gallery and showroom |
+| Central Pollution Control Board | Sumati Lane | Visit the air lab and weather deck |
 
 ## Pink Line
 
@@ -57,7 +82,7 @@ Press **L** to pick a destination or **M → Metro** to see the line. All seven 
 
 ## Food
 
-The passport tracks 13 restaurants and six street food counters. Choose **M → Restaurants** or search the counters by name. Press **E** at the destination.
+The passport tracks 13 restaurants and six street food counters. Choose **M → Restaurants** or search the counters by name. Press **E** at the destination. The restaurant filter also includes four timed street kitchens. Their serving hours follow the in-game clock.
 
 | Restaurant | Location | Menu |
 | --- | --- | --- |
@@ -84,24 +109,34 @@ The passport tracks 13 restaurants and six street food counters. Choose **M → 
 | Davangiri Loni Dosa | दावणगिरी लोणी डोसा · Baner Road | Try loni dosa |
 | Produce cart | West lane | Try fresh fruit |
 
+| Cart or truck | Where to look | In-game hours | Order |
+| --- | --- | --- | --- |
+| Vijay’s chai cart | West lane near Amar Paradigm | 6 AM – 10 PM | Masala chai |
+| Nita’s Kathi Rolls | Gate 2 near Avenue Imperia | 5 PM – 2 AM | Paneer roll |
+| High Street Dosas | Near High Street Metro | 7 PM – 3 AM | Schezwan dosa |
+| Midnight Tandoor | Near Bottle Story in Ram Indu Park | 6 PM – 1:30 AM | Tandoori corn |
+
 ## Buildings and shops
 
-The game sets an arrival point for each of these **844 additional destinations**. Each row groups names on the same building where possible. Use the names in the right column to search. The left column gives a nearby landmark, building or street. Some buildings also have a passport stop or a separate map label.
+The game sets an arrival point for each of these **846 additional destinations**. Each row groups names on the same building where possible. Use the names in the right column to search. The left column gives a nearby landmark, building or street. Some buildings also have a passport stop or a separate map label.
 
-### Amar Paradigm, Baner Road and Ganraj Chowk · 146
+### Amar Paradigm, Baner Road and Ganraj Chowk · 147
 
 | Building or landmark | Search names |
 | --- | --- |
 | Amar Paradigm | Amar Paradigm · Gate 3 • Syngenta India • Syngenta Global Capability Center • 315Work Avenue • Mylab Discovery Solutions • FlytBase Labs • ALTEN |
 | Ellora Pride | Ellora Pride • Equitas Small Finance Bank • MystyQ Spa • Gargi Inn |
-| Baner Biz Bay | Baner Biz Bay • CSB Bank • Canara Bank • Mother's Kitchen • We Idli Wale • Small Wonder Kids Clinic • Anura Wellness • La Chérie • Thorat’s Baarbeque Misal |
+| Baner Biz Bay | CSB Bank • Canara Bank • Mother's Kitchen • We Idli Wale • Small Wonder Kids Clinic • Anura Wellness • La Chérie • Thorat’s Baarbeque Misal |
 | Baner Biz Bay · west lane | Onion pickup |
 | Natural · north of Baner Biz Bay | Coffee kiosk |
 | West lane | Produce cart |
 | Emirus | Emirus • Irani Cafe • Baokin • Yana Sizzlers & Wok • 1BHK Superbar |
 | Golden Empire | Golden Empire • Dynamic Distributors • Wooden Street • Mitra The Quarter Bar |
 | Beside Golden Empire | Covered cart |
-| Avenue Imperia | Avenue Imperia • Fabindia • Nova IVF • Femcare Fertility |
+| Avenue Imperia | Fabindia • Nova IVF • Femcare Fertility |
+| Amar Paradigm · Gate 2 | Nita’s Kathi Rolls |
+| West lane | Vijay’s chai cart |
+| Near Bottle Story | Midnight Tandoor |
 | Baner Road · snack counter | Antara Snacks |
 | Baner Road · east of Fabindia | Dalcha rice stall |
 | Aspirations | Aspirations • Interior Company • digiCloud |
@@ -336,11 +371,12 @@ The game sets an arrival point for each of these **844 additional destinations**
 | Pancharatna Stores | Pancharatna Stores • Bharat Furnishing • Kalash Medical and Stores • Poonam Super Market • Meenari • Naadbramha Idli • Log House |
 | Balaji Automobiles | Balaji Automobiles • Jigri Zayka |
 
-### High Street and Sai Chowk Road · 30
+### High Street and Sai Chowk Road · 31
 
 | Building or landmark | Search names |
 | --- | --- |
 | Sky View | Sky View |
+| High Street Metro approach | High Street Dosas |
 | V18 | V18 |
 | Panchshil IT Park | Panchshil IT Park • Cummins India Office Campus |
 | Baner Police Station | Baner Police Station |
@@ -479,7 +515,7 @@ These 123 road and trail entries lead to a point along the street. Search for **
 
 ## Other map features
 
-The remaining 1,297 names come from the map layer. These include imported businesses, transit stops, landmarks, apartment buildings and neighbourhoods. The groups use nearby labels from the game, which can differ from postal addresses. **Bus stops** are scenery for passing buses. The Pink Line is rideable.
+The remaining 1,296 names come from the map layer. These include imported businesses, transit stops, landmarks, apartment buildings and neighbourhoods. The groups use nearby labels from the game, which can differ from postal addresses. Press **B → Public bus** to choose among 36 named stops. Marks on opposite sides of a road can share a name. At Balaji Mandir and Someshwarwadi Phata, follow the walking route across to the departure bay.
 
 ### Balewadi · 60
 
@@ -505,7 +541,7 @@ The remaining 1,297 names come from the map layer. These include imported busine
 - poetry • Starbucks • SWIG Bar & Eatery • Terttulia Bistro • The Urban Foundry
 - Theobroma • Tim Hortons • VMware Software India Pvt. Ltd.
 
-### Baner · 582
+### Baner · 581
 
 - 11, Shantiniketan Society • A • A J Motors • A Wing • A-1 Kumar Papillon
 - A-2 Kumar Papillon • A-3 Kumar Papillon • A1 • A1 Garage and Tire Shop • A2
@@ -525,7 +561,7 @@ The remaining 1,297 names come from the map layer. These include imported busine
 - Bonita (C) • Books Meridian • Bougainvillea • Bovi • BSH
 - Buddha Statue • Buldhana urban Co-op Credit Society • Buntara Bhavana • Cafe Coffee Day • Cafe Durga
 - Cafe Peter • Cafe Starboy • Calista (L) • Car mentors • Care Cure
-- Cassiopeia Complex • Casuarina Apartment • Central Pollution Control Board • Centre for Environment Education (CEE) Pune • CHANDERE CNG Station
+- Cassiopeia Complex • Casuarina Apartment • Centre for Environment Education (CEE) Pune • CHANDERE CNG Station
 - Chenz Salon & Spa • CherryBerry PG Services • Chetan Pharmacy • Chintamani Medicine Shoppee • Chitale
 - Chitale Foods • Citta Giardino • Clarion Park • Club House Pavilion • Combine's Elan
 - Computer Castle • Conifer • Credent dental clinic • Crimson Dale • D Building

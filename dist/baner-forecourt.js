@@ -2,6 +2,7 @@
 // and a pedestrian path between them. All anchor points are in map metres.
 import {drawGreen} from './baner-green.js';
 import {drawVehicle} from './baner-roads.js';
+import {paintMeet,meetBay} from './baner-car-meet.js';
 import {junction} from './baner-junction.js';
 import {westWalls,westGround} from './baner-west.js';
 import {eastWalls,eastGround} from './baner-east.js';
@@ -273,7 +274,7 @@ export function forecourt(c,p,s,add,visible,person){
   plant(-9.8,22.5,1,'cycad',1.45);
   for(const [x,y,k] of [[12,17,1.24],[9,21,1.13],[12,25,1.36],[23,24,1.64],[26,27,1.79],[30,31,1.61],[34,38,1.37]])plant(x,y,x+32,'palm',k);
   for(const [x,y,id,k] of [[-74,32,4,2.1],[-54,39,9,2.4],[-50,46,14,1.65]])plant(x,y,id,'sparse',k);
-  for(const [x,y,seed,k] of [[1,61,32,1.6],[12,65,14,1.68],[37,74,15,1.75],[53,46,35,1.46],[41,47,16,1.21],[26,36,6,1.38]])plant(x,y,seed,'tree',k);
+  for(const [x,y,seed,k] of [[1,61,32,1.6],[12,65,14,1.68],[37,74,15,1.75],[53,46,35,1.46],[41,47,16,1.21],[28.4,34.8,6,1.38]])plant(x,y,seed,'tree',k);
   for(const y of [-56,-51,-31,-20,-10,1,7]){
     plant(west(y)+2.45,y,Math.abs(y),y< -45?'blossom':'sparse',y< -45?1.64:1.6);
   }
@@ -299,7 +300,9 @@ export function forecourt(c,p,s,add,visible,person){
     const step=(end-start)/count;
     for(let y=start+step/2;y<end;y+=step)vehicle(west(y)-1.43,y,-westSlope(y),1,'auto',Math.abs(y)|0);
   }
-  for(let i=0;i<6;i++)vehicle(-68.5+i*3.1,33.8+i*1.16,-.39,1,'car',[1,6,0,5,12,3][i]);
+  if(!paintMeet(c,p,s,add,visible)){
+    for(let i=0;i<6;i++)vehicle(...meetBay(i),-.39,1,'car',[1,6,0,5,12,3][i]);
+  }
   for(const [x,y,dx,dy,id] of [[west(-31.35)-1.62,-31.35,-.17,1,4],[9,36,.92,.4,0],[25,43,.92,.4,5],[5,58,1,.42,2]]){
     vehicle(x,y,dx,dy,'car',id);
   }

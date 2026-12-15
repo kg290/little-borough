@@ -21,6 +21,12 @@ function texture(audio,kind){
       if(kind==='engine'){
         const t=2*Math.PI*i/rate,phase=t*84+.045*Math.sin(t*3);
         sample=.31*Math.sin(phase)+.18*Math.sin(2*phase+.4)+.09*Math.sin(3*phase)+.32*low+.1*air;
+      }else if(kind==='horn'){
+        const t=2*Math.PI*i/rate;
+        sample=.31*Math.sin(t*410)+.26*Math.sin(t*516)+.15*Math.sin(t*820)+.09*Math.sin(t*1548);
+      }else if(kind==='chime'){
+        const t=2*Math.PI*i/rate;
+        sample=.38*Math.sin(t*870)+.19*Math.sin(t*1740)+.04*Math.sin(t*2609);
       }else if(kind==='rail'){
         // A pair of axles passing a joint over a low, continuous motor tone.
         const t=i/rate,beat=t%1,phase=2*Math.PI*t*92;
@@ -37,14 +43,14 @@ function texture(audio,kind){
   return buffer;
 }
 
-export function createBanerSound(audio){
+export function createBanerSound(audio,output=audio.destination){
   function voice(buffer,offset=0,stereo=true){
     const source=audio.createBufferSource(),gain=audio.createGain();
     const pan=stereo&&audio.createStereoPanner?.();
     source.loop=true;source.buffer=buffer;source.connect(gain);
     gain.gain.value=0;
-    if(pan){gain.connect(pan);pan.connect(audio.destination);}
-    else gain.connect(audio.destination);
+    if(pan){gain.connect(pan);pan.connect(output);}
+    else gain.connect(output);
     source.start(audio.currentTime,offset);
     let level=0,pitch=1;
     return {
@@ -64,19 +70,55 @@ export function createBanerSound(audio){
   const engines=[voice(motor),voice(motor,.31),voice(motor,.73)];
   const rain=voice(texture(audio,'rain'),0,false),air=voice(texture(audio,'air'));
   const all=[...engines,rain,air];
-  let last,rail;
+  let last,rail,drive,tyres,horn,bell;
+  function vehicleMix(s){
+    const bus=s?.bus?.coach,body=bus||s?.drive;
+    if(!body){
+      drive?.mix(0);tyres?.mix(0);horn?.mix(0);bell?.mix(0);
+      return;
+    }
+    if(!drive){
+      drive=voice(motor,.17,false);tyres=voice(texture(audio,'air'),0,false);
+      all.push(drive,tyres);
+    }
+    const car=s.mode==='car',bike=s.mode==='motorcycle';
+    const speed=Math.abs(body.speed),rolling=Math.min(1,speed/18);
+    const load=body.braking?0:bus?.52:Math.min(1,Math.abs(body.throttle||0));
+    const idle=bus?.59:car?.72:bike?1.04:1.28;
+    // A changing ratio drops revs on the upshift. A step-through scooter
+    // uses a continuous belt instead, with a flatter note at road speed.
+    const gear=speed<7?1:speed<13?.66:speed<20?.49:.4;
+    const revs=(car||bike||bus?speed*gear:Math.sqrt(speed)*2.1)*(bike?.14:bus?.052:.083);
+    drive.mix((bus?.022:.016)+.016*load+.007*rolling,0,idle+revs+.08*load);
+    const braking=body.braking?Math.min(1,speed/4):0;
+    const vent=bus&&bus.dwell>0?.033*Math.max(0,1-bus.dwell/.42)+.023*4*bus.doors*(1-bus.doors):0;
+    tyres.mix(rolling*(s.rain?.024:.012)+braking*.014+vent,0,.31+rolling*.51+braking*.65+(vent?.82:0));
+    const age=s.t-s.hornAt;
+    if(!bus&&age>=0&&age<.34){
+      if(!horn){horn=voice(texture(audio,'horn'),0,false);all.push(horn);}
+      horn.mix(.047*Math.min(1,(.34-age)*12),0,car?1:bike?1.09:1.17);
+    }else horn?.mix(0);
+    // Two short notes just before the doors fold shut.
+    if(bus&&bus.dwell>3.56&&bus.dwell<4.05){
+      if(!bell){bell=voice(texture(audio,'chime'),0,false);all.push(bell);}
+      const dt=bus.dwell-3.56;
+      bell.mix(.022*Math.exp(-(dt%.25)*9),0,dt<.25?1.25:1);
+    }else bell?.mix(0);
+  }
   function update(s,grid){
-    if(!s){
+    if(!s||s.sound===false){
       if(last)for(const channel of all)channel.mix(0);
       last=null;
       return;
     }
     const {t,traffic,player:{x,y}}=s,dt=last?t-last.t:0;
     const phase=s.metro?.phase;
-    if(last&&last.phase===phase&&dt>=0&&dt<.06)return;
+    const mode=s.bus?.phase||s.mode;
+    if(last&&last.phase===phase&&last.mode===mode&&last.horn===s.hornAt&&dt>=0&&dt<.06)return;
     const continuous=last&&dt>0&&dt<.3&&Math.hypot(x-last.x,y-last.y)<dt*40;
     const vx=continuous?(x-last.x)/dt:0,vy=continuous?(y-last.y)/dt:0;
-    last={x,y,t,phase};
+    last={x,y,t,phase,mode,horn:s.hornAt};
+    vehicleMix(s);
     if(phase==='platform'||phase==='ride'){
       const platform=phase==='platform';
       const speed=platform||s.metro.sample?.station?0:s.metro.speed||0;
@@ -92,7 +134,7 @@ export function createBanerSound(audio){
     }
     rail?.mix(0);
     const cab=s.taxi&&!['pickup','dropoff'].includes(s.taxi.phase);
-    const outside=cab?.23:1;
+    const outside=cab||s.drive&&s.mode==='car'?.23:s.bus?.coach&&!s.bus.coach.person?.35:1;
     rain.mix(s.rain?.014*outside:0);
 
     const cars=[];
@@ -120,7 +162,7 @@ export function createBanerSound(audio){
     if(!s.reduced){
       const view={left:x-radius,top:y-radius,right:x+radius,bottom:y+radius};
       for(const road of nearby(grid,view,'roads').roads){
-        if(road.width>=4.5&&road.kind!=='rail')traffic.draw(road,near,hear);
+        if(road.width>=4.5&&road.kind!=='rail')traffic.draw(road,near,hear,s.bus?.coach);
       }
     }
     air.mix(hiss*outside,position);

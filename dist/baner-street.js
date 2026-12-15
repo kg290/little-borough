@@ -1,4 +1,7 @@
 import {bounds,nearby,clamp,district,indexWorld,metroHeight} from './baner-world.js';
+import {paintAtmosphere,wetMotion} from './baner-atmosphere.js';
+import {paintDrive} from './baner-driving.js';
+import {paintBus} from './baner-bus.js';
 import {camera,worldAxes,spriteDirection,turnStreet,viewTurn} from './baner-camera.js';
 import {railFrames,viaduct} from './baner-viaduct.js';
 import {bypassHeight,bridgeEye,flyover,roadLevel} from './baner-bypass.js';
@@ -59,7 +62,7 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks){
   const {w,h,near,far,project,focal,distance}=cam;
   const [px,py]=s.screen;
   const n=s.night,t=s.reduced?0:s.t,ride=taxiFrame(s);
-  if(s.windowSeat)s.traffic.begin(s.reduced?0:s.t,[]);
+  if(s.windowSeat)s.traffic.begin(s.reduced?0:s.t,[],s.time);
   else updateTraffic(s,ride);
   function visible(x,y,r){
     if(r>300)return Math.hypot(x-s.player.x,y-s.player.y)<far+r/4;
@@ -89,10 +92,19 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks){
     }});
   }
   function vehicle(x,y,dx,dy,kind,id,motion,base=0){
-    const depth=project(x,y)[2];
+    const [u,v,depth]=project(x,y,base);
     if(!visible(x,y,80)||depth<distance*.48)return;
-    queue.push({depth,draw:()=>{
-      if(motion)c.globalAlpha*=motion.opacity;
+    // A car stopped at the kerb may fill the line of sight to a waiting
+    // pedestrian. Fade as one passes, while retaining the vehicle outline.
+    const extent=kind==='bus'?5.5:kind==='car'?2.4:1.5;
+    const cross=depth<distance&&!cam.dashboard&&!s.windowSeat&&v>py&&v-py<focal/depth*(kind==='bus'?4:2.1);
+    const visibility=cross?clamp((Math.abs(u-px)*depth/focal-.55)/(extent-.4),.26,1):1;
+    // In the driver's view the nearest bumper fills the foreground.
+    // A shrub beside the cabin must not paint over that bumper.
+    const order=cam.dashboard&&motion?.half?
+      depth-Math.abs(project(x+dx*motion.half,y+dy*motion.half)[2]-depth):depth;
+    queue.push({depth:order,draw:()=>{
+      c.globalAlpha*=visibility*(motion?.opacity??1);
       const at=base?(u,v,z=0)=>project(u,v,z+base):project;
       paintTraffic(c,at,x,y,dx,dy,kind,id,motion?n:0,null,motion,s.rain);
     }});
@@ -136,7 +148,7 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks){
     c.restore();
   };
   function prop(x,y,kind,id){
-    if(!visible(x,y,105)||customVerge(x,y))return;
+    if(!visible(x,y,105)||customVerge(x,y)||s.traffic.atBusBay?.(x,y))return;
     if(kind==='scooter'){vehicle(x,y,1,0,'parked',id);return;}
     const [u,v,depth]=project(x,y);
     if(!hillVisibility(project,v))return;
@@ -158,6 +170,12 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks){
       }
     },false,opacity);
   }
+  paintAtmosphere(c,project,s,atlas,add,visible,ride,cam);
+  if(s.bus?.coach){
+    const {x,y,fx,fy}=s.player;
+    wetMotion(c,project,s,x,y,fx,fy,'bus',-82,s.bus.coach,cam.rise);
+  }
+  s.neighborhood?.paint(c,project,s,add,visible,cam);
   for(const road of atlas.roads){
     if(road.kind==='rail'){
       if(!s.windowSeat)viaduct(c,cam,road,tracks.get(road),queue,s.night);
@@ -166,6 +184,7 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks){
     if(road.width<4.5)continue;
     for(const {x,y,id,kind} of streetTemplate(road).props)prop(x,y,kind,id);
     roadTraffic(road,t,visible,s,(x,y,dx,dy,kind,id,motion)=>{
+      wetMotion(c,project,s,x,y,dx,dy,kind,id,motion,roadLevel(road,x,y));
       if(kind!=='walk'){vehicle(x,y,dx,dy,kind,id,motion,roadLevel(road,x,y));return;}
       const [u,v]=project(x,y);
       add(x,y,()=>pedestrian(c,u,v,walker(s,id,...spriteDirection(dx,dy),motion)));
@@ -188,11 +207,20 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks){
   }
   const p=s.player;
   const playerPoint=cam.rise?(x,y,z=0)=>project(x,y,z+cam.rise):project;
-  const drawCab=()=>paintCab(c,playerPoint,s,ride,true);
+  const drawCab=(target=c)=>paintCab(target,playerPoint,s,ride,true);
   if(ride&&!ride.near&&!ride.occupied)add(ride.x,ride.y,drawCab,true);
-  queue.push({depth:distance,player:true,draw:()=>{
-    if(ride?.near||ride?.occupied){
-      drawCab();
+  if(s.dashboard||s.selfie)return;
+  const bus=s.bus?.coach;
+  let playerDepth=distance;
+  if(bus){
+    const d=project(bus.x,bus.y)[2];
+    playerDepth=d-5.8*Math.abs(project(bus.x+bus.fx,bus.y+bus.fy)[2]-d);
+  }
+  queue.push({depth:playerDepth,player:true,draw:(c)=>{
+    if(s.bus?.coach)paintBus(c,playerPoint,s,true);
+    else if(s.drive)paintDrive(c,playerPoint,s,true);
+    else if(ride?.near||ride?.occupied){
+      drawCab(c);
     }else if(!ride&&s.mode==='auto'){
       paintTraffic(c,playerPoint,p.x,p.y,p.fx,p.fy,'auto',1,n,null,
         {speed:s.moving?18:0,braking:!s.moving,t,distance:s.step/1.9},s.rain);
@@ -205,30 +233,33 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks){
   }});
 }
 
-// Save only the area around the character before drawing the foreground.
-// A soft edge lets the player show through a passing bus or tree canopy
-// without making entire groups of people, windows or street props disappear.
+// Redraw the centred character into the reveal mask. Reading the whole
+// street canvas back into this small layer forced a GPU flush every frame.
+// Keeping it transparent also preserves foreground detail around the player.
 function keepPlayerVisible(){
   const image=surface(1,1),g=image.getContext('2d');
   let x,y,mask;
-  function capture(canvas,cam,s){
+  function reveal(c,cam,s,draw){
     const unit=cam.focal/cam.distance;
     // Keep the mask close to the silhouette. Extending it below the feet
     // would erase the bonnet of a passing car even on the opposite lane.
-    const driving=s.taxi?taxiPose(s).occupied:s.mode==='auto',bike=!s.taxi&&s.mode==='bike';
+    const driving=s.taxi?taxiPose(s).occupied:s.mode==='auto'||!!s.drive||!!s.bus?.coach,bike=!s.taxi&&s.mode==='bike';
     const w=Math.ceil(unit*(driving?7.2:bike||s.rain?4.5:3.2));
     const h=Math.ceil(unit*(driving?4.6:s.rain?5.8:4.5));
     x=Math.round(s.screen[0]-w/2);y=Math.round(s.screen[1]+unit*(driving?1.25:.56)-h);
     if(image.width!==w||image.height!==h||!mask){
       image.width=w;image.height=h;
+      g.imageSmoothingEnabled=false;
       mask=g.createRadialGradient(.5,.5,.22,.5,.5,.5);
       mask.addColorStop(0,'#000');mask.addColorStop(.48,'#000c');mask.addColorStop(1,'#0000');
     }
-    g.clearRect(0,0,w,h);g.drawImage(canvas,x,y,w,h,0,0,w,h);
+    g.clearRect(0,0,w,h);
+    g.save();g.translate(-x,-y);draw(g);g.restore();
     g.save();g.scale(w,h);g.globalCompositeOperation='destination-in';
     g.fillStyle=mask;g.fillRect(0,0,1,1);g.restore();
+    c.drawImage(image,x,y);
   }
-  return {capture,restore:c=>c.drawImage(image,x,y)};
+  return reveal;
 }
 
 export function streetRenderer(canvas,map,grid=indexWorld(map)){
@@ -244,14 +275,16 @@ export function streetRenderer(canvas,map,grid=indexWorld(map)){
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     c.imageSmoothingEnabled=false;
     const {x,y}=s.player,rise=s.windowSeat?metroHeight:bypassHeight(s);
-    const key=[x,y,w,h,s.zoom,rise,viewTurn,s.windowSeat,wallLight(s.night),s.rain].join('/');
+    const key=[x,y,w,h,s.zoom,rise,viewTurn,s.windowSeat,s.dashboard,s.mode,wallLight(s.night),s.rain].join('/');
     if(view?.key!==key){
-      cam=s.windowSeat?camera(x,y,w,h,1,rise,2.1,true):camera(x,y,w,h,s.zoom,rise,bridgeEye(x,y,rise));
+      cam=s.dashboard?camera(x,y,w,h,1,rise,s.mode==='car'?1.42:1.66,false,true):
+        s.windowSeat?camera(x,y,w,h,1,rise,2.1,true):camera(x,y,w,h,s.zoom,rise,bridgeEye(x,y,rise));
       const atlas=nearby(grid,frustum(cam)),columns=[];
       if(s.windowSeat)atlas.buildings=atlas.buildings.filter(b=>b.kind!=='train_station');
       walls.collect(cam,atlas.buildings,s,columns);
       view={key,atlas,columns};
     }
+    walls.animate(s);
     s.screen=cam.project(x,y,rise).slice(0,2);
     const fog=horizonColor(s),queue=view.columns.slice();
     drawSky(c,w,h,cam.horizon,s,cam,map.terrain,grid);
@@ -264,19 +297,20 @@ export function streetRenderer(canvas,map,grid=indexWorld(map)){
     if(!s.windowSeat)trains(c,cam,s,queue);
     streetLife(c,cam,s,view.atlas,queue,grid,map.terrain,tracks);
     queue.sort((a,b)=>b.depth-a.depth);
+    let player;
     for(const item of queue){
       if(item.image)paintColumn(c,item,fog);
       else{
         c.save();
         c.globalAlpha=1-clamp((item.depth-55)/190,0,.9);
-        item.draw();
+        if(item.player){player=item.draw;player(c);}
+        else item.draw();
         c.restore();
-        if(item.player)playerView.capture(canvas,cam,s);
       }
     }
-    if(!s.windowSeat)playerView.restore(c);
+    if(player&&queue.at(-1).draw!==player)playerView(c,cam,s,player);
     lightPass(c,w,h,s);
-    if(!s.windowSeat)markGates(c,cam.project,s);
+    if(!s.windowSeat&&!s.dashboard&&!s.photo)markGates(c,cam.project,s);
   }
   function windowView(s){
     // Look across the line. Keep the ground and wall texture caches on

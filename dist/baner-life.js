@@ -1,4 +1,6 @@
 import {drawPerson} from './baner-people.js';
+import {drawShelter} from './baner-shelters.js';
+import {wetMotion} from './baner-atmosphere.js';
 import {drawVehicle} from './baner-roads.js';
 import {paintTraffic} from './baner-traffic.js';
 import {frontDoor,dwellTime} from './baner-flow.js';
@@ -100,11 +102,14 @@ export const customVerge=(x,y)=>shrineVerge(x,y)||blockVerge(x,y)||x>=-51&&x<49&
   x>=265&&x<=375&&Math.abs(y-61-.35*x)<26||
   x>=280&&x<=311&&y>=-459&&y<=-334||x>=327&&x<=337&&y>=-410&&y<=-372;
 
-export function updateTraffic({player,mode,traffic,t,reduced},cab){
+export function updateTraffic({player,mode,traffic,t,reduced,time,drive,bus,walkers},cab){
   const moving=cab?[[cab.x,cab.y,1.07,2.5]]:[];
+  walkers?.blockers?.(t,moving);
   const walker=cab?.person||(!cab?.occupied&&player);
-  if(walker)moving.push([walker.x,walker.y,!cab&&mode==='auto'?1.7:.7]);
-  traffic.begin(reduced?0:t,moving);
+  if(bus?.coach)moving.push([bus.coach.x,bus.coach.y,1.5,5.9]);
+  else if(drive)moving.push([player.x,player.y,...(mode==='car'?[1.12,2.55]:[.55,1.25])]);
+  else if(walker)moving.push([walker.x,walker.y,!cab&&mode==='auto'?1.7:.7]);
+  traffic.begin(reduced?0:t,moving,time);
 }
 
 export function streets(c,roads,point,state,night,add,glow,visible,cab){
@@ -129,7 +134,7 @@ export function streets(c,roads,point,state,night,add,glow,visible,cab){
     if(!length)continue;
     for(const {x,y,id,kind} of props){
       if(!visible(x,y,95))continue;
-      if(customVerge(x,y))continue;
+      if(customVerge(x,y)||state.traffic.atBusBay?.(x,y))continue;
       const [u,v]=point(x,y);
       if(kind==='lamp'){streetlight(x,y);continue;}
       if(kind==='tree'){
@@ -147,6 +152,7 @@ export function streets(c,roads,point,state,night,add,glow,visible,cab){
     }
     roadTraffic(road,t,visible,state,(x,y,dx,dy,kind,id,motion)=>{
       const rise=roadLevel(road,x,y);
+      wetMotion(c,point,state,x,y,dx,dy,kind,id,motion,rise);
       const trafficPoint=rise?(a,b,z=0)=>point(a,b,rise+z):point;
       const [u,v]=trafficPoint(x,y);
       add(x,y,()=>{
@@ -173,12 +179,13 @@ export function streets(c,roads,point,state,night,add,glow,visible,cab){
 
 export function walker(state,id,fx,fy,motion){
   return {kind:'walker',id,fx,fy,t:state.t,reduced:state.reduced,
-    moving:!state.reduced&&motion.speed>0,step:motion.distance*4.4+id%19,umbrella:state.rain};
+    moving:!state.reduced&&motion.speed>0,step:motion.distance*4.4+id%19,
+    umbrella:motion.umbrellaOpen==null?state.rain:motion.umbrellaOpen>0,umbrellaOpen:motion.umbrellaOpen};
 }
 
 export function roadTraffic(road,t,visible,state,paint){
-  state.traffic.draw(road,visible,paint);
-  state.walkers(road,t,visible,paint);
+  state.traffic.draw(road,visible,paint,state.bus?.coach);
+  state.walkers(road,t,visible,paint,state);
 }
 
 function busPlate(c,u,v,p,night){
@@ -199,34 +206,38 @@ function busPlate(c,u,v,p,night){
 }
 
 export function busStops(c,point,s,add,visible){
-  for(const p of s.traffic.stops){
+  for(const p of s.traffic.serviceStops||s.traffic.stops){
     if(!visible(p.x,p.y,60))continue;
+    if(p.shelter)drawShelter(c,point,s,p,add);
+    const stop=s.bus?.coach?.platform,active=stop?.id===p.id;
+    const doors=active?s.bus.coach.doors:p.doors;
     // Keep the pole just ahead of the front door, in the same clear bay.
-    const mx=p.x+(p.dx||0)*1.6,my=p.y+(p.dy||0)*1.6;
+    const mx=p.x+(p.dx||0)*2.1,my=p.y+(p.dy||0)*2.1;
     const [mu,mv]=point(mx,my);
     let opacity=1;
-    if(p.doors){
+    if(doors){
       const [door]=point(p.x-3.2*p.dy,p.y+3.2*p.dx);
       const scale=add.vehicle?mv-point(mx,my,1)[1]:10;
-      opacity-=p.doors*clamp((1.9-Math.abs(mu-door)/scale)*1.6,0,.8);
+      opacity-=doors*clamp((1.9-Math.abs(mu-door)/scale)*1.6,0,.8);
     }
     if(!add.vehicle&&Math.abs(mu-s.screen[0])<20&&mv>s.screen[1]&&mv<s.screen[1]+42)opacity*=.24;
     add(mx,my,()=>busPlate(c,mu,mv,p,s.night),false,opacity);
-    if(!p.roadId)continue;
+    if(!p.roadId&&!active)continue;
     // A short exchange while the front door is fully open. The next
     // passenger remains on the pavement after the bus pulls away.
-    const {dx,dy,dwell}=p,boarding=dwell<dwellTime/2;
+    const {dx,dy}=active?stop:p,dwell=active?s.bus.coach.dwell:p.dwell,boarding=dwell<dwellTime/2;
     const t=clamp(((boarding?dwell:dwellTime-dwell)-.76)/(dwellTime/2-.86),0,1);
     if(t===1)continue;
     const progress=t*t*(3-2*t),step=clamp((progress-.74)/.26,0,1);
-    const along=-1.42*(1-progress)**2,across=1.22+1.96*progress;
+    const covered=p.shelter&&s.rain;
+    const along=(covered?-3.3:-2.3)*(1-progress)**2,across=3.18-(covered?3.84:1.96)*(1-progress);
     const x=p.x+dx*along-dy*across,y=p.y+dy*along+dx*across;
     const [u,v]=point(x,y,step*(add.vehicle?.61:1));
     const turn=boarding?0:Math.PI*clamp((dwellTime-.15-dwell)/.6,0,1);
     const heading=Math.atan2(dy,dx)+Math.atan2(1,1.45*(1-progress))+turn;
     const fx=Math.cos(heading),fy=Math.sin(heading);
     const [a,b]=add.vehicle?spriteDirection(fx,fy):[fx,fy];
-    const id=p.id+p.visits+Number(!boarding);
+    const id=p.id+(p.visits||0)+Number(!boarding);
     // The whole bus is one draw call sorted at its centre. At an oblique
     // angle compare the rider to the same cross-section as the coach.
     const order=dwell&&[p.x-dx*frontDoor-dy*across,p.y-dy*frontDoor+dx*across];

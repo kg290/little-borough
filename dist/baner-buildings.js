@@ -18,6 +18,7 @@ import {gatewayFacade} from './baner-gateway.js';
 import {shrineFacade,shrineHeights,shrineRoof} from './baner-shrines.js';
 import {hillFacade,hillRoof} from './baner-hill.js';
 import {sites,paintSite} from './baner-sites.js';
+import {windowLights} from './baner-window-light.js';
 
 // Distances pick the closest outline, including POIs slightly outside the wall.
 const shops=/^(restaurant|cafe|fast_food|bakery|chemist|pharmacy|pastry|bank|clothes|electronics|furniture|general|supermarket|ice_cream|optician|florist|bar|pub|convenience|beauty|bookshop|fitness_centre|jewelry|jewellery|shoes|mobile_phone|hairdresser|greengrocer|confectionery|laundry|bicycle|sports|hardware|butcher|department_store|tailor|books|stationery|variety_store|deli|dry_cleaning|paint|copyshop|alcohol|tyres|car_repair)$/;
@@ -139,6 +140,7 @@ function windowBay(g,x,y,w,h,m,rng){
     rect(g,x+2,y+h-4,3,3,'#432d3580');
     rect(g,x+2,y+1,w-4,1,'#fff5c5');
   }
+  if(!lit)m.window?.(x+2,y+3,Math.min(8,w/2-2),Math.min(5,h-5),true);
 }
 function apartment(g,w,h,m,b,rng){
   const n=Math.max(1,Math.round(h/22)),floor=h/n;
@@ -246,6 +248,7 @@ function curtain(g,x,y,w,h,m,rng,tone='blue',ribbon=false){
         rect(g,sx+1,sy+1,width-1,height-2,warm?'#ce895892':'#8cbce56b');
         rect(g,sx+1,sy+2,width-2,2,warm?'#ffe1ab':'#b8eff1');
         rect(g,sx+2,sy+height-5,width-4,3,'#382d3c77');
+        if(sy>17&&sy+height<y+h-4)m.window?.(sx+2,sy+6,width-3,height-9);
       }else if(light>.6){
         rect(g,sx+1,sy+1,width-1,height-1,light>.87?'#cae6ef1d':'#08243b20');
       }
@@ -324,6 +327,7 @@ function skyMirror(g,x,y,w,h,m,rng,dark=false){
       if(rng()<.3){
         rect(g,u,v,dx,dy,n?'#ffb77a43':'#d5f6ff09');
         if(n)rect(g,u+1,v+2,dx-2,1,'#ffda95bd');
+        if(v>y+4&&v+dy<y+h-3)m.window?.(u+1,v+1,dx-2,dy-2);
       }
       rect(g,u,v,dx,1,'#10283c47');
     }
@@ -446,7 +450,10 @@ function paradigmStreet(g,w,h,m,rng,front){
       const y=40+Math.round(j*(deck-40)/rows),height=Math.round((deck-40)/rows);
       rect(g,x,y,r-x,height,rng()>.46?'#f9fafa0b':'#18273809');
       rect(g,x,y,r-x,1,j%3===0?'#1534544d':'#193f612b');
-      if(n&&rng()<.13)rect(g,x+1,y+1,r-x-2,height-2,n===1?'#ffcf8485':'#ffcf8445');
+      if(n&&rng()<.13){
+        rect(g,x+1,y+1,r-x-2,height-2,n===1?'#ffcf8485':'#ffcf8445');
+        m.window?.(x+1,y+1,r-x-2,height-2);
+      }
     }
     rect(g,x,40,1,deck-40,'#17374f50');
   }
@@ -1050,6 +1057,7 @@ function paintFace(ctx,p,q,b,primary,night,rng,edge){
   if(w<1)return;
   const slope=(Math.round(q[1])-Math.round(p[1]))/w;
   const m=materials(b,slope<.06,night);
+  if(night)m.window=windowLights(ctx.canvas,b,edge,H,Math.round(p[0]),Math.round(p[1])-h,slope);
   if(sites[b.id])m.edge=edge;
   // One scratch texture is shared by all buildings. No per-window canvases.
   if(!sheet)sheet=ctx.canvas.ownerDocument.createElement('canvas');
@@ -1066,6 +1074,7 @@ function paintFace(ctx,p,q,b,primary,night,rng,edge){
 // The street camera handles perspective and the elevation of station platforms.
 export function paintStreetWall(ctx,b,width,height,front,primary,night=0,edge){
   const m=materials(b,!front,night);
+  if(night)m.window=windowLights(ctx.canvas,b,edge,height);
   m.street=true;m.edge=edge;
   ctx.save();
   ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();

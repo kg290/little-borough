@@ -1,4 +1,5 @@
 import {distance,metres,clamp,routeLength,travelTime,nearby,searchText} from './baner-world.js';
+import {congestion} from './baner-flow.js';
 import {radarRotation} from './baner-camera.js';
 import {createCabRoutes} from './baner-cabs.js';
 
@@ -48,6 +49,8 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
     return cabRoute(from,to);
   }
   const stations=rail.pins;
+  const corridors=map.roads.filter(r=>r.width>=7&&r.kind!=='rail'&&r.access!=='private');
+  let conditions=false;
   const surveyed=new Map();
   for(const pin of places){
     if(pin.key&&pin.approach&&!surveyed.has(pin.key))surveyed.set(pin.key,pin);
@@ -100,6 +103,27 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
         c.strokeText(name,x,y);c.fillText(name,x,y);
       }
     }else c.drawImage(base,...rect);
+    if(!small&&conditions){
+      const peak=congestion(s.time);
+      c.save();c.globalAlpha=.87;c.lineCap='round';
+      for(const road of corridors){
+        const load=peak*(road.kind==='trunk'||road.width>=12?1:road.width>=9?.74:.51);
+        path(c,road.poly);c.strokeStyle=load>.78?'#ed6057':load>.37?'#ffad43':'#4fcaa0';
+        c.lineWidth=Math.max(3*ratio/scale,road.width*.39);c.stroke();
+      }
+      if(scale/ratio>.23)for(const {a,b} of s.diversions||[]){
+        path(c,[a,b]);c.strokeStyle='#ff7d4e';c.lineWidth=Math.max(4*ratio/scale,2);c.stroke();
+        const k=ratio/scale,x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
+        c.beginPath();c.moveTo(x,y-9*k);c.lineTo(x-8*k,y+6*k);c.lineTo(x+8*k,y+6*k);
+        c.closePath();c.fillStyle='#ffc262';c.fill();c.strokeStyle='#583831';c.lineWidth=1.4*k;c.stroke();
+        c.fillStyle='#583831';c.fillRect(x-k,y-4*k,2*k,5*k);c.fillRect(x-k,y+2*k,2*k,2*k);
+      }
+      c.restore();
+    }
+    if(!small){
+      for(const spot of s.savedPlaces||[])dot(c,...spot.approach,5*ratio/scale,'#ff8c6f','#fff6cc');
+      for(const peer of s.peers||[])if(!peer.room)dot(c,peer.x,peer.y,5*ratio/scale,'#7de7d3','#fff6cc');
+    }
     if(!small&&!detail){
       const pixel=ratio/scale,labels=[];
       c.textAlign='center';c.lineWidth=3*pixel;c.strokeStyle='#143031e0';c.fillStyle='#d6e7dc';
@@ -165,7 +189,7 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
     for(const p of source){
       let words=fields.get(p);
       if(!words){
-        words=[p.name,p.subtitle,p.station&&'Metro '+p.station.name,p.station&&p.station.name+' Metro',
+        words=[p.name,p.subtitle,p.address,p.stall&&p.kind,p.station&&'Metro '+p.station.name,p.station&&p.station.name+' Metro',
           p.station&&'Metro '+p.station.short,...(p.menu||[]).map(([dish])=>dish)].filter(Boolean).map(searchText);
         fields.set(p,words);
       }
@@ -175,7 +199,8 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
     }
     return ranks.flat().slice(0,60);
   }
-  function open(body,initial){
+  function open(body,initial,options={}){
+    conditions=!!options.traffic;
     body.innerHTML='<div class="map-view"><canvas id="paper" aria-label="Baner street map, north up. Tap a street to set a destination."></canvas>'+
       '<div class="controls"><button aria-label="Zoom map in">+</button><button aria-label="Zoom map out">−</button><button aria-label="Centre on me">◎</button></div>'+
       '<a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"></a><span id="scale"></span></div>'+
@@ -186,13 +211,36 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
     const info=body.querySelector('#destination'),search=body.querySelector('input'),results=body.querySelector('#results');
     const origin=[s.player.x,s.player.y];
     const navigate=info.querySelector('#navigate'),taxi=info.querySelector('#taxi');
+    const heart=document.createElement('button');
+    heart.id='save-place';heart.title='Save selected place';heart.setAttribute('aria-label','Save selected place');
+    const mapControls=body.querySelector('.controls');
+    const traffic=document.createElement('button');traffic.id='map-traffic';
+    const legend=document.createElement('span');legend.className='traffic-key';
+    legend.textContent='Traffic estimate · Free / Slow / Jam';
+    const legendItems=['Free','Slow','Jam'];
+    legend.replaceChildren(...legendItems.map(label=>{const node=document.createElement('b');node.textContent=label;return node;}));
+    legend.title='Typical traffic for this time of day';
+    body.querySelector('.map-view').append(legend);
+    function conditionsLabel(){
+      traffic.textContent='Traffic';traffic.setAttribute('aria-pressed',String(conditions));
+      legend.hidden=!conditions;
+    }
+    conditionsLabel();mapControls.append(traffic,heart);
+    traffic.onclick=()=>{conditions=!conditions;conditionsLabel();refresh();};
+    function star(){
+      const saved=s.savedPlaces?.some(p=>distance(p.approach,selected.approach)<1);
+      heart.textContent=saved?'★':'☆';heart.setAttribute('aria-pressed',String(!!saved));
+      heart.setAttribute('aria-label',saved?'Remove saved place':'Save selected place');
+    }
+    heart.onclick=()=>{if(selected&&options.favorite){options.favorite(selected);star();refresh();}};
+    heart.hidden=!options.favorite;
     const occupants=initial?.key?places.filter(p=>p.key===initial.key&&p.approach):[];
     const filter=body.querySelector('#restaurants'),metro=body.querySelector('#metro-filter');
     const ticket=info.querySelector('#rail-ticket');
     metro.hidden=!stations.length;
     const isMetro=()=>metro.getAttribute('aria-pressed')==='true';
     if(initial?.station)metro.setAttribute('aria-pressed','true');
-    const restaurants=places.filter(p=>p.menu).sort((a,b)=>distance(a.approach,origin)-distance(b.approach,origin));
+    const restaurants=places.filter(p=>p.menu||p.stall).sort((a,b)=>distance(a.approach,origin)-distance(b.approach,origin));
     const pins=()=>isMetro()?stations:filter.getAttribute('aria-pressed')==='true'?restaurants:s.stops;
     const directory=occupants.length>1;
     if(directory)search.placeholder='Search all of Baner';
@@ -216,6 +264,7 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
       const approach=item.approach||paths.nearest(...item.pos);
       if(!approach)return;
       selected={...item,approach};
+      star();
       const direct=paths.route(origin,approach);
       const here=distance(approach,origin)<1;
       const riding=s.taxi&&distance(approach,s.destination.approach)<1;
@@ -227,30 +276,31 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
       const main=riding?s.route:plan?[...plan.pickup,...plan.drive,...plan.dropoff]:direct;
       preview=isMetro()?[]:main;
       const length=routeLength(origin,direct);
-      info.querySelector('h3').textContent=item.name;
-      const mode={walk:'Walk',bike:'Cycle',auto:'Auto'}[s.mode];
+      info.querySelector('h3').textContent=item.name+(item.stall?(item.stall.open>.65?' · Open':' · Closed'):'');
+      const mode=s.drive?'Drive':{walk:'Walk',bike:'Cycle',auto:'Auto'}[s.mode];
       const detail=riding?metres(routeLength(origin,s.route))+' remaining':here?'You are here':
-        plan?metres(routeLength(origin,main))+' taxi trip':'No taxi route here';
-      const caption=text=>info.querySelector('small').textContent=[item.subtitle,item.menu?.map(([dish])=>dish).join(' / '),text].filter(Boolean).join(' · ');
+        plan?metres(routeLength(origin,main))+' · Pickup '+(plan.pickup.length?'in '+travelTime('walk',routeLength(origin,plan.pickup)):'now'):'No taxi route here';
+      const caption=text=>info.querySelector('small').textContent=[item.address,item.subtitle,item.menu?.map(([dish])=>dish).join(' / '),text].filter(Boolean).join(' · ');
       caption(detail);
-      navigate.disabled=here||!direct.length;
+      navigate.disabled=here||(s.drive?!plan:!direct.length);
+      navigate.hidden=!!options.cab;
       // The city is paused while the map is open. This is still the path
       // from the player's feet when they confirm the selected destination.
       navigate.onclick=()=>travel(selected,null,direct);
-      navigate.textContent=length&&!here?'Route · '+travelTime(s.mode,length):'Route';
+      navigate.textContent=s.drive?'Start GPS':length&&!here?'Route · '+travelTime(s.mode,length):'Route';
       navigate.title=mode+' · '+metres(length);
       taxi.disabled=!plan&&!riding;
-      taxi.textContent=riding?'Resume taxi':'Take taxi';
+      taxi.textContent=riding?'Resume taxi':options.cab?'Book cab':'Take taxi';
       navigate.onpointerenter=navigate.onfocus=()=>{
         if(navigate.disabled)return;
-        preview=direct;caption(navigate.title);refresh();
+        preview=s.drive?main:direct;caption(navigate.title);refresh();
       };
       navigate.onpointerleave=navigate.onblur=()=>{preview=isMetro()?[]:main;caption(detail);refresh();};
       taxi.onclick=riding?close:()=>travel(selected,plan);
       if(focus){
         [cx,cy]=approach;
         const local=surveyed.has(item.key)&&distance(origin,approach)<95;
-        if(local||item.menu){
+        if(local||item.menu||item.stall){
           const span=distance(origin,approach);
           if(span<800){cx=(cx+origin[0])/2;cy=(cy+origin[1])/2;}
           mag=spanZoom(span<800?Math.max(105,span*1.33):1050);
@@ -270,7 +320,8 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
       for(const p of options){
         const el=document.createElement('button');el.dataset.id=p.id;
         el.classList.toggle('chosen',selected?.id===p.id);
-        el.append((p.menu&&s.tasted.includes(p.id)?'✓ ':'')+p.name);
+        const tried=p.stall?s.regulars?.[p.id]:p.menu&&s.tasted.includes(p.id);
+        el.append((tried?'✓ ':'')+p.name);
         const sub=document.createElement('span');sub.textContent=metres(distance(p.approach||p.pos,origin));el.append(sub);
         el.onclick=()=>select(p,true);results.append(el);
       }

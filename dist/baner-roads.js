@@ -1,5 +1,6 @@
 import {segment,metroHeight} from './baner-world.js';
 import {onDeck,bypassShade} from './baner-bypass.js';
+import {amarCrossing} from './baner-junction.js';
 
 // Baner ground uses one world-aligned pattern space for every tile. Eight
 // material samples per metre keeps thin paint and kerbs readable at native zoom.
@@ -473,7 +474,7 @@ function median(c,view,roads){
         gap=d;mx=(x+u)/2;my=(y+v)/2;
       }
       if(gap<5||gap===13)return;
-      if(junction&&mx> -51&&mx< -27) return;
+      if(junction&&amarCrossing(mx,.82))return;
       for(const {a,b,w} of crossings){
         if(segment(mx,my,a,b)[2]<w*.5+.66)return;
       }

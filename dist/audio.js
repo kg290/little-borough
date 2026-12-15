@@ -1,12 +1,12 @@
 export function createSoundscape(createStreet){
-  let audio, wind, waking, street, enabled=false, nextChirp=0;
+  let audio, output, wind, waking, street, enabled=false, nextChirp=0;
   function tone(freq, duration, volume, wave='sine', offset=0, end=freq) {
     if(!enabled || !audio || audio.state !== 'running') return;
     const t=audio.currentTime+offset, osc=audio.createOscillator(), gain=audio.createGain();
     osc.type=wave; osc.frequency.setValueAtTime(freq,t); osc.frequency.exponentialRampToValueAtTime(end,t+duration);
     gain.gain.setValueAtTime(.0001,t); gain.gain.exponentialRampToValueAtTime(volume,t+.012);
     gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
-    osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+duration+.01);
+    osc.connect(gain);gain.connect(output);osc.start(t);osc.stop(t+duration+.01);
   }
   // A short, bright overtone gives the shared reward motif a mallet attack.
   function chime(notes,gap){
@@ -30,14 +30,21 @@ export function createSoundscape(createStreet){
       wind.copyToChannel(wave,0);
     }
     const burst=audio.createBufferSource();
-    burst.buffer=wind;burst.connect(audio.destination);burst.start();
+    burst.buffer=wind;burst.connect(output);burst.start();
     tone(220,.16,.026,'triangle',0,54);
   }
   return {
     enable(value) {
       enabled=value;
       try {
-        if(value){audio ??= new (window.AudioContext || window.webkitAudioContext)();waking=audio.resume().catch(()=>{});}
+        if(value){
+          if(!audio){
+            audio=new (window.AudioContext || window.webkitAudioContext)();
+            output=createStreet?audio.createGain():audio.destination;
+            if(createStreet)output.connect(audio.destination);
+          }
+          waking=audio.resume().catch(()=>{});
+        }
         else if(audio){
           street?.stop();street=null;
           audio.suspend().catch(()=>{});
@@ -45,9 +52,20 @@ export function createSoundscape(createStreet){
       } catch {enabled=false;}
       return enabled;
     },
+    get mix(){return enabled&&audio?{context:audio,destination:output}:null;},
+    // Record only this game's mix. No microphone or system sound is requested.
+    recordInto(stream){
+      if(!enabled||!createStreet||!audio?.createMediaStreamDestination)return null;
+      const target=audio.createMediaStreamDestination();
+      const [track]=target.stream.getAudioTracks();
+      if(!track)return null;
+      stream.addTrack(track);
+      output.connect(target);
+      return ()=>output.disconnect(target);
+    },
     street(state,grid) {
       if(!enabled||audio?.state!=='running'||!createStreet)return;
-      if(state)street??=createStreet(audio);
+      if(state)street??=createStreet(audio,output);
       street?.update(state,grid);
     },
     async play(kind) {

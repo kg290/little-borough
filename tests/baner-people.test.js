@@ -87,6 +87,12 @@ test('commuters vary, saved outfit colours persist and rain gear respects the bi
   assert.notDeepEqual(render({umbrella:true}).sprite.pixels,render({}).sprite.pixels);
 });
 
+test('the canopy unfolds through discrete pixel-art poses and locks open for reduced motion',()=>{
+  const canopy=(umbrellaOpen,reduced=false)=>render({kind:'walker',umbrella:true,umbrellaOpen,reduced}).sprite;
+  assert.equal(new Set([.25,.5,.75,1].map(t=>JSON.stringify(canopy(t).pixels))).size,4);
+  assert.equal(canopy(.25,true),canopy(1,true));
+});
+
 test('reduced motion freezes idle gestures and limb movement at every bearing',()=>{
   for(let i=0;i<8;i++){
     const fx=Math.cos(i*Math.PI/4),fy=Math.sin(i*Math.PI/4);

@@ -199,7 +199,10 @@ export function makeStops(map){
     ['dot','Cafe Dot Com','Southern edge',12484083401,'cafe'],
     ['western',"K.K's Cafe",'West of NH 48',11576645324,'cafe'],
     ['arena','Sports Complex Metro','Northern approach',7944584964,'metro'],
-    ['bakery','White Bells Bakers & Cafe','Near Jupiter Hospital',11276113478,'bakery']
+    ['bakery','White Bells Bakers & Cafe','Near Jupiter Hospital',11276113478,'bakery'],
+    ['bizbay','Baner Biz Bay','West lane',359770208,'office',[-35,-66]],
+    ['imperia','Avenue Imperia','Baner Road',1389330264,'office',[31,41]],
+    ['cpcb','Central Pollution Control Board','Sumati Lane',1389330265,'office',[60,16]]
   ];
   const street={highstreet:[304,-395],abz:[508,333],museum:[-101,-785],stadium:[-971,-828],
     radha:[-719,-394],phata:[837,245],manipal:[-260,-39],misal:[164,130],siemens:[304,-286],
@@ -211,6 +214,8 @@ export function makeStops(map){
     const stop={id,name,subtitle,kind,pos,x:pos[0],y:pos[1],approach:approach||street[id]||pos,key:source.id};
     if(menus.has(name))stop.menu=menus.get(name);
     if(id==='amar')stop.entrances=[stop.approach,[18,35],[-24,-41],[5,7],[0,-40]];
+    if(id==='bizbay')stop.entrances=[stop.approach,[-38,-55]];
+    if(id==='imperia')stop.entrances=[stop.approach,[36,43]];
     if(id==='manipal')stop.entrances=[stop.approach,[-222,-28]];
     return stop;
   });
@@ -261,7 +266,6 @@ export function placesForMap(map,stops){
       ['Equitas Small Finance Bank','Ellora Pride',652379168,[-45,-19]],
       ['MystyQ Spa','Ellora Pride · 2',652379168,[-45,-19]],
       ['Gargi Inn','Ellora Pride',652379168,[-46,-11]],
-      ['Baner Biz Bay','West lane',359770208,[-35,-66]],
       ['CSB Bank','Baner Biz Bay',359770208,[-38,-55]],
       ['Canara Bank','Baner Biz Bay · Wing B',359770208,[-35,-66]],
       ["Mother's Kitchen",'Baner Biz Bay · B-101',359770208,[-35,-66]],
@@ -283,7 +287,6 @@ export function placesForMap(map,stops){
       ['Dynamic Distributors','Samsung · Golden Empire',1379102888,[-14,51]],
       ['Wooden Street','Bosch · Golden Empire',1379102888,[-21,48]],
       ['Mitra The Quarter Bar','Golden Empire',1379102888,[-16,50]],
-      ['Avenue Imperia','Baner Road',1389330264,[31,41]],
       ['Fabindia','Avenue Imperia',1389330264,[36,43]],
       ['Nova IVF','Avenue Imperia',1389330264,[31,41]],
       ['Femcare Fertility','Avenue Imperia',1389330264,[31,41]],

@@ -389,6 +389,25 @@ export function hillWalk(c,point,s,add,visible,grid,terrain){
   const {tiles}=patches.get(grid),night=s.night>.73?1:s.night>.27?.5:0;
   for(let i=Math.floor(view.left/size);i<=view.right/size;i++)for(let j=Math.floor(view.top/size);j<=view.bottom/size;j++){
     const key=i+j*1024;
+    if(s.rain&&terrain){
+      const a=(i+.5)*size,b=(j+.5)*size;
+      const level=altitude(terrain,a,b);
+      if(level>615&&visible(a,b,118)){
+        const [u,v,d]=point(a,b,3.4);
+        if(!(d<18||d>100)){
+          const phase=key+(s.reduced?0:s.t*.14);
+          add(a,b,()=>{
+            const scale=point(a,b,2.4)[1]-v;
+            c.translate(u+Math.sin(phase)*scale*4,v+Math.sin(phase*.6)*scale);
+            c.scale(scale,scale*.23);
+            const mist=c.createRadialGradient(0,0,1,0,0,16);
+            mist.addColorStop(0,night?'#8bb4da39':'#ecf9ff53');
+            mist.addColorStop(1,'#d9edf900');
+            c.fillStyle=mist;c.fillRect(-16,-16,32,32);
+          },true);
+        }
+      }
+    }
     if(!tiles.has(key))tiles.set(key,patch(grid,terrain,i,j));
     for(const mark of tiles.get(key)){
       const {x:u,y:v,kind,seed,k}=mark;

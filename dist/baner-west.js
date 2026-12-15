@@ -380,6 +380,11 @@ export function blockProps(c,p,s,add,visible,sprite){
       if(street&&p(x,y)[2]<depth-1.9)return;
     }
     sprite(x,y,()=>{
+      if(!street&&s.screen&&!s.selfie){
+        const [u,v]=p(x,y),[px,py]=s.screen;
+        const k=size*.69;
+        if(Math.abs(u-px)<(small?14:42)*k+6&&v>py-18&&v<py+(small?22:99)*k)c.globalAlpha*=.16;
+      }
       c.scale(size,size);
       if(!s.reduced&&kind==='palm')c.transform(1,0,.018*Math.sin(t*1.15+id*2),1,0,0);
       drawGreen(c,id,kind,s.night);

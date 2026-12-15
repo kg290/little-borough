@@ -3,6 +3,7 @@
 import {blockProps,boundaries,lights,mast,steps,line,rect,label} from './baner-west.js';
 import {bicycle} from './baner-east.js';
 import {pickup} from './baner-pickup.js';
+import {ledPanel} from './baner-led.js';
 
 const axis=x=>x<282?153.05+(x-265)*.386:x<326?159.612+(x-282)*.391:
   x<355?176.816+(x-326)*.313:185.893+(x-355)*.257;
@@ -137,10 +138,10 @@ export function plazaBlock(c,p,s,add,visible,panel,sprite){
     plant(x,157.4+i*.65+.52*Math.sin(i),i+4,1.2+.4*Math.cos(i),'bush');
   }
   panel(334.8,165.7,32,g=>handcart(g,t),.96,.29);
-  southShops(c,p,add,visible,panel,props,behind);
+  southShops(c,p,add,visible,panel,props,behind,s);
 }
 
-function southShops(c,p,add,visible,panel,{plant,t},behind){
+function southShops(c,p,add,visible,panel,{plant,t},behind,s){
   // The tall two-sided pylon sits end-on to the storefronts.
   if(!behind(275.7,172.7))panel(275.7,172.7,18,pylon,-.32,.95);
   panel(271.8,178,41,g=>steps(g,41),1,.05);
@@ -172,7 +173,9 @@ function southShops(c,p,add,visible,panel,{plant,t},behind){
     for(const x of [-7,4])r(x,-1,3,1,'#652720');
   },.94,.38);
   panel(292.2,177.1,21,g=>bicycle(g,'#353238'),.94,.38);
-  if(!behind(302.3,187))panel(302.3,187,70,g=>billboard(g,false),.65,.76);
+  if(!behind(302.3,187))panel(302.3,187,70,g=>{
+    billboard(g,false);ledPanel(g,s,-34,-86,68,35,false,7);
+  },.65,.76);
   plant(306.3,190.2,76,2.36);plant(302.7,191,77,1.87);
   panel(305.3,188.5,25,g=>kiosk(g,t),.96,.29);
   // Separate the low bollards, angled parking and the raised shop entrances.

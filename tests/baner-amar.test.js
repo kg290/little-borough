@@ -101,7 +101,9 @@ test('the crossing beside Ranade is open and the adjoining fence blocks direct s
 });
 
 test('the surveyed offices, neighbouring businesses and vendors have accessible map arrivals',()=>{
-  const locals=places.filter(p=>p.id.startsWith('baner-'));
+  const doors=['bizbay','imperia','cpcb'];
+  const locals=places.filter(p=>p.id.startsWith('baner-')||doors.includes(p.id));
+  assert.deepEqual(locals.filter(p=>doors.includes(p.id)).map(p=>p.id).sort(),doors.slice().sort());
   const byName=name=>locals.find(p=>p.name===name);
   for(const [name,key] of [['Girija Jewellers',359786407],['P. N. Gadgil Exclusive',1462856901],
     ['Punjab National Bank',359786503],['Pizza Hut',359719372],['Airawat Handicraft',1124059143],
@@ -125,7 +127,7 @@ test('the surveyed offices, neighbouring businesses and vendors have accessible 
   for(const [name,key] of [['Workflo by OYO',359567489],['iSprout',1462856902],['Bluestone',1462856919]]){
     assert.equal(byName(name).key,key);
   }
-  for(const name of ['Ellora Pride','Baner Biz Bay','Coffee kiosk','Onion pickup','Produce cart','Covered cart','Golden Empire','Avenue Imperia']){
+  for(const name of ['Ellora Pride','Baner Biz Bay','Coffee kiosk','Onion pickup','Produce cart','Covered cart','Golden Empire','Avenue Imperia','Central Pollution Control Board']){
     assert.ok(byName(name),name);
   }
   assert.ok(!places.some(p=>/pubmatic|xoriant|mystiq the spa/i.test(p.name)));

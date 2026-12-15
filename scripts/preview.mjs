@@ -3,10 +3,12 @@ import {readFile} from 'node:fs/promises';
 import {watch} from 'node:fs';
 import {extname,resolve,sep} from 'node:path';
 import {dist,releaseManifest} from './release.mjs';
+import {createHandler,createService} from '../api/pune.js';
 
 const root=resolve(dist);
 const port=Number(process.argv[2]||4173);
 const clients=new Set();
+const multiplayer=createHandler(createService());
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.ico':'image/x-icon','.json':'application/json','.ttf':'font/ttf'};
 let current=releaseManifest(root);
 const version=build=>'id: '+build+'\nevent: version\ndata: '+build+'\n\n';
@@ -21,6 +23,7 @@ watch(root,{recursive:true},(_,file)=>{
   },350);
 });
 createServer(async(req,res)=>{
+  if(req.url==='/api/pune'){await multiplayer(req,res);return;}
   if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405).end();return;}
   try{
     const path=decodeURIComponent(new URL(req.url,'http://localhost').pathname);

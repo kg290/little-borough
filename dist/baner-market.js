@@ -98,7 +98,7 @@ export function eastMarket(c,p,s,add,visible,panel,sprite){
   }
   // Railings on either side of the steps and the round showroom sign.
   for(const x of [36,42,56,80,92,99,105]){
-    plant(x,43.1+.444*x,.54,x,'bush');
+    plant(x,s.traffic?.median?.center(x)??43.1+.444*x,.54,x,'bush');
   }
   for(let i=0;i<15;i++){
     const x=34+i*5;

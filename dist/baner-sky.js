@@ -1,5 +1,5 @@
 import {viewTurn} from './baner-camera.js';
-import {paintRidges,paintTowers} from './baner-terrain.js';
+import {altitude,paintRidges,paintTowers} from './baner-terrain.js';
 
 // Atmospheric perspective for the far end of Baner's streets. The sky and the
 // distance fog share one palette, including during twilight and rain.
@@ -16,7 +16,7 @@ function skyLight({time=17.15,night=0,rain=false}){
   const dawn=smooth(clamp((8.6-time)/2.1));
   const warm=Math.max(dusk,dawn);
   const color=(day,low,dark,wet)=>mix(
-    mix(mix(day,low,warm),dark,night),mix(wet,0x202c40,night),Number(rain));
+    mix(mix(day,low,warm),dark,night),mix(wet,mix(dark,0x202c40,.32),night),Number(rain));
   return {
     zenith:color(0x4b92c3,0x647698,0x101c36,0x506579),
     middle:color(0x98c5df,0xeaa78c,0x303f62,0x83939b),
@@ -51,9 +51,17 @@ function makeClouds(w,h){
   for(let y=0;y<h;y++){
     const k=y/h,v=k*3.8+k*k*7;
     for(let x=0;x<w;x++){
-      const u=(x-w/2)/Math.max(h,w*.16)*(.84+k*.64)+10+viewTurn*4;
+      const u=(x-w/2)/Math.max(h,w*.16)*(.84+k*.64)+10;
       const fine=noise(u*7,v*9+23)*.105+noise(u*16,v*17)*.06;
       field[y*w+x]=noise(u,v+4)*.49+noise(u*2,v*2.7)*.22+noise(u*4,v*5)*.125+fine;
+    }
+    // Blend the ends of the strip together. Steering can scroll the cloud
+    // field by a pixel without resampling five octaves of noise per pixel.
+    const seam=Math.ceil(w*.08);
+    for(let i=0;i<seam;i++){
+      const a=y*w+i,b=y*w+w-1-i,weight=.5*smooth(1-i/seam);
+      const d=(field[b]-field[a])*weight;
+      field[a]+=d;field[b]-=d;
     }
   }
   return field;
@@ -74,8 +82,8 @@ function backdrop(ctx,w,h,extra,field,light){
     const limit=.57+.09*k-rain*.26;
     for(let x=0;x<w;x++){
       const i=y*w+x,d=field[i]-limit;
-      let col=mix(sky,0xffce86,glow*clamp(x/w-.28)*k*.75);
-      if(night&&random(x,y)<.0012)col=mix(col,0xffefd5,night*(1-k)*.8);
+      let col=mix(sky,0xffce86,glow*clamp(.75-Math.abs(x/w-.68)*2.5)*k*.75);
+      if(night&&!rain&&random(x,y)<.0012)col=mix(col,0xffefd5,night*(1-k)*.8);
       if(d>-.035){
         const under=field[i]-field[Math.min(h-1,y+3)*w+x];
         const edge=clamp(under*6+.24-d*2.6);
@@ -95,17 +103,24 @@ function backdrop(ctx,w,h,extra,field,light){
   }
   // Reuse the expensive cloud lighting while the player moves.
   const sky=data.slice(),distance=new Uint8ClampedArray(data.length),depths=new Float32Array(w*(h+extra));
-  let ridges;
+  let ridges,turn;
   return (cam,terrain,grid)=>{
     if(cam&&terrain){
-      if(!ridges||terrain!==ridges.terrain||cam.eye!==ridges.eye||
+      if(!ridges||turn!==viewTurn||terrain!==ridges.terrain||cam.eye!==ridges.eye||
         Math.hypot(cam.right-ridges.right,cam.origin-ridges.origin)>ridges.reuse){
-        data.set(sky);
+        turn=viewTurn;
+        const shift=Math.round(turn*w/2)%w;
+        if(shift)for(let y=0;y<h+extra;y++){
+          const start=y*w*4,end=start+w*4;
+          data.set(sky.subarray(start+shift*4,end),start);
+          data.set(sky.subarray(start,start+shift*4),end-shift*4);
+        }else data.set(sky);
         ridges=paintRidges(cam,terrain,light,mix,pixel,extra);
         distance.set(data);
       }else data.set(distance);
       if(grid&&ridges)paintTowers(cam,grid,ridges,light,mix,pixel,depths);
     }else data.set(sky);
+    skyline=terrain&&ridges?{depths:grid?depths:ridges.depths,ridges}:null;
     const top=cam?Math.floor(cam.horizon):h,drop=terrain&&ridges?ridges.rows-top:0;
     const fade=Math.max(2,Math.round(h*.04)),end=Math.max(h,top+drop);
     for(let y=Math.max(0,h-fade);y<end;y++)for(let x=0;x<w;x++){
@@ -139,14 +154,13 @@ function birds(c,w,h,t){
   }
 }
 
-let tile,clouds,lastLight,bearing,compose,lastCam,lastTerrain,lastGrid,activeProjection,drop=0;
+let tile,clouds,lastLight,bearing,compose,lastCam,lastTerrain,lastGrid,activeProjection,skyline,drop=0;
 export function drawSky(c,w,h,horizon,s,cam,terrain,grid){
   activeProjection=cam?.project;
   const rows=Math.min(h,Math.ceil(horizon)+2);
-  if(rows<1||w<1){drop=0;return;}
+  if(rows<1||w<1){drop=0;skyline=null;return;}
   const extra=cam&&terrain&&grid?Math.round(Math.min(h*.145,cam.focal*.16)):0;
-  if(!tile||tile.width!==w||tile.height!==rows+extra||bearing!==viewTurn){
-    bearing=viewTurn;
+  if(!tile||tile.width!==w||tile.height!==rows+extra||clouds.length!==w*rows){
     tile=document.createElement('canvas');tile.width=w;tile.height=rows+extra;
     clouds=makeClouds(w,rows);
     lastLight=null;
@@ -159,14 +173,121 @@ export function drawSky(c,w,h,horizon,s,cam,terrain,grid){
     lastLight=light;
   }
   // At the near edge of the skyline this shift corresponds to about one pixel.
-  const moved=cam?!lastCam||cam.distance!==lastCam.distance||cam.focal!==lastCam.focal||
+  const moved=cam?!lastCam||bearing!==viewTurn||cam.distance!==lastCam.distance||cam.focal!==lastCam.focal||
     Math.hypot(cam.right-lastCam.right,cam.origin-lastCam.origin)*cam.focal>=cam.far:!!lastCam;
   if(relight||moved||terrain!==lastTerrain||grid!==lastGrid){
     drop=compose(cam,terrain,grid);
+    bearing=viewTurn;
     lastCam=cam;lastTerrain=terrain;lastGrid=grid;
   }
   c.drawImage(tile,0,0);
+  if(cam&&skyline&&s.night>.25)drawRailLights(c,s,w,Math.floor(cam.horizon),cam);
+  if(s.rain&&cam&&skyline)hillMist(c,cam,s);
+  const flash=stormPulse(s);
+  if(flash)skyFlash(c,w,rows,s,flash);
   if(!s.rain&&!s.reduced&&s.night<.25)birds(c,w,rows,s.t||0);
+}
+
+// Far suburban rail beyond the map is a skyline detail, never a selectable
+// station. The street camera draws the nearer metro from the real timetable.
+// The small terrace panorama has no depth buffer, so include both tracks.
+export function drawRailLights(c,s,w,horizon,cam){
+  if(s.night<=.25||!c.fillRect)return;
+  const t=s.reduced?0:s.railTime??s.t;
+  c.save();
+  c.globalAlpha*=s.night*(s.rain?.62:.94);
+  function strip(x,y,width,ink){
+    c.fillStyle=ink;
+    for(let j=0;j<width;j++){
+      const col=x+j;
+      if(col<0||col>=w||cam&&skyline.depths[y*w+col])continue;
+      c.fillRect(col,y,1,1);
+    }
+  }
+  function train(speed,phase,y,metro,dir){
+    const turn=cam?viewTurn/8:0;
+    const at=((phase+t*speed-turn*dir)%1+1)%1;
+    const head=Math.round((dir>0?at:1-at)*(w+136))-68;
+    const count=metro?3:7;
+    for(let i=0;i<count;i++){
+      const x=head-i*9*dir;
+      strip(x-4,y+1,8,metro?'#e94c87':'#765676');
+      strip(x-3,y,2,metro?'#ffeaac':'#ffd090');
+      strip(x+1,y,2,metro?'#a4f2f2':'#f9c681');
+    }
+    strip(head+dir*3,y,2,'#fff8cb');
+    strip(head-(count*9-5)*dir,y+1,2,'#ff5b5d');
+  }
+  train(.013,.31,horizon-3,false,1);
+  if(!cam)train(.021,.62,horizon-9,true,-1);
+  c.restore();
+}
+
+// A train beyond the near renderer must disappear behind the same towers
+// and ridgelines that mask the mapped wall at its depth.
+export function skylinePoint(cam,x,y,z){
+  if(!skyline||activeProjection!==cam.project)return;
+  const {depths,ridges:{terrain,level,lookout,rows}}=skyline;
+  const [u,v,d]=cam.project(x,y,z);
+  const col=Math.round(u);
+  if(d<cam.far||col<0||col>=cam.w)return;
+  const rise=((altitude(terrain,x,y)??level)-level)*clamp((d-cam.far)/300+lookout);
+  const row=Math.round(v-rise*cam.focal/d);
+  if(row<0||row>=rows)return;
+  const front=depths[row*cam.w+col];
+  if(front&&front<d)return;
+  return [col,row,d];
+}
+
+function hillMist(c,cam,s){
+  const {depths,ridges:{crests}}=skyline;
+  const t=s.reduced?0:s.t;
+  c.save();
+  c.fillStyle=s.night>.5?'#8194ba':'#ecf5fc';
+  // Only the high terrain contributes a crest. Distant buildings in front
+  // of the ridge break up the drifting white bands.
+  for(let x=0;x<cam.w;x+=3){
+    const y=crests[x];
+    if(!y)continue;
+    const a=Math.sin(x*.029+t*.32),b=Math.sin(x*.073+t*.55);
+    const wave=.5+.32*a+.18*b;
+    const top=Math.max(0,y+Math.round(-4+8*a+4*b));
+    const d=depths[top*cam.w+x];
+    if(d&&d!==skyline.ridges.depths[top*cam.w+x])continue;
+    const extent=Math.round(4+wave*15);
+    c.globalAlpha=.105*wave;
+    c.fillRect(x,top-extent,3,extent*2);
+    c.fillRect(x,top-Math.floor(extent*.6),3,extent);
+    c.fillRect(x,top-1,3,Math.round(extent*.51));
+  }
+  c.restore();
+}
+
+// A single, soft flash at a time. All views read the same simulation clock.
+function stormPulse(s){
+  if(!s.rain||s.reduced)return 0;
+  const cycle=Math.floor(s.t/22),age=s.t-cycle*22-3.12-(cycle*.613%1)*6;
+  if(age<0||age>.5)return 0;
+  return Math.min(age/.057,1)*Math.pow(1-age/.5,2);
+}
+function skyFlash(c,w,h,s,power){
+  const cycle=Math.floor(s.t/22),x=Math.round(w*(.18+(cycle*.443%1)*.64));
+  const g=c.createRadialGradient(x,0,1,x,0,h*1.12);
+  g.addColorStop(0,'#f4f8ff');g.addColorStop(1,'#bccffc00');
+  c.save();c.globalAlpha=power*.7;c.fillStyle=g;c.fillRect(0,0,w,h);
+  c.fillStyle='#f1faff';
+  for(let i=0;i<h*.75;i+=2){
+    const drift=Math.sin(i*.18+cycle)*3+Math.sin(i*.68)*2;
+    c.fillRect(Math.round(x-i*.3+drift),i,3,2);
+  }
+  c.restore();
+}
+export function stormLight(c,w,h,s){
+  const power=stormPulse(s);
+  if(!power)return;
+  const light=c.createLinearGradient(0,0,0,h);
+  light.addColorStop(0,'#daeaff');light.addColorStop(.58,'#b6dbff9e');light.addColorStop(1,'#989ffe3d');
+  c.save();c.globalAlpha=power*.52;c.fillStyle=light;c.fillRect(0,0,w,h);c.restore();
 }
 
 // The street ground clears everything below the horizon. Restore only

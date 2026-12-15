@@ -1,4 +1,5 @@
 import {paintStreetWall,shopAt} from './baner-buildings.js';
+import {animateBuilding} from './baner-window-light.js';
 import {shrineHeights,shrineRoofCut} from './baner-shrines.js';
 import {siteName,sites} from './baner-sites.js';
 import {crosswindRoofCut} from './baner-crosswind.js';
@@ -30,15 +31,13 @@ function edges(b){
     const [x,y]=points[i],[u,v]=points[(i+1)%points.length];
     const width=Math.hypot(u-x,v-y);
     if(width<.1)continue;
-    const [r,d]=viewAxes(x,y),[endR,endD]=viewAxes(u,v);
-    faces.push({i,r,d,dr:endR-r,dd:endD-d,width,front:Math.abs(u-x)>Math.abs(v-y),cut:roofCut(b.id,i)});
+    faces.push({i,x,y,u,v,width,front:Math.abs(u-x)>Math.abs(v-y),cut:roofCut(b.id,i)});
   }
   // A projecting upper bay has its own depth. Use the same section of
   // wall art and the same hit coordinates, with pavement clear underneath.
   for(const [[x,y],[u,v],i,left,right,top,bottom] of sites[b.id]?.bays||[]){
-    const [r,d]=viewAxes(x,y),[endR,endD]=viewAxes(u,v);
     const wall=faces.find(e=>e.i===i);
-    if(wall)faces.push({...wall,r,d,dr:endR-r,dd:endD-d,bay:{left,right,top,bottom}});
+    if(wall)faces.push({...wall,x,y,u,v,bay:{left,right,top,bottom}});
   }
   return faces;
 }
@@ -144,7 +143,11 @@ export const wallLight=night=>night>.72?1:night>.27?.5:0;
 // the actors, trees and vehicles without splitting the sprite artwork.
 export function streetWalls(){
   const textures=cache(13500000);
-  let geometry=new WeakMap(),bearing=viewTurn;
+  const geometry=new WeakMap();
+  const lighted=new Set();
+  function animate(s){
+    for(const image of lighted)animateBuilding(image,s);
+  }
   let hits=[];
   const hit=(u,v)=>hits[Math.floor(u)]?.find(h=>v>=h.top+h.trim&&v<h.bottom&&h.opacity>.5);
   const pick=(u,v)=>hit(u,v)?.face.b;
@@ -156,16 +159,26 @@ export function streetWalls(){
     return storeName(b.id,edge.i,h.u,y)??(!sites[b.id]&&!shrineHeights[b.id]?shopAt(b,edge.i,edge.width,h.u,y):undefined);
   }
   function collect(cam,buildings,s,queue){
-    if(bearing!==viewTurn){geometry=new WeakMap();bearing=viewTurn;}
     const {w,h,eye,origin,right,focal,horizon,center,far,near,distance}=cam;
     const night=wallLight(s.night);
+    lighted.clear();
     hits=Array.from({length:w},()=>[]);
     for(const b of buildings){
       if(!geometry.has(b))geometry.set(b,edges(b));
       const base=b.kind==='train_station'?metroHeight-2.3:0;
       const roof=base?Math.max(b.height,metroHeight+5.5):b.height;
       let primary=null,span=0;
-      for(const edge of geometry.get(b)){
+      // Continuous steering changes the view every frame. Keep oriented
+      // footprints and bay metadata, reproject only the visible vertices.
+      const faces=geometry.get(b);
+      if(faces.bearing!==viewTurn){
+        for(const edge of faces){
+          const [r,d]=viewAxes(edge.x,edge.y),[u,v]=viewAxes(edge.u,edge.v);
+          edge.r=r;edge.d=d;edge.dr=u-r;edge.dd=v-d;
+        }
+        faces.bearing=viewTurn;
+      }
+      for(const edge of faces){
         const r=edge.r-right,d=edge.d-origin,dr=edge.dr,dd=edge.dd;
         if(d*dr<=r*dd||Math.max(d,d+dd)<near||Math.min(d,d+dd)>far)continue;
         const a=d<near?(near-d)/dd:0,z=d+dd<near?(near-d)/dd:1;
@@ -231,6 +244,7 @@ export function streetWalls(){
             paintStreetWall(im.getContext('2d'),b,im.width,im.height,edge.front,!!face.main,night,edge.i);
             return im;
           });
+          if(night)lighted.add(face.image);
         }
         const im=face.image;
         const sy=Math.max(0,top),end=Math.min(bottom,covered,h);
@@ -244,7 +258,7 @@ export function streetWalls(){
       }
     }
   }
-  return {collect,pick,storefront};
+  return {collect,pick,storefront,animate};
 }
 
 export function paintColumn(c,item,fog){

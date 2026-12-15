@@ -1,5 +1,7 @@
 import {metroHeight} from './baner-world.js';
 import {worldAxes} from './baner-camera.js';
+import {glow} from './baner-canvas.js';
+import {skylinePoint} from './baner-sky.js';
 
 const coach=21,acceleration=1.25,speed=21,dwell=6,interval=43;
 
@@ -98,6 +100,16 @@ export function createTrains(map){
     const [eyeX,eyeY]=worldAxes(cam.right,cam.origin);
     function carriage([x,y],[u,v],car){
       const [cx,cy,d]=cam.project((x+u)/2,(y+v)/2,metroHeight);
+      if(s.night>.25&&d>cam.far+11&&d<1850&&cx>=-24&&cx<cam.w+24){
+        // The coach is now too small for the door artwork. Continue its
+        // lit windows over the skyline, occluded by nearer towers and hills.
+        for(let i=0;i<5;i++){
+          const p=skylinePoint(cam,x+(u-x)*i/5,y+(v-y)*i/5,metroHeight+2.4);
+          if(!p)continue;
+          c.fillStyle=car===0&&i===0?'#fff9cc':car===2&&i===4?'#fb6b59':'#ffd399be';
+          c.fillRect(p[0],p[1],Math.max(1,Math.round(cam.focal*1.8/d)),1);
+        }
+      }
       if(d<cam.near-11||d>cam.far+11)return;
       const margin=cam.focal*15/Math.max(1,d-11);
       if(d>11&&(cx< -margin||cx>cam.w+margin||cy< -margin))return;
@@ -120,7 +132,32 @@ export function createTrains(map){
   };
 }
 
-function paintBay(c,p,a,b,cab,endVisible,i,night){
+// The overview used to draw only the concrete deck. Run the same timetable
+// as the passenger view, sorted across both tracks, underneath the cutaway.
+const services=new WeakMap();
+export function paintRailLights(c,project,s,map){
+  if(!services.has(map))services.set(map,railServices(map));
+  const visible=[];
+  function carriage([x,y],[u,v],car){
+    const [a,b]=project((x+u)/2,(y+v)/2,metroHeight+2);
+    if(a< -78||a>c.canvas.width+78||b< -54||b>c.canvas.height+54)return;
+    const length=Math.hypot(u-x,v-y),dx=(u-x)/length,dy=(v-y)/length;
+    const side=dx>dy?1:-1;
+    const p=(t,z,d=side*1.45)=>project(x+dx*t-dy*d,y+dy*t+dx*d,metroHeight+z);
+    visible.push({p,length,car,depth:b,near:dx+dy>0});
+  }
+  for(const line of services.get(map))line.render(s.reduced?0:s.railTime??s.t,carriage);
+  for(const {p,length,car,near} of visible.sort((a,b)=>a.depth-b.depth)){
+    for(let j=0;j<4;j++){
+      const i=near?j:3-j,a=length*i/4,b=length*(i+1)/4;
+      const cab=car===0&&i===0?1:car===2&&i===3?-1:0;
+      const point=cab===-1?(t,z,d)=>p(a+b-t,z,d):p;
+      paintBay(c,point,a,b,cab,cab===1?!near:near,i,s.night,true);
+    }
+  }
+}
+
+function paintBay(c,p,a,b,cab,endVisible,i,night,overhead=false){
   const lit=night>.4;
   function panel(color,...points){
     c.beginPath();c.fillStyle=color;
@@ -155,6 +192,19 @@ function paintBay(c,p,a,b,cab,endVisible,i,night){
   for(const d of [b-2,b-1.13])side(glass,d,d+.65,1.82,3);
   side('#414048',b-1.28,b-1.18,.88,3.22);
   if(i===3&&!cab)side('#34303c',b-.31,b,.55,3.82);
+  if(overhead){
+    const top=(color,l,r,w,z)=>panel(color,p(l,z,-w),p(r,z,-w),p(r,z,w),p(l,z,w));
+    top(lit?'#8e92a2':'#eef0e9',roof,b,1.45,3.82);
+    if(i===1||i===2){
+      top(lit?'#525a6e':'#9babae',a+.68,b-.4,1,4.13);
+      for(let t=a+1;t<b-.6;t+=.56)top(silver,t,t+.25,.81,4.15);
+    }
+  }
+  if(cab&&lit&&c.createRadialGradient){
+    const [x,y]=p(a+.4,1.3);
+    glow(c,x,y,overhead?9:Math.max(2,Math.min(20,y-p(a+.4,2.65)[1])),
+      cab===1?'#ffec9894':'#fa4d5272');
+  }
   if(!cab||!endVisible)return;
   const nose=(v,z)=>p(a+(z>1.84?.54:.3)*Math.abs(z-1.84),z,v);
   const face=(color,l,r,lo,hi)=>panel(color,nose(l,lo),nose(r,lo),nose(r,hi),nose(l,hi));

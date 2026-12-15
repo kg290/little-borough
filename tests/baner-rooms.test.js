@@ -21,11 +21,11 @@ test('interior visits are independent and all entrances allow a return to Baner'
 
 test('walk to the office lift and return from the workspace through the lobby',()=>{
   const room=enterRoom({id:'amar',kind:'office',name:'Amar Paradigm'});
-  assert.equal(room.floors,8);
+  assert.equal(room.floors,10);
   for(let i=0;i<85;i++)room.tick(1/45,.16,-.99,false);
   assert.match(room.prompt,/lift/i);
   for(const destination of ['1 · Syngenta Global Capability Center','2 · ALTEN','3 · Syngenta Global Capability Center','4 · 315Work Avenue',
-    '5 · Mylab Discovery Solutions','6 · Offices','7 · FlytBase Labs']){
+    '5 · Mylab Discovery Solutions','6 · Conference halls','7 · FlytBase Labs','R · Roof terrace','B · Parking']){
     assert.ok(room.prompt.endsWith(destination));
     assert.ok(room.interact().endsWith(destination));
   }
@@ -34,17 +34,36 @@ test('walk to the office lift and return from the workspace through the lobby',(
   assert.equal(room.interact(),'exit');
 });
 
-test('the Amar directory lists occupants and the basement separately from lift destinations',()=>{
+test('the Amar directory and lift include all tenants plus the basement and roof',()=>{
   const room=enterRoom({id:'amar',kind:'office',name:'Amar Paradigm'});
   for(let i=0;i<85;i++)room.tick(1/45,-.47,-1,false);
   assert.match(room.prompt,/directory/i);
   const pages=[room.interact(),room.interact(),room.interact()].join(' ');
-  for(const tenant of ['Syngenta India','102','315Work Avenue','Mylab Discovery Solutions','FlytBase Labs','701','2 · ALTEN','3 · Syngenta','Basement']){
+  for(const tenant of ['Syngenta India','102','315Work Avenue','Mylab Discovery Solutions','FlytBase Labs','701','2 · ALTEN','3 · Syngenta','Basement','Roof']){
     assert.ok(pages.includes(tenant),tenant);
   }
   const office=enterRoom({id:'abz',kind:'office',name:'Amar Business Zone'});
   assert.equal(office.floors,2);
   assert.equal(office.nextFloor(),'Amar Business Zone · Workspace');
+});
+
+test('the lift supports direct travel and rejects invalid floors without moving the player',()=>{
+  const room=enterRoom({id:'amar',kind:'office',name:'Amar Paradigm'});
+  assert.equal(room.destinations.length,room.floors);
+  assert.equal(room.floor,0);
+  for(const [i,pattern] of [/Reception/,/Office/,/Engineering/,/Cafeteria/,/Coworking/,/Optics/,/Conference/,/Technology/,/Roof/,/Parking/].entries()){
+    assert.match(room.destinations[i],pattern);
+    assert.ok(room.goTo(i).includes(room.name));
+    assert.equal(room.floor,i);
+  }
+  const {name,player}=room;
+  for(const invalid of [NaN,null,10,-1,3.5,'1',undefined]){
+    assert.equal(room.goTo(invalid),name);
+    assert.deepEqual(room.player,player);
+    assert.equal(room.floor,9);
+  }
+  room.goTo(0);
+  assert.match(room.prompt,/lift/i);
 });
 
 test('both lounge chairs can be reached from the Amar entrance',()=>{

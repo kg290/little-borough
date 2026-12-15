@@ -11,13 +11,15 @@ import {cache,surface} from './baner-canvas.js';
 const size=128,density=4,pixels=size*density;
 export function streetGround(grid,allRoads){
   const tiles=cache(10000000);
-  function paint(i,j){
+  const xy=(x,y)=>[x,y];
+  function paint(i,j,world=false){
     const x=i*size,y=j*size;
-    const view=bounds([worldAxes(x,y),worldAxes(x+size,y),worldAxes(x,y+size),worldAxes(x+size,y+size)],25);
+    const toWorld=world?xy:worldAxes;
+    const view=bounds([toWorld(x,y),toWorld(x+size,y),toWorld(x,y+size),toWorld(x+size,y+size)],25);
     const {areas,roads,buildings}=nearby(grid,view);
     const image=surface(pixels,pixels),g=image.getContext('2d');
     const point=(a,b)=>{
-      const [u,v]=viewAxes(a,b);
+      const [u,v]=world?[a,b]:viewAxes(a,b);
       return [(u-x)*density,(v-y)*density];
     };
     drawGround(g,view,point,roads.filter(r=>r.kind!=='rail'),areas,0);
@@ -36,15 +38,41 @@ export function streetGround(grid,allRoads){
     }
     return image;
   }
-  return function ground(c,cam,s,fog){
+  // Rotate cached north-up tiles into a small perspective source. Continuous
+  // steering must never create a new set of road textures per heading.
+  let buffer,last;
+  function dashboardSource(cam){
+    const {right,origin,focal,far,w}=cam;
+    const reach=w*far/(2*focal),half=Math.ceil(reach*density)+1;
+    if(!buffer||buffer.width!==2*half)buffer=surface(2*half,far*density+1);
+    if(last===cam)return buffer;
+    last=cam;
+    const g=buffer.getContext('2d'),[a,b]=viewAxes(1,0),[d,e]=viewAxes(0,1);
+    const area=bounds([worldAxes(right,origin),worldAxes(right-reach,origin+far),worldAxes(right+reach,origin+far)],2);
+    g.save();g.imageSmoothingEnabled=false;
+    g.setTransform(a,b,d,e,half-right*density,-origin*density);
+    for(let i=Math.floor(area.left/size);i<=Math.floor(area.right/size);i++){
+      for(let j=Math.floor(area.top/size);j<=Math.floor(area.bottom/size);j++){
+        const tile=tiles('road:'+i+','+j,()=>paint(i,j,true));
+        g.drawImage(tile,i*pixels,j*pixels,pixels+1,pixels+1);
+      }
+    }
+    g.restore();return buffer;
+  }
+  function scan(c,cam,s){
     const {w,h,center,eye,horizon,origin,right,focal,far}=cam;
     const first=Math.floor(horizon);
-    c.fillStyle=fog;c.fillRect(0,first,w,h-first);
     let row,images=[];
+    const source=cam.dashboard?dashboardSource(cam):null;
     for(let v=Math.max(first,0);v<h;v++){
       const depth=focal*eye/(v+.5-horizon);
       if(depth<0||depth>far)continue;
       const ratio=focal/depth,y=origin+depth,j=Math.floor(y/size);
+      if(source){
+        const sw=w*density/ratio;
+        c.drawImage(source,(source.width-sw)/2,Math.floor(depth*density),sw,1,0,v,w,1);
+        continue;
+      }
       if(j!==row){row=j;images=[];}
       const sy=Math.floor((y-j*size)*density);
       const start=Math.floor((right-center/ratio)/size);
@@ -58,6 +86,24 @@ export function streetGround(grid,allRoads){
     }
     const {x,y}=s.player;
     if(x> -160&&x<150&&y> -215&&y<178)streetKerbs(c,cam,allRoads);
+  }
+  // A stationary player can watch a junction for minutes. Reuse just the
+  // projected pavement while haze, dusk, weather and traffic stay live.
+  let previous,cached,still;
+  return function ground(c,cam,s,fog){
+    const {w,h,eye,horizon,focal}=cam,first=Math.floor(horizon);
+    c.fillStyle=fog;c.fillRect(0,first,w,h-first);
+    if(cam!==previous){
+      previous=cam;scan(c,cam,s);
+    }else{
+      if(cam!==cached){
+        if(!still||still.width!==w||still.height!==h)still=surface(w,h);
+        const g=still.getContext('2d');
+        g.imageSmoothingEnabled=false;g.clearRect(0,0,w,h);scan(g,cam,s);
+        cached=cam;
+      }
+      c.drawImage(still,0,0);
+    }
     if(s.night){
       c.fillStyle='rgba(12,23,48,'+s.night*.73+')';c.fillRect(0,first,w,h-first);
     }

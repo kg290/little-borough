@@ -4,6 +4,11 @@ import {drawPerson} from './baner-people.js';
 import {drawRoomSurroundings} from './room-surroundings.js';
 import {paintedAt} from './occlusion.js';
 import {poly,pix,line} from './district-props.js';
+import {officeVisits,directory,officePlan,rampHeight} from './baner-workplaces.js';
+import {drawWorkFloor,drawWorkItem,garageBackdrop,receptionWall} from './baner-workplace-art.js';
+import {floorLight} from './indoor-light.js';
+import {terraceView,terraceLights,roofFront,roofRail,roofWeather} from './baner-terrace.js';
+import {venuePlan,venueLayers,servingAt} from './baner-venues.js';
 
 // These are playable interpretations, using the existing game's compact floor plans.
 const visits={
@@ -14,16 +19,7 @@ const visits={
   clinic:[['clinic','Reception'],['clinicUpper','Consulting room']],
   home:[['home','Apartment']]
 };
-// Reuse the playable office shell. Tenant addresses do not imply a floor plan.
-const amarPlans=[
-  ['Reception'],['Syngenta Global Capability Center','Syngenta'],['ALTEN'],['Syngenta Global Capability Center','Syngenta'],
-  ['315Work Avenue'],['Mylab Discovery Solutions','Mylab'],['Offices'],['FlytBase Labs','FlytBase']
-].map(([name,sign],i)=>[i?'gazetteUpper':'alder',(i||'G')+' · '+name,sign||name]);
-const directory=[
-  'Amar Paradigm · Syngenta India HQ · B · Basement parking · G · Reception',
-  '102 · Syngenta GCC  /  '+amarPlans[2][1]+'  /  '+amarPlans[3][1],
-  amarPlans[4][1]+'  /  '+amarPlans[5][1]+'  /  6 · Offices  /  701 · FlytBase Labs'
-];
+
 const specials={
   chai:'Agastya serves butter pav bhaji and misal with farsan, onion and a squeeze of lime.',
   highstreet:'A cold coffee and a grilled sandwich for the High Street crowd.',
@@ -74,138 +70,7 @@ function sign(ctx,point,text,tint,centre){
   ctx.fillText(text,0,2,55);ctx.restore();
 }
 
-function screen(ctx,point,x,y,on,layout){
-  const [u,v]=point(x,y,16);
-  ctx.save();ctx.translate(Math.round(u),Math.round(v));ctx.transform(1,.5,0,1,0,0);
-  ctx.fillStyle='#2e373d';ctx.fillRect(-5,-1,10,2);ctx.fillRect(-1,-8,3,8);
-  ctx.fillRect(-12,-18,24,15);ctx.fillStyle='#a0afb3';ctx.fillRect(-11,-17,22,13);
-  ctx.fillStyle=on?'#204e67':'#263136';ctx.fillRect(-10,-16,20,11);
-  if(on){
-    ctx.fillStyle='#e0f2e6';ctx.fillRect(-10,-16,20,2);
-    for(let i=0;i<5;i++){
-      ctx.fillStyle=i===4?'#f5bd5c':'#69d1b4';
-      if(layout)ctx.fillRect(-8,-14+i*2,5+(i*7)%11,1);
-      else ctx.fillRect(i*3-8,-8-i,2,i+2);
-    }
-    ctx.fillStyle='#e3fff1';ctx.fillRect(8,-4,1,1);
-  }
-  ctx.restore();
-}
 
-// The desk coordinates drive both collision and paint. Keep the central aisle
-// clear between the doors and the open-plan work area.
-const furniture=[
-  [['directory',.4,.32,3.5,1.05,'tenant-labels'],['counter',7.22,.85,3.65,1.28,'front-desk']],
-  [['desk',.58,.64,3.85,1.77,'editor-lamp'],['desk',7.53,.64,3.85,1.77],
-    ['desk',6.88,4.45,3.6,1.65,'workspace'],['board',.49,7.82,3.65,.71,'copy-hooks']]
-];
-const lounge=[
-  ['chair',8.25,4.64,1.44,1.5,'lounge-left'],['chair',10.08,4.64,1.44,1.5,'lounge-right']
-];
-function officePlan(base,floor,amar){
-  const wingGoods=floor?
-    [['plant',.56,3.73,.84,.82],['palm',10.05,7.33,1.48,1.48],['benchGreen',7.06,8.1,2.45,1]]:
-    [...base.wingGoods.filter(([k])=>['plant','lowMagazines','benchGreen','palm'].includes(k)),['plant',10.17,7.82,.95,1.1]];
-  // Replace the wall right of the lift with the planted reception backdrop.
-  const walls=amar&&!floor?base.walls.filter(w=>w.y!==0||w.x<=base.lift.x):base.walls;
-  if(amar&&!floor)wingGoods.push(...lounge,['plant',.62,5.6,.85,.83],['plant',7.06,4.67,.85,.83]);
-  const items=furniture[floor?1:0];
-  const solids=base.solids.slice(base.wingGoods.length);
-  for(const [,x,y,w,d] of wingGoods.concat(items))solids.push([x,y,x+w,y+d]);
-  return {...base,wingGoods,items,walls,solids,lift:{...base.lift,building:'clinic'}};
-}
-
-function receptionWall(g,p){
-  const [x,y]=p(6.9,0);
-  g.translate(Math.round(x),Math.round(y));g.transform(1,.5,0,1,0,0);
-  pix(g,0,-51,82,51,'#344b37');
-  pix(g,1,-50,80,49,'#517e3e');
-  for(let i=0;i<320;i++){
-    const u=2+(i*31)%76,v=-48+(i*17+Math.floor(i/76)*7)%46;
-    pix(g,u,v,3,2,['#325e3b','#649340','#7ba647','#56843b','#87aa48'][i%5]);
-    pix(g,u+2,v-1,2,1,'#a2be5c');
-  }
-  pix(g,7,-48,65,17,'#213c2c66');pix(g,6,-49,65,16,'#f2f1e6');
-  g.font='bold 12px Segoe UI,sans-serif';g.fillStyle='#20396e';g.textAlign='center';
-  g.fillText('syngenta',37,-38,54);
-  pix(g,38,-47,3,2,'#56853a');pix(g,40,-48,3,2,'#80ac3d');
-  for(let i=0;i<5;i++)pix(g,2+16*i,-51,11,1,'#fbf4c3');
-}
-function officeItem(ctx,p,item,on,amar){
-  const [type,x,y,w,d]=item;
-  const surface=(a,b,c,e,z,col)=>poly(ctx,[p(a,b,z),p(c,b,z),p(c,e,z),p(a,e,z)],col);
-  const panel=(a,b,c,e,z,h,col)=>poly(ctx,[p(a,b,z),p(c,e,z),p(c,e,z+h),p(a,b,z+h)],col);
-  const bar=(a,b,c,e,z,col)=>line(ctx,p(a,b,z),p(c,e,z),col);
-  const r=x+w,f=y+d;
-  surface(x+.08,y+.12,r+.24,f+.22,0,'#49332b43');
-  if(type==='directory'||type==='board'){
-    const [u,v]=p(x,f,0);
-    ctx.save();ctx.translate(Math.round(u),Math.round(v));ctx.transform(1,.5,0,1,0,0);
-    const width=Math.round(w*16),lobby=type==='directory';
-    if(amar&&lobby){
-      pix(ctx,2,-10,3,10,'#31413f');pix(ctx,width-5,-10,3,10,'#31413f');
-      pix(ctx,0,-55,width,50,'#27353a');pix(ctx,1,-54,width-2,48,'#c6c6b6');
-      pix(ctx,2,-53,width-4,46,'#20383e');
-      ctx.font='bold 6px Segoe UI,sans-serif';ctx.textAlign='left';
-      ctx.fillStyle='#f2d393';ctx.fillText('AMAR PARADIGM',4,-46,width-8);
-      for(const [i,label] of ['G   Reception','1, 3   Syngenta','2   ALTEN','4   315Work Avenue','5   Mylab','7   FlytBase'].entries()){
-        ctx.fillStyle='#fff4dd';ctx.fillText(label,4,-40+i*6,width-8);
-      }
-      ctx.restore();return;
-    }
-    ctx.fillStyle='#2f3e40';ctx.fillRect(2,-11,3,11);ctx.fillRect(width-5,-11,3,11);
-    ctx.fillRect(0,-36,width,30);ctx.fillStyle='#bcbbb2';ctx.fillRect(1,-35,width-2,27);
-    ctx.fillStyle=lobby?'#26535a':'#c59866';ctx.fillRect(2,-34,width-4,25);
-    if(lobby){
-      ctx.font='bold 8px Segoe UI,sans-serif';ctx.fillStyle='#f6d596';ctx.fillText('PUNE',6,-25);
-      ctx.fillStyle='#f0f0df';ctx.font='6px Segoe UI,sans-serif';
-      ctx.fillText('G   Reception',6,-18);ctx.fillText('1   Workspace',6,-11);
-      for(let i=0;i<4;i++){ctx.fillStyle=['#58ad9a','#9cca52','#56893d','#b3de80'][i];ctx.fillRect(43+i,-24-i*2,6-i,4);}
-    }else for(let k=0;k<5;k++){
-      const top=k%2?-26:-31;
-      ctx.fillStyle=['#fce5ad','#b0dcd4','#e0d0b6','#ebbb94','#faf2dd'][k];ctx.fillRect(4+k*10,top,9,14);
-      ctx.fillStyle='#666156';for(let i=0;i<3;i++)ctx.fillRect(6+k*10,top+4+i*3,4+i,1);
-      ctx.fillStyle='#93463a';ctx.fillRect(8+k*10,top,2,2);
-    }
-    ctx.restore();return;
-  }
-  if(type==='counter'){
-    panel(x,f,r,f,0,17,'#416c71');panel(r,y,r,f,0,17,'#214756');
-    for(let k=0;k<14;k++){
-      const a=x+k*.25;
-      line(ctx,p(a,f,2),p(a,f,14),k%2?'#799d94':'#688f8e');
-    }
-    bar(x,f,r,f,1,'#e0d6a2');bar(x,f,r,f,15,'#21373b');
-    surface(x,y,r,f,17,'#ece9cc');bar(x,f,r,f,17,'#fff9ec');
-    screen(ctx,p,x+1.35,y+.57,true,true);
-    surface(r-1.07,f-.73,r-.29,f-.27,18,'#c19f7d');
-    surface(r-1.1,f-.78,r-.33,f-.34,19,'#fffce1');
-    return;
-  }
-  for(const a of [x+.1,r-.1])for(const b of [y+.09,f-.18]){
-    const [u,v]=p(a,b);
-    pix(ctx,u,v-16,3,16,'#3d4b4b');pix(ctx,u,v-16,1,15,'#adc2b8');
-  }
-  panel(x,y,r,y,16,10,'#65966c');bar(x,y,r,y,26,'#a2cb84');
-  panel(x,f,r,f,14,2,'#725f4d');panel(r,y,r,f,14,2,'#775c44');
-  surface(x,y,r,f,16,'#e8d2ac');bar(x,f,r,f,16,'#fff9de');
-  for(let k=0;k<2;k++){
-    const a=x+w*(.24+.5*k);
-    surface(a-.47,f-.61,a+.32,f-.28,17,'#354047');
-    bar(a-.4,f-.45,a+.26,f-.45,17,'#788386');
-    surface(a+.43,f-.55,a+.59,f-.34,17,'#484f4b');
-    screen(ctx,p,a,y+.43,on,k);
-    const [u,v]=p(a-.24,f,0);
-    for(const side of [-1,1]){
-      line(ctx,[u,v-4],[u+side*9,v],'#313834');pix(ctx,u+side*9,v,2,2,'#1a2c29');
-    }
-    pix(ctx,u-1,v-12,3,10,'#34403d');
-    surface(a-.65,f-.76,a+.12,f+.03,9,'#657c73');
-    panel(a-.67,f+.03,a+.1,f+.03,8,12,'#263e40');
-    panel(a-.59,f+.03,a+.02,f+.03,9,10,'#486a65');
-    for(let i=0;i<3;i++)bar(a-.57,f+.03,a,f+.03,11+2*i,'#637f71');
-  }
-}
 
 // Small original ink and wash prints for the illustration gallery.
 function exhibition(g,p){
@@ -252,7 +117,7 @@ function tiffinPlan(base){
       items.push([kind,x,y,w,d,target]);
     }else wingGoods.push(item);
   }
-  return {...base,items,wingGoods};
+  return {...base,items,wingGoods,tiffin:true};
 }
 
 function tiffinSign(g,p,floor){
@@ -344,37 +209,42 @@ function tiffinItem(g,p,item,steam,time){
   }
 }
 
-function customLayers(layers,point,stop,floor,scene,switches,actor,state){
+const initiallyOff=new Set(['locate','unlock','visitor']);
+function customLayers(layers,point,stop,floor,scene,state,hits){
+  const {switches,player:actor,power}=state;
   const office=stop.kind==='office';
   const amar=office&&stop.id==='amar';
   if(amar&&!floor){
     layers.push({depth:6.9,draw:g=>receptionWall(g,point)});
-  }else if(!scene.areas[0].openAir){
+    layers.push({depth:7.03,draw:g=>drawPerson(g,point(4.06,2.94),{kind:'post',fx:.2,fy:1,t:state.t,reduced:state.reduced})});
+  }else if(!scene.areas[0].openAir&&!scene.plan?.garage){
     // The upstairs wall is a separate layer. Keep the sign in front of its last panel.
     if(stop.id==='misal')layers.push({depth:floor?4.2:1,draw:g=>tiffinSign(g,point,floor)});
     else{
-      const title=amar?amarPlans[floor][2]:stop.id==='chai'?'अगस्त्य':stop.name;
-      const centre=scene.lift.x>7?2.5:9.5;
+      const title=scene.plan?.sign||(stop.id==='chai'?'अगस्त्य':stop.name);
+      const centre=scene.lift.x>7||stop.id==='bizbay'&&!floor?2.18:9.5;
       layers.push({depth:centre+2,draw:g=>sign(g,point,title,office?'#20516b':'#30584d',centre)});
     }
   }
   if(!floor&&stop.kind==='gallery')layers.push({depth:6.8,draw:g=>exhibition(g,point)});
+  if(stop.kind==='cafe')venueLayers(layers,point,scene,state,switches);
   if(!scene.items)return;
   for(const item of scene.items){
     const [,x,y,w,d,id]=item,depth=x+y+(w+d)*.51;
     layers.push({depth,draw(g){
+      if(!scene.tiffin)return drawWorkItem(g,point,item,power(id),amar,state,actor,hits);
       const [ax,ay]=point(actor.x,actor.y,28);
       if(actor.x+actor.y<depth&&ax>point(x,y+d)[0]-4&&ax<point(x+w,y)[0]+4&&ay>point(x,y,36)[1])g.globalAlpha=.42;
-      if(office)officeItem(g,point,item,!switches[floor+'/'+id],amar);
-      else tiffinItem(g,point,item,switches[scene.id+'/'+id],state.reduced?0:state.t);
+      tiffinItem(g,point,item,power(id),state.reduced?0:state.t);
     }});
   }
 }
 
-export function enterRoom(stop,street){
-  const amar=stop.id==='amar'&&stop.kind==='office';
-  const plans=amar?amarPlans:visits[stop.kind];
+export function enterRoom(stop,street,map){
+  const office=stop.kind==='office',amar=office&&stop.id==='amar';
+  const plans=office?officeVisits[stop.id]||visits.office:visits[stop.kind];
   if(!plans)return null;
+  const destinations=plans.map(([,name,role])=>role?name.split(' · ')[0]+' · '+role:name);
   // Keep the local street visible outside the cutaway, even after the canvas resizes.
   let outside;
   if(street?.width&&street.height){
@@ -383,49 +253,53 @@ export function enterRoom(stop,street){
     outside.getContext('2d').drawImage(street,0,0);
   }
   const actor={x:0,y:0,fx:0,fy:-1},switches={},labels=details(stop);
-  let floor=0,scene,features,seat,route=[],step=0,moving=false,view,hits=[],page=0;
+  let floor=0,scene,features,seat,route=[],step=0,moving=false,view,hits=[],page=0,visitsHere=0;
+  let panorama,looking=false,bearing=6,repeat=0,lights=false,rain=false,serving=true;
   const title=()=>stop.name+' · '+plans[floor][1];
+  // Several floors share one shell. A desk switch belongs to its own floor.
+  const switchKey=id=>(office?floor:scene.id)+'/'+id;
+  const power=id=>switches[switchKey(id)]??(office?!initiallyOff.has(id):id==='terrace-lanterns'&&lights);
   function load(index,entry=false){
-    floor=index;scene=rooms[plans[floor][0]];seat=null;route=[];view=null;moving=false;
-    if(stop.id==='misal')scene=tiffinPlan(scene);
+    floor=index;scene=rooms[plans[floor][0]];seat=null;route=[];view=null;moving=false;page=0;looking=false;
+    if(stop.id==='misal'&&floor<2)scene=tiffinPlan(scene);
+    else scene=venuePlan(scene,stop,floor);
     if(stop.kind==='gallery'&&!floor)scene={...scene,wingGoods:scene.wingGoods.filter(([kind])=>kind!=='library')};
+    if(office)scene=officePlan(scene,stop,floor);
     features=scene.features.filter(f=>plans.length>1||f.action!=='lift');
-    if(stop.kind==='office'){
-      scene=officePlan(scene,floor,amar);
-      features=[...features,floor?
-        {id:'workspace',action:'toggle',x:8.4,y:6.55,label:'Switch the monitors'}:
-        {id:'front-desk',action:'inspect',x:8.85,y:2.65,label:'Check in'}];
-      if(amar&&!floor){
-        page=0;
-        for(const [,x,y,w,d,id] of lounge){
-          features.push({id,action:'sit',x:x+w/2,y:y+d+.48,seat:[x+w/2,y+d*.6,7],
-            seatFacing:[0,1],seatDepth:x+y+(w+d)*.51+.02,label:'Sit in the lounge'});
-        }
-      }
-    }
     [actor.x,actor.y]=entry?scene.spawn:scene.liftLanding;
     actor.fx=0;actor.fy=entry?-1:1;
     return title();
   }
   load(0,true);
   const nextFloor=()=>plans.length===1?title():load((floor+1)%plans.length);
+  const goTo=index=>Number.isInteger(index)&&index>=0&&index<plans.length&&index!==floor?load(index):title();
   const allowed=(x,y)=>canStand(scene,x,y);
   const current=()=>findFeature(scene,actor,features)||features.find(f=>f.action==='exit'&&Math.hypot(actor.x-f.x,actor.y-f.y)<1.85);
   function prompt(){
+    if(looking)return 'Back to terrace';
     if(seat)return 'Stand up';
     const f=current();
     if(!f)return '';
-    if(f.action==='exit')return 'Return to the street';
-    if(f.action==='lift')return 'Lift to '+plans[(floor+1)%plans.length][1];
+    if(f.action==='exit')return f.id==='ramp'?f.label:'Return to the street';
+    if(f.action==='lift'){
+      const next=(floor+1)%plans.length;
+      return 'Lift to '+(view?.compact?destinations[next]:plans[next][1]);
+    }
     if(amar&&f.id==='tenant-labels')return 'Read directory · '+(page+1)+' / '+directory.length;
+    if(f.action==='order'&&!serving)return 'Check kitchen hours';
     return labels[f.id]?.[0]||f.label;
   }
   function interact(){
     route=[];moving=false;
+    if(looking){looking=false;return 'Back on the terrace.';}
     if(seat){seat=null;return 'Back on your feet.';}
     const f=current();
     if(!f)return 'Move closer to a seat, counter or doorway.';
     if(f.action==='exit')return 'exit';
+    if(f.action==='look'){
+      looking=true;repeat=0;
+      return 'A / D or tap either edge to turn.';
+    }
     if(f.action==='lift')return nextFloor();
     if(amar&&f.id==='tenant-labels'){
       const text=directory[page];
@@ -434,15 +308,33 @@ export function enterRoom(stop,street){
     }
     if(f.action==='stairs')return load(floor?0:1);
     if(f.action==='sit'){seat=f;return 'Seated · '+stop.name;}
+    if(f.action==='gauge')return rain?'Rain is collecting in the upper cylinder.':'The gauge holds a little water from the last shower.';
+    if(f.action==='order'){
+      if(!serving)return 'The rooftop kitchen serves food from 7 am to 1 am.';
+      const key=switchKey('meal');
+      const repeat=switches[key]||visitsHere>1;
+      switches[key]=true;
+      return (repeat?'Welcome back! ':'')+f.text+' Served at the corner table.';
+    }
     if(f.action==='toggle'||f.action==='lamp'){
-      const key=(stop.kind==='office'?floor:scene.id)+'/'+f.id;
-      switches[key]=!switches[key];
-      const on=stop.kind==='office'?!switches[key]:switches[key];
+      const on=!power(f.id);
+      switches[switchKey(f.id)]=on;
+      if(f.id==='visitor')return 'Visitor badge · '+(on?'Checked in':'Checked out');
+      if(f.id==='carrom')return on?'Carrom · Board reset':'Carrom · Coins scattered';
       return prompt()+' · '+(on?'On':'Off');
     }
-    return labels[f.id]?.[1]||f.text||f.label;
+    const greeting=f.id==='coffee'&&visitsHere>1?'Welcome back! Your usual? ':'';
+    return greeting+(labels[f.id]?.[1]||f.text||f.label);
   }
   function tick(dt,dx,dy,sprint){
+    if(looking){
+      if(Math.abs(dx-dy)<.2)repeat=0;
+      else if((repeat-=dt)<=0){
+        bearing=(bearing+8+Math.sign(dx-dy))%8;
+        repeat=.37;
+      }
+      return;
+    }
     const manual=dx||dy;
     if(manual)route=[];
     let left=Math.min(dt,.1)*(sprint?4.8:3.1);moving=false;
@@ -459,11 +351,16 @@ export function enterRoom(stop,street){
     }
   }
   function tap(x,y){
+    if(looking){
+      if(x>.38&&x<.62)looking=false;
+      else bearing=(bearing+(x>.5?1:7))%8;
+      return;
+    }
     if(!view)return;
     const {w,h,ox,oy}=view,u=x*w,v=y*h;
     const hit=hits.findLast(e=>e.id&&paintedAt(e.image,u-e.left,v-e.top));
     let f=features.find(a=>a.id===hit?.id);
-    if(!f&&scene.items){
+    if(!f&&scene.tiffin){
       for(const [,a,b,w,d,id] of scene.items){
         if(!id)continue;
         const [cx,cy]=view.point(a+w*.5,b+d*.5,19);
@@ -473,6 +370,11 @@ export function enterRoom(stop,street){
       }
     }
     let goal=f?[f.x,f.y]:[(u-ox)/32+(v-oy)/16,(v-oy)/16-(u-ox)/32];
+    if(!f&&scene.plan?.garage){
+      // Solve y = flatY + rampHeight(y) / 16 for the sloped pointer target.
+      const rise=Math.max(0,Math.min(21,(5.86-goal[1])*4.8/1.3))/16;
+      if(goal[0]+rise>=8.1&&goal[0]+rise<=11.82)goal=goal.map(n=>n+rise);
+    }
     if(!allowed(...goal)){
       const target=features.map(a=>{
         const [px,py]=view.point(a.x,a.y);
@@ -486,25 +388,42 @@ export function enterRoom(stop,street){
   function draw(canvas,state){
     const {width,height}=canvas.getBoundingClientRect();
     if(!width||!height)return;
-    const scale=Math.max(height/475,Math.min(width/(height>width?214:415),height/260));
+    visitsHere=state.regulars?.[stop.id]||0;
+    rain=!!state.rain;lights=state.night>.14||rain;serving=servingAt(state.time);
+    const [, ,right,bottom]=scene.bounds;
+    const depth=8*(right+bottom),air=scene.areas[0].openAir;
+    const scale=Math.max(height/475,Math.min(width/(height>width?222:407),height/((depth+(air?98:75))*playPitch)));
     const w=Math.round(width/scale),h=Math.round(height/scale/playPitch);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     const g=canvas.getContext('2d');g.imageSmoothingEnabled=false;
-    const [, ,right,bottom]=scene.bounds;
     const follow=w<300?.58:.28;
-    const ox=Math.round(w/2-16*((actor.x-actor.y)*follow+(right-bottom)/2*(1-follow)));
-    const oy=Math.round(h/2-8*((actor.x+actor.y)*follow+(right+bottom)/2*(1-follow))+24);
+    let centre=w/2-16*((actor.x-actor.y)*follow+(right-bottom)/2*(1-follow));
+    if(w>16*(right+bottom)+12)centre=Math.max(16*bottom+6,Math.min(centre,w-16*right-6));
+    const ox=Math.round(centre);
+    const oy=Math.round(Math.max(54,Math.min(h-depth-11,h/2-8*((actor.x+actor.y)*follow+(right+bottom)/2*(1-follow))+(air?38:24))));
     const point=(x,y,z=0)=>[ox+16*(x-y),oy+8*(x+y)-z];
-    view={w,h,ox,oy,point};hits=[];
+    view={w,h,ox,oy,point,compact:width<550||height<450};hits=[];
+    const atLift=Math.hypot(actor.x-scene.lift.cabin[0],actor.y-scene.lift.cabin[1]);
+    const openness=plans.length>1?Math.min(1,Math.max(0,2.46-atLift)):0;
     const local={...state,scene:scene.id,player:actor,weather:state.rain?'rain':'clear',seat:seat?.id,
-      lamp:switches['home/desk-lamp'],switches,lift:{floor}};
-    if(outside){
+      lamp:switches['home/desk-lamp'],switches,power,lift:{floor:office&&air?'R':amar?destinations[floor][0]:floor,openness}};
+    if(air){
+      panorama??=terraceView(map,stop);
+      panorama(g,state,bearing,looking);
+      if(looking){roofWeather(g,state);return;}
+      roofFront(g,point,state,office);
+    }else if(scene.plan?.garage)garageBackdrop(g,point);
+    else if(outside){
       const scale=Math.max(w/outside.width,h/outside.height)*(1.05+floor*.04);
       const sw=outside.width*scale,sh=outside.height*scale;
       g.drawImage(outside,(w-sw)/2,(h-sh)/2,sw,sh);
       g.fillStyle='rgba(22,29,44,'+(.52+(state.night||0)*.16)+')';g.fillRect(0,0,w,h);
     }else drawRoomSurroundings(g,point,local,scene);
     drawRoomGround(g,point,local);
+    if(scene.plan){
+      drawWorkFloor(g,point,scene.plan);
+      if(!scene.plan.garage)floorLight(g,point,scene,local);
+    }
     if(amar&&!floor&&!state.rain&&state.night<.8){
       g.save();g.globalAlpha=.21*(1-state.night);
       for(const y of [3.2,4.25,5.3]){
@@ -512,12 +431,55 @@ export function enterRoom(stop,street){
       }
       g.restore();
     }
-    const layers=roomLayers(point,local,hits,scene);
-    customLayers(layers,point,stop,floor,scene,switches,actor,state);
-    layers.push({depth:seat?.seatDepth??actor.x+actor.y+.03,draw:c=>drawPerson(c,point(...(seat?.seat||[actor.x,actor.y])),{
+    const layers=roomLayers(point,local,hits,scene).filter(l=>!scene.plan?.garage||l.depth!==Infinity);
+    customLayers(layers,point,stop,floor,scene,local,hits);
+    const feet=person=>point(person.x,person.y,scene.plan?.garage?rampHeight(person.x,person.y):person.seated?6:0);
+    const names=[],self=seat?point(...seat.seat):feet(actor);
+    for(const peer of state.peers||[]){
+      if(peer.room!==stop.id||peer.floor!==floor||!Number.isFinite(peer.x+peer.y))continue;
+      const outfit=typeof peer.outfit==='number'?['red','teal','gold','violet'][peer.outfit]:peer.outfit;
+      const [x,y]=feet(peer);
+      layers.push({depth:peer.x+peer.y+.02,draw:c=>drawPerson(c,[x,y],{...peer,id:undefined,kind:'player',outfit,t:state.t,reduced:state.reduced})});
+      if(!state.photo&&!state.selfie&&state.network?.alias&&x>=0&&x<w){
+        const text=state.network.alias(peer.id);
+        let top=Math.round(y-49);
+        let left=Math.round(x);
+        // A friend in front of the player should not cover the player's face.
+        if(Math.abs(self[0]-x)<40&&top<self[1]&&top+12>self[1]-37){
+          left=Math.round(self[0]+(self[0]>w-82?-46:46));
+        }
+        while(names.some(n=>Math.abs(n.left-left)<72&&Math.abs(n.top-top)<13))top-=13;
+        names.push({x:Math.round(x),left,top,text});
+      }
+    }
+    if(!state.selfie)layers.push({depth:seat?.seatDepth??actor.x+actor.y+.03,draw:c=>drawPerson(c,self,{
       fx:seat?.seatFacing?.[0]??actor.fx,fy:seat?.seatFacing?.[1]??actor.fy,moving,step,t:state.t,sprinting:state.sprinting,seated:!!seat,outfit:state.outfit,reduced:state.reduced})});
     layers.sort((a,b)=>a.depth-b.depth);
     for(const layer of layers){g.save();layer.draw(g);g.restore();}
+    if(air){
+      roofRail(g,point,true);
+      if(state.night||state.rain){
+        g.save();g.globalAlpha=.08*(state.rain?1:0)+.18*(state.night||0);
+        g.fillStyle='#121e45';g.fillRect(0,0,w,h);g.restore();
+      }
+      if(scene.menu)terraceLights(g,point,power('terrace-lanterns'));
+      roofWeather(g,state);
+    }
+    if(names.length){
+      g.save();g.font='bold 7px sans-serif';g.textAlign='center';
+      for(const {x,left,top,text} of names){
+        const span=Math.ceil(g.measureText(text).width*.5)+4;
+        const u=Math.max(span,Math.min(w-span,left));
+        if(u!==x)line(g,[u,top+10],[x,top+15],'#acf0cb99');
+        pix(g,u-span,top,2*span,12,'#0d3036ee');
+        g.fillStyle='#acf0cb';g.fillText(text,u,top+9);
+      }
+      g.restore();
+    }
   }
-  return {get name(){return title();},get prompt(){return prompt();},floors:plans.length,interact,tick,tap,draw,nextFloor};
+  return {get name(){return title();},get prompt(){return prompt();},get floor(){return floor;},
+    get outdoors(){return !!scene.areas[0].openAir;},
+    get player(){return {x:seat?.seat[0]??actor.x,y:seat?.seat[1]??actor.y,fx:seat?.seatFacing?.[0]??actor.fx,
+      fy:seat?.seatFacing?.[1]??actor.fy,step,moving,seated:!!seat};},
+    floors:plans.length,destinations,interact,tick,tap,draw,nextFloor,goTo};
 }

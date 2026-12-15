@@ -1,5 +1,6 @@
 // The Baner Road intersection seen from the western approach. Model heights
 // and offsets are estimates in map metres. Draw each support at its own depth.
+import {ledPanel} from './baner-led.js';
 const tau=Math.PI*2;
 function line(c,a,b,width,color){
   c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();
@@ -68,11 +69,36 @@ function highMast(c,p,x,y,n){
   c.fillStyle=n?'#77706a':'#d2c5ac';c.fillRect(bx-k*.4,by-k*.91,.49*k,.87*k);
 }
 
-// The low concrete blocks cast narrow shadows in the median. The gaps
-// stay open at the actual junction and the Rajyog turn.
-function divider(c,p,add,n){
-  // Past the junction the lanes bend slightly towards the pharmacy.
-  const center=x=>x<95?43.08+x*.444:85.26+(x-95)*.368;
+// Shared by the flat pavement, raised blocks and player vehicle footprint.
+export function amarCrossing(x,pad=0){
+  return x> -51-pad&&x< -27+pad||x>19-pad&&x<26+pad||x>109-pad&&x<116+pad;
+}
+export function amarMedian(roads){
+  // Both surveyed carriageways bend by the pharmacy. Sample across the
+  // road normal so the midpoint follows the bend, even at survey vertices.
+  function edge(id){
+    const road=roads.find(r=>r.id===id);
+    const points=road?.poly.filter(([x])=>x>=-65&&x<=200);
+    if(!points||points.length<2)return;
+    const a=points[0],[u,v]=points.at(-1);
+    const shift=road.width*.5*(v-a[1])/Math.hypot(u-a[0],v-a[1]);
+    if(a[0]>u)points.reverse();
+    return x=>{
+      x+=shift;
+      let i=1;
+      while(i+1<points.length&&points[i][0]<x)i++;
+      const [l,y]=points[i-1],[r,z]=points[i];
+      return y+(x-l)*(z-y)/(r-l);
+    };
+  }
+  const east=edge(239844585),west=edge(250162145);
+  if(!east||!west)return;
+  const half=.31,height=.09,center=x=>(east(x)+west(x))*.5;
+  const blocked=(x,y)=>x>=-26.6&&x<156&&!amarCrossing(x)&&Math.abs(y-center(x))<=half;
+  return {center,blocked,half,height};
+}
+
+function divider(c,p,add,n,{center,half,height:rise}){
   const at=(x,d,z)=>p(x,center(x)+d,z);
   function face(ink,...vertices){
     c.fillStyle=ink;c.beginPath();
@@ -81,22 +107,21 @@ function divider(c,p,add,n){
   }
   for(let i=0;i<166;i++){
     const x=-26.6+i*1.1;
-    if(x>19&&x<26||x>109&&x<116)continue;
-    const y=center(x);
-    add(x,y,()=>{
-      const height=i%17===3?.16:.31;
-      const u=x+(i%9===5?.89:1.055);
-      const a=at(x,-.41,height),b=at(u,-.41,height),d=at(u,.41,height),e=at(x,.41,height);
-      face('#28212764',at(x,-.42,0),at(u,-.42,0),at(u,.74,0),at(x,.74,0));
-      for(const k of [-.41,.41]){
+    const u=x+(i%9===5?.89:1.055),mid=(x+u)*.5;
+    if(amarCrossing(mid,(u-x)*.5))continue;
+    add(mid,center(mid),()=>{
+      const height=i%17===3?rise*.7:rise;
+      const a=at(x,-half,height),b=at(u,-half,height),d=at(u,half,height),e=at(x,half,height);
+      face('#28212764',at(x,-half,0),at(u,-half,0),at(u,half+.14,0),at(x,half+.14,0));
+      for(const k of [-half,half]){
         face(n?'#4a4644':i%4===0?'#62574a':'#887967',at(x,k,0),at(u,k,0),at(u,k,height),at(x,k,height));
       }
-      face(n?'#32333a':'#605347',at(x,-.41,0),at(x,.41,0),e,a);
+      face(n?'#32333a':'#605347',at(x,-half,0),at(x,half,0),e,a);
       face(n?'#6a6460':i%4===0?'#ad9e84':'#c6b8a2',a,b,d,e);
     },true);
   }
 }
-function hoarding(c,n,shop,back=false){
+function hoarding(c,n,shop,s,back=false){
   c.fillStyle='#696665';c.fillRect(-7,-41,14,42);
   c.fillStyle='#bdb7aa';c.fillRect(-6,-41,8,41);
   c.fillStyle=n?'#535158':'#d1c7ac';c.fillRect(-55,-102,110,67);
@@ -132,6 +157,7 @@ function hoarding(c,n,shop,back=false){
   c.textAlign='center';c.fillStyle='#fff2d3';c.font='bold 10px "Nirmala UI",sans-serif';
   c.fillText(shop?'PNG':'JEE    •    NEET',0,shop?-66:-45);
   if(shop){c.font='bold 7px Georgia';c.fillText('Generational Legacy',0,-52);}
+  if(n)ledPanel(c,s,-52,-99,104,60,shop,shop?0:5);
   for(let i=-45;i<=45;i+=30){
     c.fillStyle='#383838';c.fillRect(i-1,-105,2,5);c.fillRect(i-4,-106,8,2);
     if(n)spot(c,i,-100,23,.62);
@@ -161,7 +187,7 @@ export function junction(c,p,s,add){
       }
     });
   }
-  for(const [x,y] of [[-28,18],[-11.4,23.7],[4.3,34.7],[23,38.65],[33,43],[-11,50.8],[15,62.5]]){
+  for(const [x,y] of [[-28,18],[-11.4,23.7],[4.3,34.7],[23,40.25],[33,43],[-11,50.8],[15,62.5]]){
     add.light?.(x,y,3.9);
     fixture(x,y,()=>{
       const k=pillar(c,p,x,y,3.55,.085,n),[a,b]=p(x,y,3.55);
@@ -174,6 +200,7 @@ export function junction(c,p,s,add){
   }
   for(const [x,y,shop] of [[-6.5,54,true],[62,48,false]]){
     const [u,v]=p(x,y);
+    if(n)add.light?.(x,y,6.8,shop?'#f5699c':'#78caff',.53);
     if(shop&&add.vehicle){
       // A square sign aimed up Baner Road. Its narrow end faces traffic
       // coming from Fabindia, leaving the two showroom doors in view.
@@ -185,20 +212,21 @@ export function junction(c,p,s,add){
           line(c,[u,v],[u,v-101*k],Math.max(1,k*4),'#625f5e');return;
         }
         c.translate(u,v);c.transform((b[0]-a[0])/110,(b[1]-a[1])/110,0,k,0,0);
-        hoarding(c,n,true,b[0]<a[0]);
+        hoarding(c,n,true,s,b[0]<a[0]);
       },true);
       continue;
     }
     add(x,y,()=>{
       if(!add.vehicle&&Math.abs(s.screen[0]-u)<62&&v>s.screen[1]-10&&v<s.screen[1]+110)c.globalAlpha*=.2;
-      c.translate(Math.round(u),Math.round(v));c.transform(1,shop?-.11:.04,0,1,0,0);hoarding(c,n,shop);
+      c.translate(Math.round(u),Math.round(v));c.transform(1,shop?-.11:.04,0,1,0,0);hoarding(c,n,shop,s);
     });
   }
   // Long suspended wires are split for depth sorting across streets and facades.
   if(!add.vehicle)return;
-  divider(c,p,add,n);
-  for(const x of [2,47,92]){
-    const y=43.08+x*.444;
+  const median=s.traffic?.median;
+  if(median)divider(c,p,add,n,median);
+  const lamps=[2,47,92].map(x=>[x,median?.center(x)??43.08+x*.444,9.2]);
+  for(const [x,y] of lamps){
     for(const side of [-1,1])add.light?.(x-1.5*side,y+3.4*side,7,'#ffdd9c',.31);
     fixture(x,y,()=>{
       const k=pillar(c,p,x,y,9.2,.082,n);
@@ -214,8 +242,8 @@ export function junction(c,p,s,add){
     [[-74,2,10],[-26.2,31.55,7.3],1.1],[[-26.2,31.55,7.3],[56,54,10],1.45],
     [[-36,-24,12],[-26.2,31.55,7.3],1.35],[[-26.2,31.55,7.3],[-8,62,12],.93],
     [[-17,-8,13],[29,72,10],2.4],[[-17,-8,13.6],[29,72,10.35],2.15],
-    [[2,43.08,9.2],[47,63.95,9.2],1.25],[[47,63.95,9.2],[92,83.93,9.2],1.35],
-    [[92,83.93,9.2],[138,100.43,10.4],1.75],
+    [lamps[0],lamps[1],1.25],[lamps[1],lamps[2],1.35],
+    [lamps[2],[138,100.43,10.4],1.75],
     [[138,100.43,10.4],[174,114.83,10.4],1.3],[[174,114.83,10.4],[204,126.9,10.4],1.2],
     [[204,126.9,10.4],[252,147.5,10.4],1.55],[[252,147.5,10.4],[288,161.95,10.4],1.38],
     [[288,161.95,10.4],[327,177.13,10.4],1.5],[[327,177.13,10.4],[361,187.43,10.4],1.34],

@@ -1,4 +1,4 @@
-// Build into an empty directory. Only public/ and vercel.json are deployable.
+// Build into an empty directory. Server code stays outside the public game.
 import assert from 'node:assert/strict';
 import {copyFile, mkdir, readFile, readdir, writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -131,6 +131,10 @@ export async function production(directory) {
   await writeFile(join(site, 'release.json'), JSON.stringify({build, source:source.build, modules}) + '\n');
   // Prebuilt deployments share the Git integration's headers but skip its build step.
   const {headers} = JSON.parse(await readFile(join(root, 'vercel.json'), 'utf8'));
+  for(const folder of ['api','server'])await mkdir(join(directory,folder),{recursive:true});
+  for(const file of ['api/pune.js','server/pune-store.js'])await copyFile(join(root,file),join(directory,file));
+  const {dependencies}=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
+  await writeFile(join(directory,'package.json'),JSON.stringify({private:true,type:'module',dependencies},null,2)+'\n');
   await writeFile(join(directory, 'vercel.json'), JSON.stringify({outputDirectory:'public', headers}, null, 2) + '\n');
   return {build, site};
 }

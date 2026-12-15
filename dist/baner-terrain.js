@@ -17,16 +17,22 @@ const reach=1850;
 let cached;
 function skyline(cam,grid,terrain){
   const {center,focal,right,origin}=cam;
-  if(cached&&cached.grid===grid&&cached.terrain===terrain&&cached.turn===viewTurn&&
-    cached.center===center&&cached.focal===focal&&Math.abs(right-cached.right)<96&&Math.abs(origin-cached.origin)<96)return cached.faces;
+  const [eyeX,eyeY]=worldAxes(right,origin);
+  const delta=cached?Math.abs(cached.turn-viewTurn):Infinity;
+  if(cached&&cached.grid===grid&&cached.terrain===terrain&&Math.min(delta,8-delta)<.28&&
+    cached.center===center&&cached.focal===focal&&Math.abs(eyeX-cached.eyeX)<96&&Math.abs(eyeY-cached.eyeY)<96)return cached;
+  // Reserve twelve degrees either side of a steering arc. Rotating the
+  // projected endpoints in paintTowers is cheaper than searching thousands
+  // of map cells and rebuilding the skyline for every steering update.
   const side=center/focal*reach;
-  const view=bounds([worldAxes(right,origin),worldAxes(right-side,origin+reach),worldAxes(right+side,origin+reach)],180);
+  const view=bounds([[eyeX,eyeY],worldAxes(right-side,origin+reach),worldAxes(right+side,origin+reach)],180+Math.hypot(reach,side)*.22);
   const faces=[];
   for(const b of nearby(grid,view,'buildings').buildings){
     if(b.height<6||b.kind==='train_station')continue;
     const [u,v]=viewAxes(b.x,b.y),d=v-origin;
-    if(d<cam.far-220||d>reach+220||Math.abs(u-right)>d*center/focal+300)continue;
-    if((d-130)*2.6>b.height*focal)continue;
+    const margin=Math.hypot(u-right,d)*.22;
+    if(d<cam.far-220-margin||d>reach+220+margin||Math.abs(u-right)>(d+margin)*center/focal+300+margin)continue;
+    if((d-130-margin)*2.6>b.height*focal)continue;
     const base=altitude(terrain,b.x,b.y);
     if(base===undefined)continue;
     const poly=exterior(b.poly).map(([x,y])=>viewAxes(x,y));
@@ -39,8 +45,8 @@ function skyline(cam,grid,terrain){
     }
   }
   faces.sort((a,b)=>a.z-b.z);
-  cached={grid,terrain,right,origin,center,focal,turn:viewTurn,faces};
-  return faces;
+  cached={grid,terrain,eyeX,eyeY,center,focal,turn:viewTurn,faces};
+  return cached;
 }
 
 export function paintRidges(cam,terrain,light,mix,pixel,extra=0){
@@ -59,6 +65,7 @@ export function paintRidges(cam,terrain,light,mix,pixel,extra=0){
   const shadow=mix(land,0x294d46,(1-night)*.88);
   const lit=mix(land,0x899865,(1-night)*.77),mist=mix(haze,fog,.73);
   const bottom=new Uint16Array(w).fill(rows);
+  const crests=new Uint16Array(w);
   let nearest=Infinity;
   // March cross sections away from the lens. One 30 m cell spans many
   // screen pixels nearby, so interpolate its projected silhouette and slope.
@@ -79,6 +86,7 @@ export function paintRidges(cam,terrain,light,mix,pixel,extra=0){
         const h=a+delta*(col-first);
         const top=Math.max(0,Math.round(horizon+(level+eye-h)*scale));
         if(top>=bottom[col])continue;
+        if(h>610&&top<horizon-5)crests[col]=top;
         nearest=Math.min(nearest,d);
         const sx=u+dx*col,sy=v+dy*col;
         const slope=(sample(terrain,sx+.8,sy+.8)??h)-(sample(terrain,sx-.8,sy-.8)??h);
@@ -96,7 +104,7 @@ export function paintRidges(cam,terrain,light,mix,pixel,extra=0){
     }
     if(!visible)break;
   }
-  return {depths,level,right,origin,eye,terrain,rows,lookout,reuse:clamp(2*nearest/focal,1.5,8)};
+  return {depths,crests,level,right,origin,eye,terrain,rows,lookout,reuse:clamp(2*nearest/focal,1.5,8)};
 }
 
 export function paintTowers(cam,grid,ridges,light,mix,pixel,depths){
@@ -104,8 +112,12 @@ export function paintTowers(cam,grid,ridges,light,mix,pixel,depths){
   const {fog,land,rim,night,rain}=light;
   const {level,terrain,rows,lookout}=ridges;
   depths.set(ridges.depths);
-  for(const {r,z,dr,dz,len,base,height,id,glazed} of skyline(cam,grid,terrain)){
-    const a=r-right,b=z-origin;
+  const {faces,turn}=skyline(cam,grid,terrain);
+  const delta=(viewTurn-turn)*Math.PI/4,cos=Math.cos(delta),sin=Math.sin(delta);
+  for(const edge of faces){
+    const {r,z,len,base,height,id,glazed}=edge;
+    const a=r*cos-z*sin-right,b=z*cos+r*sin-origin;
+    const dr=edge.dr*cos-edge.dz*sin,dz=edge.dz*cos+edge.dr*sin;
     if(b*dr<=a*dz||Math.max(b,b+dz)<=far||Math.min(b,b+dz)>=reach)continue;
     const start=b<far?(far-b)/dz:0,end=b+dz<far?(far-b)/dz:1;
     const l=1/(b+start*dz),m=1/(b+end*dz);

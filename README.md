@@ -2,13 +2,38 @@
 
 [Play on Vercel](https://little-borough-bice.vercel.app/) · [Browse all Baner locations by area](BANER-LOCATIONS.md) · [Location spreadsheet](BANER-LOCATIONS.csv)
 
+## Explore the update
+
+**E** at Amar Paradigm opens reception. **F** or **Floors** opens the lift directory. To see the monsoon, choose **T → Night**, turn on **Monsoon rain** and watch the road for about 20 seconds. For a trip outside Baner Road try **B → Public bus** and ride to Green Park.
+
+| Control | What you can do |
+| --- | --- |
+| **B** or **Ride** | Choose a car, scooter, motorcycle, bus, bicycle, auto, walking or the metro. Pick a paint colour in the garage. |
+| **W / S** and **A / D** | Accelerate, brake, reverse and steer. Use **Space** for the brake, **H** for the horn and **E** to park. Touch controls include a steering pad and brake. |
+| **V** | Switch between Overview and Street. While driving, switch again for the dashboard. |
+| **P** or the phone icon | Open Maps, Cab, Camera, Gallery, Music, Weather, Messages, Friends or Film. |
+| **M** | Search by name, dish or BNR building number. Tap a street to drop a pin. Use the star for saved places. In a motor vehicle, route guidance leaves steering to you. |
+| **C** | Take a picture, try a filter or switch to a selfie. Gallery stores photos on this browser and can export or delete them. |
+| **T** | Set the time, hold the clock or follow the simulated forecast. Morning and evening queues vary by road. |
+| **P → Film** | Choose a tracking shot or a drone. Drag or move with WASD, zoom and use **K** to add a frame. **Enter** plays or pauses a path. **R** starts and stops recording. |
+
+The film tools include quarter-speed movement and a sunset time-lapse. A camera path allows 24 keyframes, four seconds apart. Browsers with canvas recording can export a clip up to 90 seconds long. The video includes the in-game mix when supported and sound is enabled. It never uses a microphone. The last clip remains available in Film until the page reloads. Exiting restores your original time and camera.
+
 ## Production build
 
-Run `npm ci` once for the pinned bundler. Use `npm test` and `npm run release`, then `npm run build -- <empty-directory>` to prepare a static release. Use a new directory for each build. The local preview still works directly from `dist` with `npm run dev`.
+Use `npm ci` for the pinned dependencies. Run `npm test` and `npm run release`, then `npm run build -- <empty-directory>`. Choose a fresh directory for each build. The local preview runs directly from `dist` with `npm run dev`.
 
-The output directory contains `vercel.json` and `public/`. The browser starts downloading the game, map and terrain together. The build checks that the packed coordinates and heights decode exactly to the original data. The original map remains available through Controls & credits. Baner loads its room code on first entry. Classic shares artwork with Baner and has a separate save.
+The output includes `vercel.json`, `public/`, a minimal package manifest and the optional multiplayer function in `api/` and `server/`. Only `public/` is a static web root. The browser starts downloading the game, map and terrain together. The build checks that the packed coordinates and heights decode exactly to the original data. The original map remains available through Controls & credits. Baner loads its room code on first entry. Classic shares artwork with Baner and has a separate save.
 
 Each asset URL contains a hash of its own contents. Browsers can reuse identical files for a year across releases, even when game code changes. The location spreadsheet at `/baner-locations.csv` downloads only on request. Refresh the guide and CSV when the map directory changes.
+
+### Optional online rooms
+
+The solo game and NPC messages work independently of the room server. The local preview and the Vercel function use the same `/api/pune` handler. Use **P → Friends** in two different browser profiles to test a private code or the public meet at Pride Gateway. A room holds six guests. A stationary car can offer three passenger seats. Each participant who joins a photo session captures their own view. The server never receives the photo.
+
+Guests share a generated alias, in-game position, room and floor, outfit, vehicle and session state. Leaving the room releases the spot and inactive positions expire after 18 seconds. Finish a timed **R** street run while connected to submit a guest time. Run scores are for casual play and positions come from clients.
+
+Without configuration the preview stores data in memory. The deployed fallback uses temporary, region-local [Vercel Runtime Cache](https://vercel.com/docs/runtime-cache). For shared reservations across instances and durable standings, configure a server-side [Redis REST endpoint](https://upstash.com/docs/redis/features/restapi) with `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` or the paired `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Keep credentials out of browser assets. Test multiple clients on the deployment before advertising online support. A static-only host can serve single-player directly from `public/`.
 
 ## Ride the Pink Line
 
@@ -16,13 +41,32 @@ Press **L**, tap **Metro** or choose **Ride → Metro**. Pick a boarding station
 
 The seven stops are Sports Complex, MITCON, R K Laxman Museum, High Street, Balewadi Phata, Baner Gaon and Pashan Link Road. The line runs in both directions in the game. Open **Map → Metro** to see it, or look for the pink **M** near a station entrance and press **E** at the gate. On the map, **Route** and **Take taxi** go to the selected station at street level. Use the pink metro button to plan a train journey.
 
-On the platform you can skip the wait. During the ride use **V** to switch windows, **C** for photos and the **1× / 3× / 6×** control to change the timetable speed. The default is 3×. The trip banner or **Esc** shows upcoming stops and lets you get off early. Your usual outdoor view returns at the exit. Reloading mid-trip places you at the last station reached. Service times and gate positions are for gameplay.
+On the platform you can skip the wait. During the ride use **V** to switch windows, **P** for the phone, **C** for photos and the **1× / 3× / 6×** control to change the timetable speed. The default is 3×. The trip banner or **Esc** shows upcoming stops and lets you get off early. Your usual outdoor view returns at the exit. Reloading mid-trip places you at the last station reached. Service times and gate positions are for gameplay.
 
 ## Baner, Pune · Amar Paradigm
 
 Baner starts in **Overview** on desktop and mobile. Press **V** or choose **Menu → Street view** to switch cameras. The game remembers your choice on this device.
 
-Open **M → Amar Paradigm** to return to the Baner Road gate from an existing save. From the starting angle in Street view, press **[** once to face the Syngenta entrance. Zoom out one step to see the roof. Press **E** to enter the lobby, read the directory or take the lift to floors 1 through 7.
+Open **M → Amar Paradigm** to return to the Baner Road gate from an existing save. From the starting angle in Street view, press **[** once to face the Syngenta entrance. Zoom out one step to see the roof. Press **E** to enter, then **F** for any of these ten playable levels.
+
+| Level | Inside Amar Paradigm |
+| --- | --- |
+| B | Underground parking, walkable ramp, parked vehicles and lift |
+| G | Reception, security and lounge |
+| 1 | Workstations and meeting rooms |
+| 2 | Engineering benches |
+| 3 | Cafeteria and breakout area |
+| 4 | Coworking and call spaces |
+| 5 | Specialist optics studio |
+| 6 | Conference halls |
+| 7 | Technology lab |
+| R | Seating, utilities and a panoramic view drawn from the surrounding map |
+
+**Baner Biz Bay**, **Avenue Imperia** and **Central Pollution Control Board** have seven additional rooms between them. Other terraces include rooftop dining and switchable lights. Floor plans, BNR numbers, addresses on signs, construction zones and business hours are gameplay interpretations. BNR codes help you search the game map.
+
+Try **M → BNR 7759 → Amar Paradigm**. Enter, open **Floors** and select **R · Roof terrace**. Use the telescope to look over the city, turn with **A / D** or tap the screen edges, then press **E** to return to the terrace. For a second view, search for **BNR 0265** and go up to the weather station. The [building directory](BANER-LOCATIONS.md#building-numbers) lists all 15 signed locations.
+
+For rooftop dining, visit **Balewadi High Street**, **Dakshin Tiffins**, **Blue Tokai Coffee Roasters**, **Agastya Pav Bhaji & Misal Pav**, **Cafe Dot Com** or **K.K's Cafe**. Choose **Terrace** in the floor directory. The rooftop counters serve from 7 am until 1 am in game time.
 
 Use **[** and **]** or the two curved arrows to turn in 45° steps. From the starting angle, **Amar Paradigm · Gate 3** faces the west entrance. Turn four steps to look across the lane at Ellora Pride, Baner Biz Bay and the roadside stalls. Search the map for **Coffee kiosk**, **Onion pickup**, **Produce cart** or **Covered cart** to visit each one. The camera resets to its Baner Road bearing on reload. Press **V** or open the menu to switch between street and overhead views. That choice is saved. The minimap follows the camera, while the full map keeps north at the top.
 
@@ -34,11 +78,11 @@ Beyond Icon Tower, **Shrileela Plaza**, **Ranade Capital** and **Aria Tower** fa
 
 Turn four steps from the starting view to head west towards **Rajyog Society**. Look for **Prime Business Bay**, **Techlead**, **Way Down South** and **Unecha Estate** on the right. Farther west, **Amar Megaplex** and **DMart** face **Manipal Hospital** across Baner Road. Walk through either hospital gate or take a taxi to the western entrance.
 
-Buses brake, open their doors and exchange passengers at 32 stops, including both directions at Rajyog and DMart. These are ambient routes. For a ride to a chosen destination, use **Map → Take taxi**.
+Use **B → Public bus**, or press **E** at a stop. Choose a departure and arrival, walk to the correct side, board and watch for your stop. The trip card changes speed or requests an early exit. The planner serves 36 names across 67 boarding and arrival bays. The 66 imported poles are retained, with one simulated return bay at Someshwarwadi Phata. At Balaji Mandir the game shifts one boarding position 8 metres inward. Both terminals use different kerbs for arrivals and departures. These are game routes and service times.
 
-Your character walks to the rear door, rides to the drop-off and walks to the selected entrance. **Esc** ends the trip early. Reduced motion shortens the visual transition to a fade. With **Menu → Sound** on, passing engines follow the camera, bus doors hiss and rain gets quieter inside the taxi.
+For a cab, choose **P → Cab → Where to?** or **Map → Take taxi**. The trip card shows the pickup countdown. Your character walks to the rear door, rides to the drop-off and walks to the selected entrance. **Esc** ends the trip early. Reduced motion shortens the visual transition to a fade. With **Menu → Sound** on, passing engines follow the camera, bus doors hiss and rain gets quieter inside the taxi.
 
-Open **Map → Restaurants** to find 13 places to eat, sorted by distance. Search for a place or a dish, then choose **Route** or **Take taxi**. Walk up to the doorway, press **E** or tap the menu prompt and choose a dish. **Baner passport** saves one check per restaurant, alongside the six **Street food** counters. Walking away ends the animation.
+Open **Map → Restaurants** to find 13 restaurants and four timed street kitchens, sorted by distance. Search for a place or a dish, then choose **Route** or **Take taxi**. Walk up to the doorway, press **E** or tap the menu prompt and choose a dish. **Baner passport** saves one check per restaurant, alongside the six **Street food** counters. Walking away ends the animation. The cart and trucks remember repeat customers separately.
 
 Try **Irani Cafe** for bun maska. From the starting camera bearing, turn four times to face the Emirus storefronts. Walk north past **Baokin** and **Yana Sizzlers & Wok** to **1BHK Superbar**. Across the lane, look for the Crosswinds wall.
 
@@ -50,7 +94,7 @@ Run `npm run dev` and open [Baner](http://127.0.0.1:4173/). The game starts on B
 
 Search for **Sai Empire**, **Primrose Mall**, **Tamhane Complex** or **Jupiter Hospital** to see the new blocks. The [district notes](BANER-DISTRICT.md) link the street references, other neighbourhoods and map generation steps. The play area includes the full Baner village boundary and extends beyond it to retain the original walking routes and saves.
 
-B switches between walking, cycling and taking an auto. E interacts, R opens timed runs, C saves a photo and T changes time and weather. Esc opens the menu and the Baner passport. The [classic game](http://127.0.0.1:4173/classic.html) retains its own save.
+E interacts, R opens timed runs and P opens the phone. Esc opens the menu and the Baner passport. The [classic game](http://127.0.0.1:4173/classic.html) retains its own save.
 
 The adapted [map database](dist/baner.json) is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). It includes a margin for scenery. Coordinates are local metres east and south of the public landmark. Height estimates use [Google Research Open Buildings Temporal v1](https://sites.research.google/gr/open-buildings/temporal/) under ODbL 1.0 with modified Copernicus Sentinel data. Additional corroborated roof outlines come from [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints) under [CDLA Permissive 2.0](dist/CDLA-Permissive-2.0.txt). [Baner Hill](BANER-HILL.md) describes the Copernicus elevation source. Shop placement, foliage, interiors and traffic are interpretations. The routes are for gameplay.
 
