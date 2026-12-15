@@ -316,7 +316,7 @@ export function paintBus(c,point,s,street=false){
   if(behind)passenger();
   const motion={...coach,t:s.t,player:true,destination:s.destination?.name};
   c.save();c.globalAlpha*=coach.alpha??1;
-  paintTraffic(c,project,x,y,fx,fy,'bus',11,s.night,person?null:{outfit:s.outfit},motion,s.rain);
+  paintTraffic(c,project,x,y,fx,fy,'bus',11,s.night,person?null:{outfit:s.outfit,avatar:s.avatar},motion,s.rain);
   c.restore();
   if(!behind)passenger();
 }

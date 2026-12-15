@@ -86,7 +86,7 @@ export function playerSprite(c,point,state,night){
   }else{
     const riding=mode==='bike';
     if(riding)drawBicycle(c,()=>[0,0],{x:0,y:0,angle:Math.atan2(p.fy,p.fx)},true,state.step);
-    pedestrian(c,0,riding?-6:0,{...p,moving:state.moving,step:state.step,riding,outfit:state.outfit,
+    pedestrian(c,0,riding?-6:0,{...p,moving:state.moving,step:state.step,riding,outfit:state.outfit,avatar:state.avatar,
       reduced:state.reduced,t:state.t,sprinting:state.sprinting,umbrella:state.rain,tasting:state.tasting},riding?.86:.8);
   }
   c.restore();

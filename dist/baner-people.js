@@ -1,5 +1,6 @@
 import {drawPerson as seatedPose} from './actors.js';
 import {cache,surface} from './baner-canvas.js';
+import {getAvatar,jacket} from './baner-avatars.js';
 
 // Each ramp runs from the shadow seam through the sunlit edge.
 const teal=['#102f36','#1b4d51','#28716d','#45938a','#81beaa'];
@@ -9,7 +10,7 @@ const indigo=['#182237','#2c3d5b','#3f5a7a','#6184a5','#91b7c7'];
 const white=['#3e4454','#757d8b','#b1b5b1','#deddd1','#fff5db'];
 const coral=['#4b2329','#812d34','#b84f45','#d87c59','#ffb167'];
 const mint=['#213b41','#48746d','#789984','#9dbda5','#e0dfbc'];
-const ink='#211f28',hair=['#191922','#29232b','#433331','#66483b','#946954'];
+const ink='#211f28',defaultHair=['#191922','#29232b','#433331','#66483b','#946954'];
 const denim=['#1b1a29','#2b2b3f','#3c4054','#575f73','#7b8392'];
 const leather=['#331e20','#633826','#995132','#ca8046','#efb26b'];
 const skin=[
@@ -32,48 +33,54 @@ const fixed={post:[4],neighbor:[5,15,12,17,5],student:[6,11,18],reader:[7,13],wa
 const poses=cache(2800000);
 
 export function drawPerson(ctx,[x,y],o={}){
-  if(o.seated)return seatedPose(ctx,[x,y],o);
   const player=!o.kind||o.kind==='player';
-  const seed=Math.trunc(Math.abs(o.id??o.variant??0));
+  const avatar=player&&typeof o.avatar==='string'?getAvatar(o.avatar):null;
+  if(o.seated&&!avatar)return seatedPose(ctx,[x,y],o);
+  // A network peer's id is a hash, not a pedestrian animation seed.
+  const seed=avatar?0:Math.trunc(Math.abs(o.id??o.variant??0))||0;
   const variants=fixed[o.kind]||fixed.neighbor;
   const look=player?Math.max(0,outfits.indexOf(o.outfit)):
     o.id==null?variants[seed%variants.length]:5+seed%(cast.length-5);
   const u=(o.fx??.6)-(o.fy??.3),v=(o.fx??.6)+(o.fy??.3);
-  const food=player&&!o.moving&&!o.riding&&o.tasting;
+  const food=player&&!o.moving&&!o.riding&&!o.seated&&o.tasting;
   const angle=food?1:Math.round(Math.atan2(Math.abs(u),v)*4/Math.PI);
-  const walk=o.moving&&!o.reduced,run=walk&&o.sprinting;
-  const action=food?food.kind:o.riding?'cycle':run?'run':walk?'walk':'rest';
-  const rain=o.umbrella&&!o.riding&&!food?(o.reduced?4:Math.round((o.umbrellaOpen??1)*4)):0;
+  const walk=o.moving&&!o.reduced&&!o.seated,run=walk&&o.sprinting;
+  const action=o.seated?'sit':food?food.kind:o.riding?'cycle':run?'run':walk?'walk':'rest';
+  const rain=o.umbrella&&!o.riding&&!o.seated&&!food?(o.reduced?4:Math.round((o.umbrellaOpen??1)*4)):0;
   const t=o.reduced?0:(o.t||0)+seed%31;
   const frame=food?(o.reduced?2:Math.round(3-3*Math.cos((t-food.start)*Math.PI*4/3))):
     walk?Math.round((o.step||0)*8/Math.PI)%16:
     o.riding||o.reduced?0:Number(Math.sin(t*2)>.48)+2*Number(Math.sin(t*.93)>.82);
   // Steam keeps rising as the fork comes back down.
   const steam=action==='sizzler'?(o.reduced?1:Math.round((t-food.start)*4)%6):0;
-  const sprite=poses([look,angle,action,frame,+rain,steam].join('/'),()=>paint(cast[look],angle,action,frame,rain,steam));
+  const sprite=poses([avatar?.id,look,angle,action,frame,+rain,steam].join('/'),()=>{
+    const costume=avatar?['hero',jacket(avatar,o.outfit),avatar.accent]:cast[look];
+    return paint(costume,angle,action,frame,rain,steam,avatar);
+  });
   ctx.save();ctx.imageSmoothingEnabled=false;
   ctx.translate(Math.round(x),Math.round(y));ctx.scale(u<0?-1:1,1);
   ctx.drawImage(sprite,-22,-54);ctx.restore();
 }
 
-function paint([role,cloth,accent,skinId],angle,action,frame,rain,steam){
+function paint([role,cloth,accent,skinId],angle,action,frame,rain,steam,avatar){
   const image=surface(44,60),g=image.getContext('2d');
   g.translate(22,54);
-  const skinTone=skin[skinId],rear=angle>2,profile=angle===2;
+  const style=avatar?.id,hair=avatar?.hair??defaultHair,skinTone=avatar?.skin??skin[skinId];
+  const rear=angle>2,profile=angle===2;
   const side=[0,Math.SQRT1_2,1,Math.SQRT1_2,0][angle],depth=[1,Math.SQRT1_2,0,-Math.SQRT1_2,-1][angle];
-  const hero=role==='hero',guard=role==='guard',sari=role==='sari',kurta=role==='kurta';
-  const bag=role==='campus',office=role==='office',long=sari||kurta||role==='shopper';
-  const seated=action==='cycle',run=action==='run';
+  const hero=role==='hero',guard=role==='guard',sari=role==='sari',kurta=role==='kurta'||style==='bloom'||style==='mint';
+  const bag=role==='campus',office=role==='office',long=!avatar&&(sari||kurta||role==='shopper');
+  const cycling=action==='cycle',seated=action==='sit',run=action==='run';
   const spoon=['poha','thali','misal','idli','sizzler','biryani'].includes(action);
   const bothHands=action==='burger'||action==='bao';
   const handheld=bothHands||['pizza','chicken','bun','bati','roll','corn'].includes(action);
   const eating=hero&&(spoon||handheld||['cup','fruit','snack','rice','dosa'].includes(action));
-  const idle=action==='rest'||eating;
+  const idle=action==='rest'||eating||seated;
   const phase=frame*Math.PI/8,reach=idle?0:Math.cos(phase),swing=idle?0:Math.sin(phase);
   const glance=idle&&!eating&&frame>=2,breathe=idle&&!eating?frame%2:0;
   const bounce=idle?0:Math.abs(swing)*(run?2:1);
-  const hip=seated?-5*side:0,pelvis=seated?-10-2.5*depth:-16-bounce;
-  const chest=hip+(seated?6:run?2.4:idle?.2:1)*side,shoulder=pelvis-(seated?9:11)-breathe;
+  const hip=cycling?-5*side:0,pelvis=cycling?-10-2.5*depth:seated?-10:-16-bounce;
+  const chest=hip+(cycling?6:run?2.4:idle?.2:1)*side,shoulder=pelvis-(cycling?9:11)-breathe;
   const grip=eating&&(spoon?[chest+4-frame*.64,shoulder+3-frame*.46]:
     handheld?[chest+6-frame*(action==='chicken'?.36:.46),shoulder+6-frame]:
     [chest+6-frame*.36,shoulder+5-frame*1.25]);
@@ -95,9 +102,9 @@ function paint([role,cloth,accent,skinId],angle,action,frame,rain,steam){
   function leg(s){
     const far=s!==near,lift=Math.max(0,-s*swing);
     const forward=reach*s*(run?8.5:sari?3.6:6),lane=s*(across*2+(idle?.75:0));
-    const heel=seated?[s*2.3+side*reach*s*2.1,1+s*swing*2.3]:
+    const heel=seated?[lane+side*5,1+depth]:cycling?[s*2.3+side*reach*s*2.1,1+s*swing*2.3]:
       [lane+side*forward,-1+depth*forward*.27-lift*(run?6:3)-(run?bounce*.56:0)];
-    const top=[hip+lane,pelvis],knee=seated?
+    const top=[hip+lane,pelvis],knee=seated?[lane+side*5,pelvis+1+depth*2]:cycling?
       [lane+side*(3.5+reach*s*1.5),pelvis+3+s*swing*2]:
       [(top[0]+heel[0])/2+side*lift*(run?5:3),pelvis+7-lift*(run?2:1)];
     const fabric=bag?indigo:denim;
@@ -124,6 +131,8 @@ function paint([role,cloth,accent,skinId],angle,action,frame,rain,steam){
       if(far&&['pizza','bun','bati'].includes(action))hand=[chest+8,shoulder+7];
       if(far&&action==='chicken')hand=[chest+9,shoulder+9];
     }else if(seated){
+      elbow=[anchor,top[1]+6];hand=[chest+screen*2.8+side*4,pelvis-1+depth];
+    }else if(cycling){
       elbow=[anchor+4*side,top[1]+5];hand=[11*side+4*screen,-12+8*depth];
     }else if(hold){
       elbow=[chest-4,shoulder+7];hand=[chest-5,shoulder+4];
@@ -133,10 +142,12 @@ function paint([role,cloth,accent,skinId],angle,action,frame,rain,steam){
       elbow=[anchor+screen,shoulder+6];hand=[chest-2+4*side,shoulder+3-Number(glance)];
       r(hand[0],hand[1]-4,3,5,ink);r(hand[0],hand[1]-3,2,3,'#7195aa');
     }
-    limb(top,elbow,4,cloth,far);
-    limb(elbow,hand,3,hero||guard||bag?cloth:skinTone,far);
-    r(elbow[0]-1,elbow[1],2,1,cloth[1]);
-    r(top[0]-1,top[1],2,1,cloth[far?2:4]);
+    const sleeve=style==='ember'?accent:cloth;
+    limb(top,elbow,4,sleeve,far);
+    limb(elbow,hand,3,hero||guard||bag?sleeve:skinTone,far);
+    r(elbow[0]-1,elbow[1],2,1,sleeve[1]);
+    r(top[0]-1,top[1],2,1,sleeve[far?2:4]);
+    if(style==='monsoon'||style==='ember')r(top[0]-1,top[1]+2,3,1,style==='ember'?cloth[2]:accent[3]);
     if(carry){
       const [x,y]=hand;
       r(x-2,y,5,4,leather[0]);r(x-1,y,3,3,leather[3]);
@@ -169,7 +180,7 @@ function paint([role,cloth,accent,skinId],angle,action,frame,rain,steam){
       }
     }
     if(sari||kurta){
-      const hem=kurta?7:13;
+      const hem=avatar&&(seated||cycling)?4:kurta?7:13;
       for(let i=0;i<hem;i++){
         const x=hip+reach*side*i*.15,y=pelvis+i,w=4+Math.floor(i*.18);
         r(x-w,y,w*2,1,cloth[1]);r(x-w+1,y,w*2-3,1,cloth[2]);
@@ -179,6 +190,20 @@ function paint([role,cloth,accent,skinId],angle,action,frame,rain,steam){
       band(chest-3,shoulder,hip+3,pelvis-1,3,accent[1]);
       band(chest-3,shoulder,hip+3,pelvis-1,1,accent[3]);
       band(chest-3,shoulder,chest-4-Math.abs(reach)*side*2,pelvis+3,2,accent[2]);
+    }else if(style==='dusk'){
+      r(chest-4,shoulder,8,3,cloth[1]);r(chest-4,shoulder,7,2,cloth[3]);
+      if(rear){
+        r(chest-3,shoulder+2,6,3,cloth[3]);r(chest-2,shoulder+5,4,1,cloth[1]);
+      }else{
+        for(const s of [-1,1])r(chest+side*2+s,shoulder+2,1,4,accent[4]);
+        r(hip-2,pelvis-3,5,3,cloth[1]);r(hip-1,pelvis-3,3,2,cloth[3]);
+      }
+    }else if(style==='monsoon'||style==='ember'){
+      r(hip-3,pelvis-1,7,1,accent[3]);r(hip-3,pelvis,7,1,cloth[1]);
+      if(!rear){
+        band(chest+side*2,shoulder+1,hip+side*2,pelvis-2,1,accent[3]);
+        r(chest+side+1,shoulder+3,2,2,accent[4]);
+      }
     }else if(hero){
       band(chest+3,shoulder,hip-3,pelvis,2,leather[0]);
       band(chest+3,shoulder,hip-3,pelvis,1,leather[3]);
@@ -197,8 +222,81 @@ function paint([role,cloth,accent,skinId],angle,action,frame,rain,steam){
       }
     }
   }
+  // These details share the same head anchor as the gait, idle glance and
+  // seated pose. Draw the near side last so a profile keeps its face clear.
+  function hairstyle(x,y){
+    const back=x-Math.round(2*side),front=x+Math.round(2*side);
+    if(style==='monsoon'){
+      for(const [dx,dy] of [[-4,0],[-3,-1],[-1,-2],[1,-1],[2,0]]){
+        r(x+dx,y+dy,3,3,hair[0]);r(x+dx,y+dy,2,1,hair[2]);
+      }
+      r(back-2,y-2,5,1,accent[3]);
+      for(const s of [-1,1]){
+        if(side&&s===1)continue;
+        const a=side?x-3:x+4*s;
+        band(back+2*s,y-2,a,y+2,1,accent[2]);
+        r(a-1,y+2,3,4,accent[0]);r(a-1,y+2,2,3,accent[3]);r(a-1,y+2,1,2,accent[4]);
+      }
+    }else if(style==='bloom'){
+      r(back-2,y-4,5,4,hair[0]);r(back-3,y-3,7,2,hair[1]);
+      r(back-2,y-3,3,1,hair[3]);r(back-2,y-2,1,1,hair[2]);
+      for(const s of [-2,0,2]){
+        const a=y-1+Number(!s);
+        r(back+s-1,a,2,2,accent[3]);r(back+s-1,a,1,1,accent[4]);r(back+s,a+1,1,1,ochre[3]);
+      }
+      r(x-3,y+6,1,2,ochre[4]);if(!side)r(x+3,y+6,1,2,ochre[4]);
+    }else if(style==='mint'){
+      r(x-3,y,7,3,hair[1]);r(x-2,y-1,5,1,hair[2]);
+      r(x-4,y+1,2,7,hair[0]);r(x-4,y+2,1,4,hair[3]);
+      if(!side||rear)r(x+3,y+1,2,7,hair[0]);
+      if(rear){r(x-3,y+3,7,5,hair[1]);r(x-2,y+6,4,1,hair[2]);}
+      else{
+        const left=x-2+Math.round(side);
+        r(x-3,y+4,5,1,hair[0]);
+        for(const a of profile?[x+2]:[left,x+2]){
+          r(a,y+3,1,3,hair[1]);r(a-1,y+4,3,1,hair[0]);
+          r(a,y+4,1,1,avatar.coat[4]);r(a-1,y+3,1,1,skinTone[4]);
+        }
+      }
+    }else if(style==='dusk'){
+      const root=back-1,tip=root-5-side+reach*2;
+      band(root,y-1,root-2,y-2,4,hair[0]);
+      band(root-2,y-2,tip,y+6-bounce,3,hair[1]);
+      band(root-3,y-2,tip-1,y+4-bounce,1,hair[3]);
+      r(tip-1,y+7-bounce,1,2,hair[0]);
+      r(root-1,y-2,3,2,accent[2]);r(root-1,y-2,2,1,accent[4]);
+    }else if(style==='cherry'){
+      for(const s of [-1,1]){
+        if(side&&s===1&&!rear)continue;
+        const a=x+3*s-side;
+        for(let i=0;i<5;i++){
+          const b=a+(i%2)*s-.4*i*side+reach*i*.35;
+          r(b-1,y+3+2*i,3,3,hair[0]);r(b-1,y+3+2*i,2,1,i===1||i===4?accent[4]:hair[3]);
+        }
+      }
+      band(x-3,y+2,x,y,1,hair[3]);band(x,y,x+3,y+2,1,hair[2]);
+    }else if(style==='ember'||style==='sunny'){
+      if(style==='sunny'){
+        r(x-4,y-1,9,4,accent[0]);r(x-3,y-2,7,5,accent[2]);r(x-2,y-3,5,1,accent[1]);
+        for(const s of [-1,1]){
+          band(x+3*s,y-1,rear?x:front,y+2,2,accent[1]);
+          band(x+3*s,y-1,rear?x:front,y+1,1,accent[3]);
+        }
+        r(x-3,y-2,4,1,accent[4]);
+      }else{
+        for(const [dx,dy] of [[-3,0],[-1,-1],[1,-2],[3,-1]]){
+          band(x+dx,y+dy,x+dx-1,y+2,2,hair[0]);r(x+dx,y+dy,1,1,hair[3]);
+        }
+      }
+      if(!rear){
+        const left=profile?x:x-2+Math.round(side);
+        r(left,y+6,x+4-left,1,hair[1]);r(left+1,y+7,x+2-left,style==='sunny'?2:1,hair[0]);
+        r(left,y+5,1,1,hair[0]);r(front,y+6,1,1,skinTone[2]);
+      }
+    }
+  }
   function head(){
-    const x=Math.round(chest+(run||seated?side:0)+Number(glance)),y=Math.round(shoulder-8);
+    const x=Math.round(chest+(run||cycling?side:0)+Number(glance)),y=Math.round(shoulder-8);
     r(x-1,y+5,3,4,skinTone[1]);
     r(x-3,y+1,7,5,hair[0]);r(x-2,y,5,7,hair[1]);
     r(x-2,y+1,4,1,hair[3]);r(x-3,y+2,2,2,hair[2]);r(x+1,y+4,2,2,hair[0]);
@@ -225,7 +323,8 @@ function paint([role,cloth,accent,skinId],angle,action,frame,rain,steam){
       }
       if(!rear)r(back+1,y+6,1,2,ochre[4]);
     }
-    if(hero||guard){
+    if(avatar&&style!=='scout')hairstyle(x,y);
+    else if(hero||guard){
       r(x-4,y+1,8,2,accent[0]);r(x-3,y,7,2,accent[1]);r(x-2,y-1,5,1,accent[1]);
       r(x-3,y,6,2,accent[2]);r(x-2,y-1,4,1,accent[3]);r(x-3,y,2,1,accent[4]);
       r(x+1,y,1,2,accent[1]);r(x-3,y+2,7,1,accent[1]);

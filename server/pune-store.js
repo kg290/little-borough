@@ -1,13 +1,22 @@
+import {createHash} from 'node:crypto';
+
 // The preview is process-local. Deployed rooms use shared storage, never
 // a per-instance players array. Set both REST values for persistent scores.
 export function memoryStore(clock=Date.now){
-  const map=new Map();
+  const map=new Map(),profiles=new Map();
   function get(key){
     const entry=map.get(key);
     if(entry&&entry.expires>clock())return entry.data;
     map.delete(key);return null;
   }
   return {kind:'preview',get,read:keys=>keys.map(get),
+    profiles:{
+      get:name=>profiles.get(name),
+      claim(name,record){
+        if(!profiles.has(name))profiles.set(name,record);
+        return profiles.get(name);
+      }
+    },
     set(key,data,ttl){
       if(map.size>4096){
         for(const k of map.keys())get(k);
@@ -43,14 +52,38 @@ function redisStore(url,token){
     }};
 }
 
+// One immutable object per canonical name. Use create-only writes even when
+// two different function instances just saw the same name as available.
+export function profileStore(blob){
+  const path=name=>'names/v1/'+createHash('sha256').update(name).digest('hex')+'.json';
+  async function get(name){
+    const file=await blob.get(path(name),{access:'private',useCache:false});
+    return file?new Response(file.stream).json():null;
+  }
+  return {get,async claim(name,record){
+    try{
+      await blob.put(path(name),JSON.stringify(record),{access:'private',addRandomSuffix:false,
+        allowOverwrite:false,contentType:'application/json'});
+      return record;
+    }catch(error){
+      // A retry after a dropped response must recover the original claim.
+      const existing=await get(name);
+      if(existing)return existing;
+      throw error;
+    }
+  }};
+}
+
 export async function deploymentStore(){
   const url=process.env.UPSTASH_REDIS_REST_URL||process.env.KV_REST_API_URL;
   const token=process.env.UPSTASH_REDIS_REST_TOKEN||process.env.KV_REST_API_TOKEN;
-  if(url&&token)return redisStore(url,token);
-  if(process.env.VERCEL!=='1')return memoryStore();
+  const preview=process.env.VERCEL!=='1'?memoryStore():null;
+  const profiles=process.env.BLOB_READ_WRITE_TOKEN?profileStore(await import('@vercel/blob')):preview?.profiles;
+  if(url&&token)return {...redisStore(url,token),profiles};
+  if(preview)return {...preview,profiles};
   const {getCache}=await import('@vercel/functions');
   const cache=getCache();
-  return {kind:'temporary',
+  return {kind:'temporary',profiles,
     get:key=>cache.get(key),
     read:keys=>Promise.all(keys.map(key=>cache.get(key))),
     set:(key,data,ttl)=>cache.set(key,data,{ttl})};

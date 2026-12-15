@@ -6,7 +6,7 @@ import {paintTraffic} from './baner-traffic.js';
 // leaf can pass in front of the rider without covering the whole passenger.
 export function paintCab(c,project,s,frame,street){
   const {x,y,fx,fy,person,door,seated,side}=frame;
-  const rider=seated?{outfit:s.outfit,opacity:seated}:null;
+  const rider=seated?{outfit:s.outfit,avatar:s.avatar,opacity:seated}:null;
   const alpha=c.globalAlpha;
   function passenger(){
     if(!frame.near||!person)return;

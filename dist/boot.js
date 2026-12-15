@@ -53,6 +53,7 @@
   }catch(error){
     console.error(error);
     document.getElementById('title-screen')?.close();
+    document.getElementById('profiles')?.close();
     const loading=document.getElementById('loading');
     if(loading){
       loading.querySelector('p').textContent='The city could not load. Check your connection and try again.';

@@ -1,5 +1,5 @@
 {
-  "build": "80c1ca6fa9b05033",
+  "build": "28b30fcd6af15c43",
   "modules": [
     "actors.js",
     "apartments.js",
@@ -9,6 +9,7 @@
     "baner-amar.js",
     "baner-atlas.js",
     "baner-atmosphere.js",
+    "baner-avatars.js",
     "baner-bizbay.js",
     "baner-blocks.js",
     "baner-buildings.js",
@@ -79,6 +80,7 @@
     "baner-pickup.js",
     "baner-plaza.js",
     "baner-portrait.js",
+    "baner-profiles.js",
     "baner-radio.js",
     "baner-rail-trip.js",
     "baner-rail-ui.js",
@@ -117,6 +119,7 @@
     "baner-viaduct.js",
     "baner-walkers.js",
     "baner-weather.js",
+    "baner-welcome.js",
     "baner-west.js",
     "baner-window-light.js",
     "baner-workplace-art.js",

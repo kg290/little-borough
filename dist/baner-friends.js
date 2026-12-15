@@ -3,20 +3,14 @@ import {paintDrive,isMotor} from './baner-driving.js';
 import {playerSprite} from './baner-life.js';
 import {spriteDirection} from './baner-camera.js';
 import {carMeet,swatches} from './baner-car-meet.js';
+import {portrait} from './baner-portrait.js';
 
 const colors=['Coral','Amber','Silver','Jade','Blue','Gold','Teal','Plum'];
 const mascots=['Otter','Heron','Myna','Swift','Kite','Egret','Fox','Tiger'];
 export function alias(id){
   return colors[parseInt(id[0],16)%8]+' '+mascots[parseInt(id[1],16)%8]+' '+id.slice(2,4).toUpperCase();
 }
-function guestKey(){
-  // The browser keeps a secret, while other guests only see its public hash.
-  const name='little-borough.pune.guest';
-  try{const saved=localStorage.getItem(name);if(/^[a-f0-9]{32}$/.test(saved))return saved;}catch{}
-  const key=Array.from(crypto.getRandomValues(new Uint8Array(16)),i=>i.toString(16).padStart(2,'0')).join('');
-  try{localStorage.setItem(name,key);}catch{}
-  return key;
-}
+const displayName=person=>person.name||alias(person.id);
 export function blendPeer(last,current,alpha){
   if(!last||last.room!==current.room||last.floor!==current.floor||
     Math.hypot(last.x-current.x,last.y-current.y)>35)return {...current,step:0};
@@ -27,7 +21,8 @@ export function blendPeer(last,current,alpha){
 }
 export function createFriends(game,studio){
   const {s,body,sheet,el,button,option,close,pos,paths,travel,getRoom,message,dialog,refresh,byId,put}=game;
-  let key,room=null,me,targets=[],next=0,pending=false,seat=false,ready=false,stale=0,version=0;
+  const {key,name,avatar}=game.profile;
+  let room=null,me,targets=[],next=0,pending=false,seat=false,ready=false,stale=0,version=0;
   let back,redraw,scheduled=0,lastShot=0,runTicket=null,disconnected=false,slot=0;
   const endpoint='/api/pune';
   const stateLabel=()=>room==='BANER'?'Pride Gateway · Bay '+(slot+1):'Room '+room;
@@ -42,9 +37,8 @@ export function createFriends(game,studio){
       seat:seat&&!!s.drive&&!s.passenger&&s.mode==='car',passenger:s.passenger?.id,ready};
   }
   async function request(action,extra={}){
-    key??=guestKey();
     const result=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action,key,code:room,pose:pose(),...extra}),signal:AbortSignal.timeout(6000),keepalive:action==='leave'});
+      body:JSON.stringify({action,key,name,avatar,code:room,pose:pose(),...extra}),signal:AbortSignal.timeout(6000),keepalive:action==='leave'});
     const data=await result.json().catch(()=>({}));
     if(!result.ok||data.error)throw Error(data.error||'Multiplayer service unavailable');
     return data;
@@ -52,7 +46,8 @@ export function createFriends(game,studio){
   function apply(data){
     room=data.code;me=data.id;targets=data.peers;stale=0;disconnected=false;
     slot=data.slot;
-    s.guestOutfit=targets.find(p=>p.passenger===me)?.outfit;
+    const guest=targets.find(p=>p.passenger===me);
+    s.guestOutfit=guest?.outfit;s.guestAvatar=guest?.avatar;
     if(room==='BANER'){
       s.showcase=[];
       for(const p of targets)s.showcase[p.slot]=p;
@@ -93,7 +88,7 @@ export function createFriends(game,studio){
     if(!room)return;
     ++version;request('leave').catch(()=>{});
     leaveCar();room=null;targets=[];s.peers=[];badge.hidden=true;
-    s.guestOutfit=undefined;s.showcase=null;
+    s.guestOutfit=s.guestAvatar=undefined;s.showcase=null;
     seat=ready=false;scheduled=0;shotLabel.hidden=true;redraw=null;pending=false;
   }
   function ride(peer){
@@ -145,13 +140,21 @@ export function createFriends(game,studio){
       if(pass===version){apply(reply);close();}
     }catch(e){status.textContent=e.message;}
   }
+  function playerPhoto(parent,look,outfit){
+    const image=el('canvas','',parent,'player-photo');
+    image.width=82;image.height=93;image.setAttribute('aria-hidden','true');
+    image.getContext('2d').drawImage(portrait(outfit,look),0,0);
+  }
   function open(parent){
     if(game.racing()){game.trip();return;}
     if(typeof parent==='function')back=parent;
     sheet('Friends','handset app social');redraw=null;
     if(back)button('‹ Apps',back);
     if(!room){
-      el('p','Join up to five other players. Your in-game location and outfit are visible to everyone in the room.');
+      const summary=el('div','',body,'tuner player-card');
+      playerPhoto(summary,avatar,s.outfit);
+      el('small','Playing as',summary);el('b',name,summary);
+      el('p','Up to five other players in the room can see your name, avatar and in-game location.');
       const status=el('small','',body,'connection');status.setAttribute('role','status');
       button('Create private room',()=>connect('create',null,status),body,'gold');
       const form=el('div','',body,'join-room');
@@ -160,10 +163,11 @@ export function createFriends(game,studio){
       const join=button('Join',()=>connect('join',input.value.trim().toUpperCase(),status),form);
       input.onkeydown=e=>{if(e.key==='Enter')join.click();};
       button('Join public car meet',()=>connect('join','BANER',status));
-      el('small','Six marked bays at Pride Gateway, across the road from Amar Paradigm. Room runs post your guest time to the leaderboard.');
+      el('small','Six marked bays at Pride Gateway, across the road from Amar Paradigm. Room runs post your name and time to the leaderboard.');
     }else{
-      const info=el('div','',body,'tuner');
-      el('strong',stateLabel(),info);el('small','You · '+alias(me),info);
+      const info=el('div','',body,'tuner player-card');
+      playerPhoto(info,avatar,s.outfit);
+      el('strong',stateLabel(),info);el('small','You · '+name,info);
       if(room!=='BANER')info.style.userSelect='text';
       const status=el('small','',body,'connection');status.setAttribute('role','status');
       if(room==='BANER'){
@@ -179,13 +183,14 @@ export function createFriends(game,studio){
       let last='';
       redraw=()=>{
         if(!members.isConnected){redraw=null;return;}
-        const state=JSON.stringify([disconnected,targets.map(p=>[p.id,p.room,p.floor,p.mode,p.passenger,p.seat,p.ready,
+        const state=JSON.stringify([disconnected,targets.map(p=>[p.id,p.name,p.avatar,p.outfit,p.room,p.floor,p.mode,p.passenger,p.seat,p.ready,
           Math.abs(p.speed)<1.5,distance(pos(),[p.x,p.y])<=14])]);
         if(state===last)return;
         last=state;members.replaceChildren();
         if(!targets.length)el('small',disconnected?'Reconnecting…':'Waiting for others…',members);
         for(const p of targets){
-          const box=el('div','',members,'member');el('b',alias(p.id),box);
+          const box=el('div','',members,'member');
+          playerPhoto(box,p.avatar,p.outfit);el('b',displayName(p),box);
           const d=distance(pos(),[p.x,p.y]),where=p.room?byId(p.room)?.name||'Indoors':(p.passenger?'Passenger':p.mode)+' · '+metres(d);
           el('span',(room==='BANER'?'Bay '+(p.slot+1)+' · ':'')+where+(p.ready?' · Photo ready':''),box);
           if(p.passenger===me)el('small','Riding with you',box);
@@ -196,7 +201,7 @@ export function createFriends(game,studio){
               const player=targets.find(t=>p.id===t.id);
               if(!player)return;
               const goal=paths.nearest(player.x,player.y);
-              const place=player.room?byId(player.room):goal&&{name:alias(player.id),approach:goal,pos:goal};
+              const place=player.room?byId(player.room):goal&&{name:displayName(player),approach:goal,pos:goal};
               if(place)game.openMap(place);
             },box);
           }
@@ -224,9 +229,9 @@ export function createFriends(game,studio){
       if(!status.isConnected)return;
       status.textContent=data.kind==='redis'?'Top times':data.kind==='preview'?'This preview server · Session scores':'Recent scores · Temporary storage';
       if(!data.scores.length)el('p','Join a room and finish a street run to post the first time.');
-      data.scores.forEach(({id,ms},i)=>{
+      data.scores.forEach(({id,ms,name},i)=>{
         const time=(ms/1000).toFixed(1)+' s',line=el('div','',body,'rank');
-        el('b',(i+1)+' · '+alias(id)+(id===data.id?' (you)':''),line);el('b',time,line);
+        el('b',(i+1)+' · '+(name||alias(id))+(id===data.id?' (you)':''),line);el('b',time,line);
       });
     }catch(e){status.textContent=e.message;}
   }
@@ -249,8 +254,9 @@ export function createFriends(game,studio){
       const {x,y,fx,fy,mode}=peer;
       if(peer.room||peer.passenger||peer.id===s.passenger?.id||!visible(x,y,72))continue;
       const [u,v,d]=p(x,y),motor=isMotor(mode);
-      const rider={...state,player:peer,mode,outfit:peer.outfit,moving:peer.moving,step:peer.step,
-        passenger:null,guestOutfit:s.peers.find(p=>p.passenger===peer.id)?.outfit,carPaint:peer.paint,
+      const guest=s.peers.find(p=>p.passenger===peer.id);
+      const rider={...state,player:peer,mode,outfit:peer.outfit,avatar:peer.avatar,moving:peer.moving,step:peer.step,
+        passenger:null,guestOutfit:guest?.outfit,guestAvatar:guest?.avatar,carPaint:peer.paint,
         taxi:null,bus:null,tasting:null,drive:motor?{...peer,distance:peer.step/2}:null};
       add(x,y,()=>{
         c.save();
@@ -266,7 +272,7 @@ export function createFriends(game,studio){
       if(!s.photo&&(!cam||d<60&&d>cam.distance*.55))add(x,y,()=>{
         const unit=cam?Math.min(1.4,cam.focal/d/10):1;
         c.save();c.translate(Math.round(u),Math.round(v-(cam?cam.focal/d*3.65:37)));c.scale(unit,unit);
-        c.font='bold 7px sans-serif';c.textAlign='center';const text=alias(peer.id);
+        c.font='bold 7px sans-serif';c.textAlign='center';const text=displayName(peer);
         const w=Math.ceil(c.measureText(text).width*.5)+4;
         c.fillStyle='#0d3036ee';c.fillRect(-w,-12,2*w,12);c.fillStyle='#acf0cb';c.fillText(text,0,-3);
         c.restore();

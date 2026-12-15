@@ -59,7 +59,7 @@ export function drawCarriage(canvas,s){
     g.save();g.translate(Math.round(x),Math.round(y));
     g.fillStyle='#10182965';g.beginPath();g.ellipse(0,1,scale*10,scale*1.7,0,0,7);g.fill();
     g.scale(scale,scale);
-    drawPerson(g,[0,0],{kind:id?'walker':'player',outfit:s.outfit,id,fx,fy,t:s.t,
+    drawPerson(g,[0,0],{kind:id?'walker':'player',outfit:s.outfit,avatar:s.avatar,id,fx,fy,t:s.t,
       moving:!!walk,step:walk*9,reduced:s.reduced});
     g.restore();
   }

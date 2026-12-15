@@ -2,9 +2,9 @@ import {appIcon,wallpaper} from './baner-phone-art.js';
 import {forecast,advanceWeather} from './baner-weather.js';
 import {createPlayer,stations,playlists} from './baner-radio.js';
 import {metres,distance} from './baner-world.js';
+import {profileStorage} from './baner-profiles.js';
 
-const pinKey='little-borough.pune.saved-pins';
-function loadPins(paths){
+function loadPins(paths,pinKey){
   try{
     const list=JSON.parse(localStorage.getItem(pinKey));
     return list.filter(p=>typeof p?.name==='string'&&p.name.length<180&&Array.isArray(p.approach)&&
@@ -14,7 +14,8 @@ function loadPins(paths){
 export function createPhone(game,studio,friends){
   const {s,paths,sheet,body,el,button,option,clock,save,openMap,close,weather,getRoom,pos,location,congestion,travel}=game;
   const player=createPlayer(game.audio);
-  s.savedPlaces=loadPins(paths);
+  const pinKey=profileStorage(game.profile,'little-borough.pune.saved-pins');
+  s.savedPlaces=loadPins(paths,pinKey);
   const appList={
     Maps:maps,Cab:cab,Camera:()=>{close();studio.photo(true);},Gallery:()=>studio.gallery(open),
     Music:music,Weather:forecastApp,Messages:messages,Friends:()=>friends.open(open),

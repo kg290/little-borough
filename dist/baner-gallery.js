@@ -1,16 +1,18 @@
+import {profileStorage} from './baner-profiles.js';
+
 // Keep photographs on the device. No base64 payloads in game saves or
 // multiplayer packets. IndexedDB can store PNG blobs without another copy.
-function openGallery(){
+function openGallery(name){
   return new Promise((resolve,reject)=>{
-    const request=indexedDB.open('little-borough.pune.photos',1);
+    const request=indexedDB.open(name,1);
     request.onupgradeneeded=()=>request.result.createObjectStore('photos',{keyPath:'id',autoIncrement:true});
     request.onerror=()=>reject(request.error);
     request.onblocked=()=>reject(new Error('Gallery busy'));
     request.onsuccess=()=>resolve(request.result);
   });
 }
-async function withPhotos(write,operation){
-  const db=await openGallery();
+async function withPhotos(name,write,operation){
+  const db=await openGallery(name);
   try{
     return await new Promise((resolve,reject)=>{
       const tx=db.transaction('photos',write?'readwrite':'readonly');
@@ -25,7 +27,8 @@ export function download(blob,name){
   const a=document.createElement('a'),url=URL.createObjectURL(blob);
   a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-export function createGallery({body,sheet,el,button}){
+export function createGallery({body,sheet,el,button,profile}){
+  const database=profileStorage(profile,'little-borough.pune.photos');
   const memory=new Map(),pending=new Set();
   let sequence=0;
   function link(image,blob){
@@ -35,7 +38,7 @@ export function createGallery({body,sheet,el,button}){
   }
   async function store(blob,label){
     const entry={blob,label,date:Date.now()};
-    try{await withPhotos(true,photos=>photos.add(entry));return true;}
+    try{await withPhotos(database,true,photos=>photos.add(entry));return true;}
     catch{
       const id=--sequence;memory.set(id,{...entry,id});
       return false;
@@ -59,7 +62,7 @@ export function createGallery({body,sheet,el,button}){
     const loading=el('small',pending.size?'Saving photograph…':'Opening photographs…');
     await Promise.allSettled(pending);
     let items=[];
-    try{items=await withPhotos(false,p=>p.getAll());}catch{}
+    try{items=await withPhotos(database,false,p=>p.getAll());}catch{}
     if(!loading.isConnected)return;
     items=[...items,...memory.values()].sort((a,b)=>b.date-a.date);
     loading.textContent=items.length?items.length+' on this device'+(memory.size?' · Some saved for this session only':''):'Use the phone camera to take your first picture.';
@@ -81,7 +84,7 @@ export function createGallery({body,sheet,el,button}){
       remove.onclick=async()=>{
         try{
           if(item.id<0)memory.delete(item.id);
-          else await withPhotos(true,p=>p.delete(item.id));
+          else await withPhotos(database,true,p=>p.delete(item.id));
           if(remove.isConnected)show(back);
         }catch{remove.textContent='Could not delete. Try again';}
       };

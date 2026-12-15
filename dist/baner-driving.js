@@ -187,5 +187,6 @@ export function paintDrive(c,point,s,street=false){
   const motion={speed:Math.abs(v.speed),distance:v.distance,turn:v.steer,braking:v.braking,paint:owner?.paint??s.carPaint,
     reversing:v.speed<-.05,t:s.t,player:true};
   paintTraffic(c,project,p.x,p.y,p.fx,p.fy,mode==='car'?'car':'scooter',
-    motors[mode].id,s.night,{outfit:owner?.outfit??s.outfit,guest:owner?s.outfit:s.guestOutfit},motion,s.rain);
+    motors[mode].id,s.night,{outfit:owner?.outfit??s.outfit,avatar:owner?owner.avatar:s.avatar,
+      guest:owner?s.outfit:s.guestOutfit,guestAvatar:owner?s.avatar:s.guestAvatar},motion,s.rain);
 }

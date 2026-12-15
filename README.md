@@ -4,6 +4,8 @@
 
 ## Explore the update
 
+Choose a unique player name and one of eight avatars, then press **Play**. On return, pick a saved profile or add another. **Menu → Switch profile** brings back the picker. The first profile keeps any earlier Baner save on that browser. Each profile has its own progress, saved places and gallery.
+
 **E** at Amar Paradigm opens reception. **F** or **Floors** opens the lift directory. To see the monsoon, choose **T → Night**, turn on **Monsoon rain** and watch the road for about 20 seconds. For a trip outside Baner Road try **B → Public bus** and ride to Green Park.
 
 | Control | What you can do |
@@ -23,17 +25,23 @@ The film tools include quarter-speed movement and a sunset time-lapse. A camera 
 
 Use `npm ci` for the pinned dependencies. Run `npm test` and `npm run release`, then `npm run build -- <empty-directory>`. Choose a fresh directory for each build. The local preview runs directly from `dist` with `npm run dev`.
 
-The output includes `vercel.json`, `public/`, a minimal package manifest and the optional multiplayer function in `api/` and `server/`. Only `public/` is a static web root. The browser starts downloading the game, map and terrain together. The build checks that the packed coordinates and heights decode exactly to the original data. The original map remains available through Controls & credits. Baner loads its room code on first entry. Classic shares artwork with Baner and has a separate save.
+The output includes `vercel.json`, `public/`, a minimal package manifest and the profile and multiplayer function in `api/` with dependencies in `server/` and `dist/`. Only `public/` is a static web root. The browser starts downloading the game, map and terrain together. The build checks that the packed coordinates and heights decode exactly to the original data. The original map remains available through Controls & credits. Baner loads its room code on first entry. Classic shares artwork with Baner and has a separate save.
 
 Each asset URL contains a hash of its own contents. Browsers can reuse identical files for a year across releases, even when game code changes. The location spreadsheet at `/baner-locations.csv` downloads only on request. Refresh the guide and CSV when the map directory changes.
+
+### Player profiles
+
+Name checks and registration use the same-origin `/api/pune` function. Connect a **private Vercel Blob** store in the deployment environment and leave `BLOB_READ_WRITE_TOKEN` on the server. Each normalized name has one create-only record with its display name, avatar and public player ID. A missing store prevents new names from being registered. The local preview uses an in-memory registry that resets with the server.
+
+The browser holds the private player key. Anyone with access to this browser profile can select its saved players. Clearing site data loses access to those players and their saves. Names remain reserved. There is no password, account recovery or cross-device save sync. A returning player can start solo play without contacting the name registry.
 
 ### Optional online rooms
 
 The solo game and NPC messages work independently of the room server. The local preview and the Vercel function use the same `/api/pune` handler. Use **P → Friends** in two different browser profiles to test a private code or the public meet at Pride Gateway. A room holds six guests. A stationary car can offer three passenger seats. Each participant who joins a photo session captures their own view. The server never receives the photo.
 
-Guests share a generated alias, in-game position, room and floor, outfit, vehicle and session state. Leaving the room releases the spot and inactive positions expire after 18 seconds. Finish a timed **R** street run while connected to submit a guest time. Run scores are for casual play and positions come from clients.
+Players share their chosen name, avatar, in-game position, room and floor, outfit, vehicle and session state. Leaving the room releases the spot and inactive positions expire after 18 seconds. Finish a timed **R** street run while connected to submit your name and time. Run scores are for casual play and positions come from clients.
 
-Without configuration the preview stores data in memory. The deployed fallback uses temporary, region-local [Vercel Runtime Cache](https://vercel.com/docs/runtime-cache). For shared reservations across instances and durable standings, configure a server-side [Redis REST endpoint](https://upstash.com/docs/redis/features/restapi) with `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` or the paired `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Keep credentials out of browser assets. Test multiple clients on the deployment before advertising online support. A static-only host can serve single-player directly from `public/`.
+Rooms and scores in the local preview use memory. Deployed rooms and scores default to temporary, region-local [Vercel Runtime Cache](https://vercel.com/docs/runtime-cache). For shared room slots across instances and durable standings, configure a server-side [Redis REST endpoint](https://upstash.com/docs/redis/features/restapi) with `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` or the paired `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Keep credentials out of browser assets. Test multiple clients on the deployment before advertising online support.
 
 ## Ride the Pink Line
 
@@ -169,7 +177,7 @@ Run `npm run dev` with Node.js 22 or newer. Open [the local game](http://127.0.0
 
 Pushing to GitHub `main` triggers the connected Vercel project. The root `vercel.json` runs `npm run build` and serves only `build/public/`. For a manual release, use the prebuilt workflow below.
 
-Prepare the [production build](#production-build), link its output directory to the existing Little Borough project, and run `vercel deploy --prod` from that directory. Only `public/` is served. Keep `.vercel/` outside `public/` and `dist/`. The game runs in the browser and needs no application server. Compare the deployed `/release.json` build ID with the build output.
+Prepare the [production build](#production-build), link its output directory to the existing Little Borough project, and run `vercel deploy --prod` from that directory. Only `public/` is served. Keep `.vercel/` outside `public/` and `dist/`. Keep the profile function and the private store connected when deploying the browser game. Compare the deployed `/release.json` build ID with the build output.
 
 Visible production tabs check for releases every five minutes and on focus or reconnect, with a 30-second minimum between checks. A release change saves the current outing before reloading. Each host has its own browser save.
 

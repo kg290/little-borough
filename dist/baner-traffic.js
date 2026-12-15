@@ -1,3 +1,5 @@
+import {getAvatar,jacket} from './baner-avatars.js';
+
 // Vehicle-local coordinates run forward along the road, right across it, then up.
 const paints=[
   ['#f4f2e7','#d8d8cf','#929897'],['#d5ddd9','#98a6ad','#5b7283'],
@@ -10,6 +12,10 @@ const black='#202229',rubber='#16191f',trim='#454c50',glass='#324a56',sky='#7799
 const gold='#f3b732',ivory='#efdfbe',signs=[-1,1];
 const shirts=['#586575','#205658','#7b5040','#584658'];
 const caps={red:'#bb5033',teal:'#399579',gold:'#e8aa42',violet:'#9467b0'};
+function headwear(look,outfit){
+  if(!look)return Object.hasOwn(caps,outfit)?caps[outfit]:caps.red;
+  return ['scout','sunny','monsoon'].includes(look.id)?look.accent[2]:look.hair[1];
+}
 export const liveries=[
   ['Paprika','#ff8c5d','#dd5539','#96322d'],['Kingfisher','#75c8ef','#357ab2','#244667'],
   ['Marigold','#ffe49b','#ecab3a','#a96021'],['Jade','#91ddbd','#3c9080','#25595c'],
@@ -23,7 +29,7 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
   const bus=kind==='bus',auto=kind==='auto',parked=kind==='parked'||delivery,bike=parked||kind==='scooter';
   const seed=Math.abs(Math.trunc(id)),car=kind==='car';
   const player=motion?.player,motorcycle=bike&&seed%3===2;
-  const helmetInk=Object.hasOwn(caps,rider?.outfit)?caps[rider.outfit]:caps.red;
+  const look=getAvatar(rider?.avatar),helmetInk=headwear(look,rider?.outfit);
   // Keep each vehicle's proportions stable across turns and camera changes.
   const model=car?Math.floor(seed/5)%3:0,hatch=model===1,utility=model===2;
   const [l,w,h]=bus?[5.8,1.45,3.8]:auto?[1.7,.9,2.22]:bike?[1.18,.49,2.36]:
@@ -125,17 +131,17 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
     line('#f76733',at(1.03,.55),at(1.12,.71),.08);
   }
   // Fit the silhouette to the visible pane so the cap stays inside the glass on turns.
-  function seat(pane,u,passenger,fromBehind=false,outfit=rider?.outfit){
-    const capInk=Object.hasOwn(caps,outfit)?caps[outfit]:caps.red;
+  function seat(pane,u,passenger,fromBehind=false,outfit=rider?.outfit,person=look){
+    const actor=passenger&&person;
     const band=(ink,r,z,t)=>shape(ink,pane(u-r,z),pane(u+r,z),pane(u+r,t),pane(u-r,t));
     if(passenger){c.save();c.globalAlpha*=rider?.opacity??1;}
     band(black,.28,.11,.35);
-    band(passenger?'#296566':'#b8b7aa',.24,.13,.34);
+    band(actor?jacket(actor,outfit)[2]:passenger?'#296566':'#b8b7aa',.24,.13,.34);
     band('#38282a',.17,.34,.7);
-    if(!fromBehind)band('#c18a64',.14,.37,.6);
+    if(!fromBehind)band(actor?actor.skin[3]:'#c18a64',.14,.37,.6);
     if(passenger){
-      band('#672f27',.22,.59,.69);
-      band(capInk,.18,.65,.82);
+      band(actor?actor.hair[1]:'#672f27',.22,.59,.69);
+      band(headwear(actor,outfit),.18,.65,.82);
       c.restore();
     }
   }
@@ -194,7 +200,7 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
     }
   }
   if(bike){
-    const shirt=player?'#246166':['#a16144','#8eaaa5','#c3b8a5','#5b7c96','#46465c','#d7d2c2','#8b4d55','#608384'][seed%8];
+    const shirt=player?(look?jacket(look,rider.outfit)[2]:'#246166'):['#a16144','#8eaaa5','#c3b8a5','#5b7c96','#46465c','#d7d2c2','#8b4d55','#608384'][seed%8];
     if(!detail){
       line(black,p(-.77,0,.31),p(.77,0,.31),.55);
       dot(-.35,0,.76,body,.91,.54);
@@ -270,7 +276,7 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
         line('#2f3546',p(.25,s*.32,.84),p(.09,s*.36,.45),.18);
         line(black,p(.06,s*.36,.44),p(.31,s*.36,.45),.13);
         line(shirt,p(shoulder,s*.26+lean,1.71),p(.02,s*.37+lean*.6,1.39),.2);
-        line('#ac7251',p(.02,s*.37+lean*.6,1.39),p(.44,s*.44,1.31),.13);
+        line(look?.skin[3]||'#ac7251',p(.02,s*.37+lean*.6,1.39),p(.44,s*.44,1.31),.13);
         dot(.43,s*.44,1.32,black,.14,.1);
       }
       limbs(-nearSide);
@@ -402,7 +408,7 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
         const seated=player&&rider&&i===6;
         if(seated||(i+seed)%3||i===9){
           const z=2.17+(i%3)*.08;
-          dot(a+.49,v,z-.38,seated?'#286965':shirts[(i+seed)%4],.52,.45);
+          dot(a+.49,v,z-.38,seated?(look?jacket(look,rider.outfit)[2]:'#286965'):shirts[(i+seed)%4],.52,.45);
           dot(a+.49,v,z-.16,'#885844',.2,.18);
           dot(a+.48,v,z,'#202932',.31,.38);
           if(close){
@@ -465,7 +471,7 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
       line('#d6ecee38',pane(-.62,.81),pane(-.92,.15),.06);
       if(broadside&&(taxi||motion)&&!motion?.showcase){
         seat(pane,.33,player&&car);
-        if(player&&car&&rider?.guest)seat(pane,-.91,true,false,rider.guest);
+        if(player&&car&&rider?.guest)seat(pane,-.91,true,false,rider.guest,getAvatar(rider.guestAvatar));
         if(taxi&&rider!==null&&!(door&&s===motion.side))seat(pane,-.91,true);
         shape('#17344761',pane(tail+.26,.12),pane(nose-.28,.12),pane(cap-.07,.84),pane(back+.11,.84));
       }
@@ -575,7 +581,7 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
       shape(window,pane(-edge*.89,.09),pane(edge*.89,.09),pane(capW*.89,.85),pane(-capW*.89,.85));
       if(!broadside&&(auto||taxi||motion)&&!motion?.showcase){
         seat(pane,auto?0:.42,player&&car,!front);
-        if(player&&car&&rider?.guest)seat(pane,-.4,true,!front,rider.guest);
+        if(player&&car&&rider?.guest)seat(pane,-.4,true,!front,rider.guest,getAvatar(rider.guestAvatar));
         if(taxi&&rider!==null)seat(pane,-.4,true,!front);
       }
       shape(lit?'#0c1d3278':'#789caf55',pane(-edge*.88,.1),pane(edge*.88,.1),pane(capW*.88,.86),pane(-capW*.88,.86));

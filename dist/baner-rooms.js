@@ -441,7 +441,7 @@ export function enterRoom(stop,street,map){
       const [x,y]=feet(peer);
       layers.push({depth:peer.x+peer.y+.02,draw:c=>drawPerson(c,[x,y],{...peer,id:undefined,kind:'player',outfit,t:state.t,reduced:state.reduced})});
       if(!state.photo&&!state.selfie&&state.network?.alias&&x>=0&&x<w){
-        const text=state.network.alias(peer.id);
+        const text=peer.name||state.network.alias(peer.id);
         let top=Math.round(y-49);
         let left=Math.round(x);
         // A friend in front of the player should not cover the player's face.
@@ -453,7 +453,8 @@ export function enterRoom(stop,street,map){
       }
     }
     if(!state.selfie)layers.push({depth:seat?.seatDepth??actor.x+actor.y+.03,draw:c=>drawPerson(c,self,{
-      fx:seat?.seatFacing?.[0]??actor.fx,fy:seat?.seatFacing?.[1]??actor.fy,moving,step,t:state.t,sprinting:state.sprinting,seated:!!seat,outfit:state.outfit,reduced:state.reduced})});
+      fx:seat?.seatFacing?.[0]??actor.fx,fy:seat?.seatFacing?.[1]??actor.fy,moving,step,t:state.t,sprinting:state.sprinting,seated:!!seat,
+      outfit:state.outfit,avatar:state.avatar,reduced:state.reduced})});
     layers.sort((a,b)=>a.depth-b.depth);
     for(const layer of layers){g.save();layer.draw(g);g.restore();}
     if(air){

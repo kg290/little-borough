@@ -20,6 +20,8 @@ import {prepareShelters} from './baner-shelters.js';
 import {createPhone} from './baner-phone.js';
 import {createStudio} from './baner-studio.js';
 import {createFriends} from './baner-friends.js';
+import {chooseProfile} from './baner-welcome.js';
+import {profileStorage} from './baner-profiles.js';
 import {swatches} from './baner-car-meet.js';
 import {assignShopfronts} from './baner-buildings.js';
 import {createAtlas} from './baner-atlas.js';
@@ -49,6 +51,7 @@ async function loadMap(file,productionName){
     }finally{clearTimeout(timer);}
   }
 }
+const choosing=chooseProfile();
 const [map,terrain]=await Promise.all([
   loadMap('./baner.json','./baner-map.json'),
   loadMap('./baner-terrain.json')
@@ -90,7 +93,8 @@ const counters=places.filter(p=>p.food),restaurants=places.filter(p=>p.menu);
 const dining=[...restaurants,...counters];
 const overview=cityRenderer(canvas,map),street=streetRenderer(canvas,map,overview.grid),audio=createSoundscape(createBanerSound);
 assignShopfronts(map,overview.grid);
-const storage='little-borough.baner.v1';
+const profile=await choosing;
+const storage=profileStorage(profile,'little-borough.baner.v1');
 let saved;
 try{saved=JSON.parse(localStorage.getItem(storage));}catch{}
 const restored=paths.restore(saved?.pos),valid=!!restored;
@@ -109,7 +113,7 @@ const s={
   // Old saves wrote overview:false even when the player never chose a camera.
   overview:saved?.camera!=='street',
   mode:valid&&['walk','bike','auto'].includes(saved.mode)?saved.mode:'walk',zoom:valid&&Number.isFinite(saved.zoom)?clamp(saved.zoom,.65,1.6):1,
-  outfit:saved?.outfit||'red',reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+  avatar:profile.avatar,outfit:saved?.outfit||'red',reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
   tasted:dining.filter(p=>Array.isArray(saved?.tasted)&&saved.tasted.includes(p.id)).map(p=>p.id),
   step:0,moving:false,photo:false,route:[],destination:null,taxi:null,
   visits:Array.isArray(saved?.visits)?saved.visits:[],
@@ -130,7 +134,7 @@ const message=(str,ms=2300)=>{
   toastTimer=setTimeout(()=>$('toast').hidden=true,ms);
 };
 const ui={sheet,body,el,button,option,close,refresh,message,save,clock};
-const game={...ui,s,map,places,paths,pos,atlas,canvas,dialog,keys,audio,location:()=>locationName,
+const game={...ui,s,profile,map,places,paths,pos,atlas,canvas,dialog,keys,audio,location:()=>locationName,
   openMap,weather,travel,photo,getRide,trip,openMetro,interact,congestion,release,
   getRoom:()=>room,racing:()=>!!run,park,put,cancelRoute,cameraView,byId};
 s.neighborhood=createNeighborhood(game,works);
@@ -439,6 +443,7 @@ function menu(){
   if(room?.floors>1)option('Floor directory',room.name,directory);
   if(!run)option('Phone','Apps, messages and friends · P',phone.open);
   if(!run){
+    option('Switch profile',profile.name,()=>{save();location.reload();});
     option('City map','Search the district or choose any street',()=>openMap(),false,'map');
     option('Baner passport',s.visits.length+' / '+stops.length+' stamps · Outfits',passport,false,'bag');
   }
