@@ -22,11 +22,12 @@ export function blendPeer(last,current,alpha){
 export function createFriends(game,studio){
   const {s,body,sheet,el,button,option,close,pos,paths,travel,getRoom,message,dialog,refresh,byId,put}=game;
   const {key,name,avatar}=game.profile;
-  let room='BANER',me,targets=[],next=0,pending=false,seat=false,ready=false,stale=0,version=0;
+  let room=null,me,targets=[],next=0,pending=false,seat=false,ready=false,stale=0,version=0;
   let back,redraw,scheduled=0,lastShot=0,runTicket=null,disconnected=false,slot=0;
   const endpoint='/api/pune';
-  const badge=el('button','Joining city…',document.getElementById('hud'),'crew-badge');
-  badge.onclick=()=>open();
+  const stateLabel=()=>room==='BANER'?'Pride Gateway · Bay '+(slot+1):'Room '+room;
+  const badge=el('button','',document.getElementById('hud'),'crew-badge');
+  badge.hidden=true;badge.onclick=()=>open();
   const shotLabel=el('div','',document.querySelector('main'),'countdown');shotLabel.hidden=true;
   function pose(){
     const local=getRoom(),p=local?.player||s.player;
@@ -39,7 +40,7 @@ export function createFriends(game,studio){
     const result=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({action,key,name,avatar,code:room,pose:pose(),...extra}),signal:AbortSignal.timeout(6000),keepalive:action==='leave'});
     const data=await result.json().catch(()=>({}));
-    if(!result.ok||data.error)throw Object.assign(Error(data.error||'Multiplayer service unavailable'),{status:result.status});
+    if(!result.ok||data.error)throw Error(data.error||'Multiplayer service unavailable');
     return data;
   }
   function apply(data){
@@ -52,7 +53,7 @@ export function createFriends(game,studio){
       for(const p of targets)s.showcase[p.slot]=p;
       s.showcase[slot]={id:me,paint:s.carPaint,mode:s.mode};
     }
-    badge.hidden=false;badge.textContent='Online · '+(targets.length+1)+'/6';
+    badge.hidden=false;badge.textContent=(room==='BANER'?'Meet':room)+' · '+(targets.length+1)+'/6';
     if(s.passenger&&data.passenger!==s.passenger.id){leaveCar();message('Your driver stopped sharing this car.');}
     const own=pose();
     const latest=Math.max(data.shot,...targets.filter(p=>ready&&p.room===own.room&&p.floor===own.floor&&
@@ -63,6 +64,19 @@ export function createFriends(game,studio){
     }
     redraw?.();
   }
+  async function connect(action,code,feedback){
+    if(pending)return;
+    const pass=++version;
+    pending=true;feedback.textContent='Connecting…';
+    try{
+      const result=await request(action,{code});
+      if(pass!==version||!feedback.isConnected||!dialog.open){
+        request('leave',{code:result.code}).catch(()=>{});return;
+      }
+      apply(result);open();
+    }catch(e){feedback.textContent=e.message;}
+    finally{pending=false;}
+  }
   function leaveCar(){
     if(!s.passenger)return;
     const origin=s.passenger.from;s.passenger=null;
@@ -71,8 +85,9 @@ export function createFriends(game,studio){
     put(safe);game.release();refresh();next=0;
   }
   function disconnect(){
+    ++version;
     if(!room)return;
-    ++version;request('leave').catch(()=>{});me=null;stale=0;disconnected=false;
+    request('leave').catch(()=>{});me=null;stale=next=0;disconnected=false;runTicket=null;
     leaveCar();room=null;targets=[];s.peers=[];badge.hidden=true;
     s.guestOutfit=s.guestAvatar=undefined;s.showcase=null;
     seat=ready=false;scheduled=0;shotLabel.hidden=true;redraw=null;pending=false;
@@ -90,11 +105,10 @@ export function createFriends(game,studio){
       pending=true;
       const frequent=s.moving||s.passenger||targets.some(p=>p.moving);
       next=now+(frequent?280:850);
-      request(me?'sync':'join').then(data=>{if(pass===version)apply(data);}).catch(error=>{
+      request('sync').then(data=>{if(pass===version)apply(data);}).catch(()=>{
         if(pass!==version)return;
         next=performance.now()+Math.min(9000,1000*2**Math.min(4,++stale));
-        badge.textContent=error.status===409?'City full · Retrying':'Offline · Retrying';
-        disconnected=true;
+        badge.textContent='Reconnecting…';disconnected=true;
         if(stale>=3){targets=[];s.showcase=null;leaveCar();}
         redraw?.();
       }).finally(()=>{if(pass===version)pending=false;});
@@ -142,15 +156,27 @@ export function createFriends(game,studio){
       const summary=el('div','',body,'tuner player-card');
       playerPhoto(summary,avatar,s.outfit);
       el('small','Playing as',summary);el('b',name,summary);
-      el('p','You’re playing solo. Join the public city to see other players.');
-      button('Join public city',()=>{
-        room='BANER';next=0;badge.hidden=false;badge.textContent='Joining city…';open();
-      },body,'gold');
+      el('p','Playing solo. Create a room and share its code, or enter a friend’s code to join.');
+      const status=el('small','',body,'connection');status.setAttribute('role','status');
+      button('Create private room',()=>connect('create',null,status),body,'gold');
+      const form=el('div','',body,'join-room');
+      const input=el('input','',form);input.placeholder='8-character code';input.maxLength=8;input.autocomplete='off';
+      input.setAttribute('aria-label','Room code');
+      const join=button('Join',()=>connect('join',input.value.trim().toUpperCase(),status),form);
+      input.onkeydown=e=>{if(e.key==='Enter')join.click();};
+      button('Join public car meet',()=>connect('join','BANER',status));
+      el('small','In multiplayer, up to five others can see your name, avatar and in-game location. Street runs share your name and time on the leaderboard.');
     }else{
       const info=el('div','',body,'tuner player-card');
       playerPhoto(info,avatar,s.outfit);
-      const heading=el('strong','Public city',info);el('small','You · '+name,info);
+      el('strong',stateLabel(),info);el('small','You · '+name,info);
+      if(room!=='BANER')info.style.userSelect='text';
       const status=el('small','',body,'connection');status.setAttribute('role','status');
+      if(room==='BANER'){
+        if(!getRoom()&&!s.passenger&&!s.metro&&!s.bus&&!s.taxi)button('Navigate to the meet',()=>travel(carMeet));
+        swatches(game,()=>{next=0;game.save();});
+        el('small','Your car is displayed in your bay while you explore on foot. Select Car in Rides to take it onto the road.');
+      }
       if(s.passenger)button('Leave car',()=>{leaveCar();close();},body,'gold');
       else if(s.mode==='car'&&s.drive)button(seat?'Close passenger seats':'Open passenger seats',()=>{
         seat=!seat;next=0;open();
@@ -159,17 +185,16 @@ export function createFriends(game,studio){
       let last='';
       redraw=()=>{
         if(!members.isConnected){redraw=null;return;}
-        heading.textContent=badge.textContent;
-        const state=JSON.stringify([badge.textContent,targets.map(p=>[p.id,p.name,p.avatar,p.outfit,p.room,p.floor,p.mode,p.passenger,p.seat,p.ready,
+        const state=JSON.stringify([disconnected,targets.map(p=>[p.id,p.name,p.avatar,p.outfit,p.room,p.floor,p.mode,p.passenger,p.seat,p.ready,
           Math.abs(p.speed)<1.5,distance(pos(),[p.x,p.y])<=14])]);
         if(state===last)return;
         last=state;members.replaceChildren();
-        if(!targets.length)el('small',disconnected?'You can keep exploring while we retry.':me?'You’re the first player here.':'Connecting to the public city…',members);
+        if(!targets.length)el('small',disconnected?'Reconnecting…':'Waiting for others…',members);
         for(const p of targets){
           const box=el('div','',members,'member');
           playerPhoto(box,p.avatar,p.outfit);el('b',displayName(p),box);
           const d=distance(pos(),[p.x,p.y]),where=p.room?byId(p.room)?.name||'Indoors':(p.passenger?'Passenger':p.mode)+' · '+metres(d);
-          el('span',where+(p.ready?' · Photo ready':''),box);
+          el('span',(room==='BANER'?'Bay '+(p.slot+1)+' · ':'')+where+(p.ready?' · Photo ready':''),box);
           if(p.passenger===me)el('small','Riding with you',box);
           if(p.seat&&targets.filter(other=>other.passenger===p.id).length<3&&d<=14&&Math.abs(p.speed)<1.5&&!s.drive&&!s.roomId&&!s.bus&&!s.taxi&&!s.metro){
             button('Ride together',()=>ride(p),box);
@@ -190,10 +215,7 @@ export function createFriends(game,studio){
         el('small','Nearby participants save their own view to Gallery. Photos never leave the device.');
         button('Start group countdown',()=>shoot(status),body,'gold');
       }
-      button('Play solo',()=>{disconnect();open();});
-      if(!getRoom()&&!s.passenger&&!s.metro&&!s.bus&&!s.taxi)button('Navigate to the car meet',()=>travel(carMeet));
-      swatches(game,()=>{next=0;game.save();});
-      el('small','Public street runs share your name and time. Cars are displayed at Pride Gateway.');
+      button('Leave room',()=>{disconnect();open();});
     }
     option('Community times','Fastest street runs',()=>leaderboard(0),false,'flag');
   }
@@ -208,7 +230,7 @@ export function createFriends(game,studio){
       const data=await request('board',{course});
       if(!status.isConnected)return;
       status.textContent=data.kind==='redis'?'Top times':data.kind==='preview'?'This preview server · Session scores':'Recent scores · Temporary storage';
-      if(!data.scores.length)el('p','Finish a street run online to post the first time.');
+      if(!data.scores.length)el('p','Join a room and finish a street run to post the first time.');
       data.scores.forEach(({id,ms,name},i)=>{
         const time=(ms/1000).toFixed(1)+' s',line=el('div','',body,'rank');
         el('b',(i+1)+' · '+(name||alias(id))+(id===data.id?' (you)':''),line);el('b',time,line);
@@ -264,8 +286,9 @@ export function createFriends(game,studio){
     }
   }
   s.network={paint,alias};
-  let resume=false;
-  window.addEventListener('pagehide',()=>{resume=!!room;disconnect();});
-  window.addEventListener('pageshow',e=>{if(e.persisted&&resume){room='BANER';next=0;}});
+  window.addEventListener('pagehide',()=>{
+    disconnect();
+    if(dialog?.open&&dialog.classList.contains('social'))close();
+  });
   return {open,tick,leaveCar,afterDraw,startRun,finishRun,get connected(){return !!me&&!disconnected;}};
 }

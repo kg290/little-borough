@@ -35,9 +35,11 @@ Name checks and registration use the same-origin `/api/pune` function. Connect a
 
 The browser holds the private player key. Anyone with access to this browser profile can select its saved players. Clearing site data loses access to those players and their saves. Names remain reserved. There is no password, account recovery or cross-device save sync. A returning player can start solo play without contacting the name registry.
 
-### Public city
+### Optional multiplayer rooms
 
-**Play** automatically joins the public city for up to six players. Tap the online count or open **P → Friends** to find another player, play solo or rejoin. If the city is full or offline you can explore while the game retries. The local preview and Vercel use the same `/api/pune` handler. A stationary car can offer three passenger seats. Each participant who joins a photo session captures their own view. The server never receives the photo.
+**Play** starts solo, including after a reload. Open **P → Friends → Create private room** and share the eight-character code. Friends can enter it under **P → Friends** and select **Join**. Each room holds up to six players. Tap the room badge and select **Leave room** to return to solo play. The public car meet at Pride Gateway is also opt-in.
+
+The local preview and Vercel use the same `/api/pune` handler. A stationary car can offer three passenger seats. Each participant who joins a photo session captures their own view. The server never receives the photo.
 
 Players share their chosen name, avatar, in-game position, room and floor, outfit, vehicle and session state. Leaving the room releases the spot and inactive positions expire after 18 seconds. Finish a timed **R** street run while connected to submit your name and time. Run scores are for casual play and positions come from clients.
 

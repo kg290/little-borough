@@ -103,7 +103,7 @@ export function chooseProfile(){
   function actions(label,action){
     feedback=add(form,'p','profile-error');feedback.id='profile-feedback';feedback.setAttribute('role','alert');
     submit=button(form,label,'profile-next');
-    if(label==='Play')add(form,'p','public-note','Public city · Others see your name and location in game.');
+    if(label==='Play')add(form,'p','play-note','Start solo. Open Phone → Friends to create or join a room.');
     form.onsubmit=async event=>{
       event.preventDefault();if(busy)return;
       const controls=[...form.elements];
