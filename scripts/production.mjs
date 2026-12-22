@@ -106,6 +106,10 @@ export async function production(directory) {
   const build = createHash('sha256').update(source.build).update(await readFile(new URL(import.meta.url)))
     .update(await readFile(csv)).update(modules.join('\n')).digest('hex').slice(0, 16);
   const boot = await read('boot.js');
+  const analytics = `<script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>`;
   const table = '<script type="application/json" id="asset-paths">' +
     JSON.stringify(urls).replaceAll('<', '\\u003c') + '</script>';
   const linkArt = text => text.replace(/\.\/art\/[\w.-]+/g, name => {
@@ -122,9 +126,10 @@ export async function production(directory) {
     const css = linkArt(await read(style));
     const html = linkArt(await read(page))
       .replace('<html lang="en">', '<html lang="en" data-build="' + build + '">')
+      .replace('</head>', () => '  ' + analytics + '\n</head>')
       .replace('<link rel="stylesheet" href="./' + style + '">', () => hints.join('\n  ') + '\n  <style>' + css + '</style>')
       .replace('<script src="./boot.js"></script>', () => table + '\n  <script>' + boot + '</script>');
-    if (!html.includes('<style>') || !html.includes('data-build=') || !html.includes(boot)) throw Error('Unexpected template for ' + page);
+    if (!html.includes('<style>') || !html.includes('data-build=') || !html.includes(boot) || !html.includes(analytics)) throw Error('Unexpected template for ' + page);
     await writeFile(join(site, page), html);
   }
   await copyFile(csv, join(site, 'baner-locations.csv'));
