@@ -13,7 +13,7 @@ import {carMeet,meetBay} from './baner-car-meet.js';
 import {hillGround,hillWalk} from './baner-hill.js';
 import {bypassHeight,flyover} from './baner-bypass.js';
 
-import {cache,surface,glow} from './baner-canvas.js';
+import {cache,surface,glow,panelSheet} from './baner-canvas.js';
 
 function box(u,v,w,h,pad=0){
   return bounds([unproject(u,v),unproject(u+w,v),unproject(u,v+h),unproject(u+w,v+h)],pad);
@@ -147,6 +147,7 @@ const opening=64,feather=88;
 export function cityRenderer(canvas,map){
   const c=canvas.getContext('2d',{alpha:false});
   const grid=indexWorld(map),ground=cache(6500000),sprites=cache(16000000);
+  const panel=panelSheet(c,point);
   const region=district(map);
   const geometry=new WeakMap();
   const overpass=surface(1,1),cutaway=surface(1,1);
@@ -154,11 +155,11 @@ export function cityRenderer(canvas,map){
   function tile(i,j){
     return ground(i+':'+j,()=>{
       const u=i*CHUNK,v=j*CHUNK,view=box(u,v,CHUNK,CHUNK,28);
-      const {roads,areas}=nearby(grid,view);
+      const {roads,areas,buildings}=nearby(grid,view);
       const img=surface(CHUNK,CHUNK);
       const g=img.getContext('2d'),local=(x,y,z)=>iso(x,y,z,-u,-v);
       if(roads.some(r=>r.kind==='rail'))img.deck=surface(CHUNK,CHUNK);
-      drawGround(g,view,local,roads,areas,0,img.deck?.getContext('2d'));
+      drawGround(g,view,local,roads,areas,0,img.deck?.getContext('2d'),buildings);
       hillGround(g,local,view,roads,areas);
       forecourtGround(g,local,view,map.roads);
       return img;
@@ -227,6 +228,7 @@ export function cityRenderer(canvas,map){
     function add(x,y,draw,world,fade=1,order){
       const [u,v]=iso(x,y);layers.push({y:order?iso(...order)[1]:v,left:u,right:u,fade,draw});
     }
+    add.panel=(x,y,style,paint)=>add(x,y,()=>panel(x,y,style,paint),true);
     for(let i=Math.floor(-ox/CHUNK);i*CHUNK+ox<w;i++){
       for(let j=Math.floor(-oy/CHUNK);j*CHUNK+oy<h;j++){
         const img=tile(i,j),x=ox+i*CHUNK,y=oy+j*CHUNK;
@@ -286,7 +288,7 @@ export function cityRenderer(canvas,map){
     if(s.bus?.coach)wetMotion(c,point,s,p.x,p.y,p.fx,p.fy,'bus',-82,s.bus.coach,rise);
     s.neighborhood?.paint(c,point,s,add,visible);
     streets(c,atlas.roads,point,s,s.night,add,glow,visible,ride);
-    gardens(c,point,s,add,visible);
+    gardens(c,point,s,add,visible,atlas.buildings);
     hillWalk(c,point,s,add,visible,grid,map.terrain);
     busStops(c,point,s,add,visible);
     if(ride&&visible(ride.x,ride.y,52)){

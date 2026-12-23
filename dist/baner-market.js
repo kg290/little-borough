@@ -100,10 +100,6 @@ export function eastMarket(c,p,s,add,visible,panel,sprite){
   for(const x of [36,42,56,80,92,99,105]){
     plant(x,s.traffic?.median?.center(x)??43.1+.444*x,.54,x,'bush');
   }
-  for(let i=0;i<15;i++){
-    const x=34+i*5;
-    plant(x,54.6+.444*x,.74,i,'bush');
-  }
   for(const x of [98,105.5]){
     panel(x,66+(x-98)*.14,47,g=>{
       const r=rect(g);
@@ -119,6 +115,6 @@ export function eastMarket(c,p,s,add,visible,panel,sprite){
   });
   for(const [x,y,k,id,kind] of [[52,48,1.9,14],[59,52,1.58,9],[79.9,66,3.45,26],[81.5,61,2.7,18],
     [85,55,2.3,12],[95,65,2.4,7,'sparse'],[110,70,2.1,9,'sparse'],[108,65,2.6,11,'palm'],
-    [125,74,2.1,3],[131,77,2.5,11],[60,84,2.2,25],[93,100,2.44,28],[103,104,2.15,8]])plant(x,y,k,id,kind);
+    [125,74,2.1,3],[131,77,2.5,11],[60,84,1.87,25],[66.5,97,1.48,28,'sparse'],[105,112,1.63,8]])plant(x,y,k,id,kind);
   for(const x of [112,113,114,120,122,124])plant(x,73+(x-112)*.24,1.5,x,'pot');
 }

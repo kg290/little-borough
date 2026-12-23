@@ -22,25 +22,84 @@ export function emirusFacade(g,w,h,m,b,front){
   // The courtyard and curved ends are split across dozens of short faces.
   // Match their floor lines at the corners and fit bays to each actual run.
   if(!main){
-    const count=Math.max(1,Math.round(w/(m.edge===undefined?12:21))),a=273/count;
+    const span=b.frontages?.[m.edge]?.span;
+    const count=Math.max(1,Math.round(span?span/3.6:w/(m.edge===undefined?12:21))),a=273/count;
     const seed=m.edge??w;
     r(0,0,273,315,'#bfb8ac');
     r(0,2,273,8,'#686567');r(0,10,273,2,ivory);
     for(let i=0;i<count;i++){
       const x=i*a;
+      // A bay is fixed to the building, even on the rounded end walls.
+      const bay=(u,y,n,d,col)=>r(x+u*a,y,a*n,d,col);
+      const id=(seed*31+i*13)%83;
+      const lobby=[4,13,30,45,54].includes(seed)&&i===Math.floor(count/2);
       r(x,2,.13*a,250,'#e0d8c6');
-      r(x,253,a,27,'#827f7b');
-      for(let j=0;j<4;j++)r(x+a*.2,j*6+256,a*.72,3,'#3e4652');
-      r(x,282,a,33,'#29313c');r(x,282,a*.16,33,'#9b948e');
-      r(x+a*.16,287,a*.84,4,'#171e29');
-      r(x+a*.4,290,a*.3,1,lit?white:'#aca596');
+      bay(0,253,1,62,'#888276');
+      bay(.12,255,.86,24,'#313b46');
+      for(let j=0;j<6;j++){
+        bay(.12,256+j*4,.86,1.5,j===0?ivory:'#afa793');
+        bay(.16,258+j*4,.82,1,'#1e2732');
+      }
+      bay(.48,255,.06,24,'#908879');bay(.13,280,.87,2,ivory);
+      bay(.14,282,.86,33,'#283541');bay(.14,283,.86,5,ink);
+      bay(.14,308,.86,7,'#8e887c');bay(.15,313,.84,2,'#c7c0af');
+      bay(.32,288,.46,1,lit?white:'#beb8ac');
+      if(lobby){
+        bay(.23,255,.7,56,'#614635');
+        bay(.27,257,.62,23,'#416073');
+        for(let j=0;j<3;j++)bay(.28,259+j*7,.6,5,lit?'#dcab68':'#7b9ea4');
+        for(let j=0;j<2;j++){
+          bay(.28+j*.29,286,.27,24,lit?'#e5a35d':'#668993');
+          bay(.29+j*.29,287,.23,6,lit?'#ffde9f':'#aabfc4');
+          bay(.32+j*.29,289,.04,17,'#d5eff26d');
+          bay(.51+j*.09,296,.03,7,gold);
+        }
+        bay(.09,281,.91,5,'#392e2a');bay(.12,283,.86,1,gold);
+        bay(.46,269,.26,1,ivory);bay(.49,266,.19,1,ivory);
+        for(let k=0;k<3;k++)bay(.21-k*.05,310+k*1.6,.68+k*.1,.85,ivory);
+      }else if(id%4!==0&&w/count>10){
+        // A few cars sit well back from the footpath under the podium.
+        const enamel=['#98615a','#d4d9cc','#708596','#515e69','#acaaa1'][id%5];
+        bay(.21,308,.7,2,ink);
+        bay(.28,295,.51,5,enamel);bay(.31,296,.45,4,'#3f5462');
+        bay(.34,296,.17,2,'#94afb9');bay(.21,300,.66,8,enamel);
+        bay(.22,305,.65,2,'#3e4346');bay(.45,304,.18,2,'#ffe9b5');
+        for(const start of [.24,.7]){
+          bay(start,301,.14,2,id%2?'#a94536':'#ffe2ac');bay(start,307,.1,2,ink);
+        }
+      }else{
+        for(const offset of [.3,.65]){
+          bay(offset,303,.19,6,ink);bay(offset+.02,298,.15,7,'#597381');
+          bay(offset-.04,298,.27,1,'#cecebd');bay(offset+.04,300,.09,2,gold);
+        }
+      }
+      bay(0,253,.14,62,'#cdc4b4');bay(.12,253,.04,62,'#7f796f');
+      bay(.01,303,.11,12,'#4d5155');
+      for(const y of [304,309])bay(.01,y,.11,2,'#deab54');
       for(let j=0;j<12;j++){
-        const y=12+j*20,t=(seed*13+i*11+j*7)%19;
+        const y=12+j*20,t=(id*7+j*11+j*j*5)%31;
         r(x,y,a,2,'#655953');r(x+.13*a,y+2,.83*a,14,ink);
-        r(x+.19*a,y+3,.71*a,11,lit&&t<5?'#ffc98b':t%2?'#456375':'#3c566b');
+        r(x+.19*a,y+3,.71*a,11,lit&&t<10?'#ffc98b':t%2?'#456375':'#3c566b');
+        bay(.18,y+3,.73,2,lit&&t<10?'#ffda87':'#1526397a');
+        if(t%3===1){
+          bay(.2,y+3,.18,10,t%2?'#cbb89e':'#b1ac9f');
+          bay(.31,y+3,.03,9,'#776853');
+        }
+        if(t%7===6){
+          bay(.14,y+2,.75,6,'#789589');
+          for(let k=0;k<3;k++)bay(.15+k*.18,y+2,.045,6,'#ddd0ab');
+        }
         r(x+.53*a,y+3,.06*a,11,'#323b43');
+        if((j+id)%4===0&&w/count>6){
+          const u=t%2?.7:.19;
+          bay(u,y+10,.21,3,'#a6583f');bay(u-.04,y+9,.29,1,'#df9360');
+          bay(u-.04,y+7,.22,2,'#507344');bay(u+.08,y+6,.16,3,'#799049');
+          bay(u+.19,y+7,.08,2,'#344c37');
+        }
         if(count<3||i%3){
-          r(x,y+8,a,6,'#6089a6b0');r(x,y+8,a,.7,'#b3ced6');
+          r(x,y+8,a,6,'#6089a67e');r(x,y+8,a,.7,'#b3ced6');
+          for(const u of [.24,.72])bay(u,y+8,.034,6,'#3b515e');
+          if(t%3===0)bay(.45,y+9,.11,4,'#c8eff449');
           r(x,y+14,a,5,ivory);r(x,y+19,a,1,'#653f42');
         }else{
           r(x+.1*a,y+12,.9*a,4,'#706562');
@@ -48,7 +107,7 @@ export function emirusFacade(g,w,h,m,b,front){
         }
       }
     }
-    r(0,0,273,315,'rgba(10,19,42,'+(night*.46+.12)+')');
+    r(0,0,273,315,'rgba(10,19,42,'+(night*.38+.095)+')');
     return true;
   }
   // The outer edges of the balcony slabs fold away from the centre.

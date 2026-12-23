@@ -62,3 +62,12 @@ test('Emirus returns and west face have no duplicate storefronts',()=>{
   }
   assert.equal(emirusFacade({},200,240,{edge:0},{id:652379169},false),false);
 });
+
+test('the residential wings have furnished balconies and distinct parking and lobby bays',()=>{
+  for(const edge of [4,13,30,45,54,55]){
+    const {colors}=paint(edge,false,172,315,0);
+    assert.ok(colors.has('#507344'),'missing balcony planting on '+edge);
+    assert.ok(colors.has('#deab54'),'missing column markings on '+edge);
+    assert.ok(colors.size>30,'missing material detail on '+edge);
+  }
+});

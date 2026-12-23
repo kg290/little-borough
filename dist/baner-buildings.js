@@ -15,7 +15,16 @@ import {imperiaFacade} from './baner-imperia.js';
 import {empireFacade} from './baner-empire.js';
 import {sumatiFacade} from './baner-sumati.js';
 import {gatewayFacade} from './baner-gateway.js';
-import {shrineFacade,shrineHeights,shrineRoof} from './baner-shrines.js';
+import {shrineFacade,shrineRoof} from './baner-shrines.js';
+import {hasIllustration} from './baner-frontages.js';
+import {paintHomes} from './baner-neighbour-homes.js';
+import {paintShops,neighbourShopAt} from './baner-neighbour-shops.js';
+import {paintHighStreet,highStreetShopAt,paintHighStreetDeck} from './baner-neighbour-highstreet.js';
+import {paintNeighbourRoof} from './baner-neighbour-roofs.js';
+import {paintLandmark} from './baner-neighbour-landmarks.js';
+import {paintWorksWall} from './baner-neighbour-works.js';
+import {paintDepotWall} from './baner-neighbour-depot.js';
+import {paintVeerbhadraWall} from './baner-neighbour-veerbhadra.js';
 import {hillFacade,hillRoof} from './baner-hill.js';
 import {sites,paintSite} from './baner-sites.js';
 import {windowLights} from './baner-window-light.js';
@@ -469,8 +478,31 @@ function paradigmRear(g,w,h,m){
 
 // The two wings turn into a concave bay over the west lobby. The cladding
 // and tenant names wrap the two piers, with uninterrupted glass in between.
+// The service side looks into the residential lane. The parapets, broken
+// balcony lines and tree canopy are reflected through the last few rows
+// of curtain wall. Break at each mullion instead of smearing an image.
+function paradigmReflection(g,x,span,deck,u,edge,night){
+  const tall=edge>=8,fold=u<.29?u*.73:.21-(u-.29)*.18;
+  const top=deck-(tall?44:23)-Math.round(fold*(tall?120:75));
+  const left=Math.round(x),width=Math.max(1,span-1);
+  rect(g,left,top,width,deck-top,night?'#09131e69':'#22416872');
+  for(let z=top+3;z<deck-2;z+=9){
+    rect(g,left,z,width,1,'#c1d9d960');
+    rect(g,left,z+1,width,1,'#172e4b86');
+    rect(g,left+1,z+3,Math.max(1,width-3),Math.min(4,deck-z-3),'#10263e55');
+    if(night&&(edge*3+z)%8<2)rect(g,left+1,z+3,width-2,2,'#f0c28860');
+  }
+  for(let n=0;n<width;n+=2){
+    const a=u*23+n*.046+edge;
+    const h=7+Math.round(18*Math.abs(Math.sin(a))**.54+3*Math.cos(4*a));
+    rect(g,left+n,deck-h,Math.min(2,width-n),h,night?'#0a1b29a8':'#123c50a2');
+    rect(g,left+n,deck-h,2,3,'#8fb0a44f');
+  }
+}
+
 function paradigmStreet(g,w,h,m,rng,front){
   const edge=m.edge??(front?0:17),lobby=edge===0,n=m.night;
+  const east=edge>=1&&edge<=10;
   const white=mix('#eeede7','#626979',n),metal=mix('#9ba3a7','#374458',n);
   const blue=n?m.glow:'#142e5e',ink=n?m.glow:'#262b38';
   const panel=Math.max(5,Math.round(w/(lobby?24:Math.max(1,Math.round(w/9)))));
@@ -524,6 +556,7 @@ function paradigmStreet(g,w,h,m,rng,front){
   const cols=lobby?20:Math.max(3,Math.round(opening/8)),rows=12;
   for(let i=0;i<cols;i++){
     const x=Math.round(left+i*opening/cols),r=Math.round(left+(i+1)*opening/cols);
+    if(east&&deck>128)paradigmReflection(g,x,r-x,deck,(i+.5)/cols,edge,n);
     if(lobby&&i>=12){
       const top=deck-13-(i-12)*3.5;
       rect(g,x,top,r-x,deck-top,'#0c2239c7');
@@ -533,6 +566,10 @@ function paradigmStreet(g,w,h,m,rng,front){
       const y=40+Math.round(j*(deck-40)/rows),height=Math.round((deck-40)/rows);
       rect(g,x,y,r-x,height,rng()>.46?'#f9fafa0b':'#18273809');
       rect(g,x,y,r-x,1,j%3===0?'#1534544d':'#193f612b');
+      if(east&&(i+edge+j*3)%13<2&&j<9){
+        rect(g,x+1,y+2,r-x-1,height*.44,'#ddeeea15');
+        rect(g,x+1,y+2,r-x-1,1,'#f8fff735');
+      }
       if(n&&rng()<.13){
         rect(g,x+1,y+1,r-x-2,height-2,n===1?'#ffcf8485':'#ffcf8445');
         m.window?.(x+1,y+1,r-x-2,height-2);
@@ -560,6 +597,30 @@ function paradigmStreet(g,w,h,m,rng,front){
       for(let u=x+7;u<x+span;u+=8)rect(g,u,y,1,height,'#15182971');
       rect(g,x,y,span,2,'#1016239a');
       if(n)for(let u=x+2;u<x+span-1;u+=7)rect(g,u,y+4,3,1,m.glow);
+      if(east&&span>=19){
+        // Recessed service bays, vents and fire-red standpipe, in a
+        // 6.7 m plinth below the offices, with no second storefront.
+        rect(g,x,y+2,span,1,n?'#c2935b':'#667578');
+        if(y===deck+6){
+          for(let z=4;z<height-1;z+=2)rect(g,x+1,y+z,span-2,1,'#10212abe');
+          rect(g,x+span*.5,y+2,1,height-2,metal);
+        }else{
+          const end=x+span,cx=Math.round(x+span/2);
+          if((i+edge)%3===0){
+            rect(g,cx-6,h-18,12,18,'#151c24');
+            rect(g,cx-5,h-17,10,16,n?'#625246':'#768280');
+            rect(g,cx-3,h-14,5,4,'#23313f');rect(g,cx+3,h-9,1,3,'#dbcea9');
+            rect(g,x+3,y+1,2,height-2,'#a7402d');rect(g,x+3,h-7,5,2,'#a7402d');
+          }else{
+            for(let z=7;z<height;z+=3)rect(g,x+1,y+z,span-2,1,'#9bb8b737');
+            rect(g,cx-5,y+1,10,1,n?'#ffeeb1':'#a7b8b1');
+            rect(g,x,h-2,span,2,'#131c2499');
+          }
+          for(let z=h-8;z<h;z+=4){
+            rect(g,end+1,z,3,4,'#303234');rect(g,end+1,z,3,2,'#e5ad47');
+          }
+        }
+      }
     }
   }
   if(!lobby)return;
@@ -659,17 +720,50 @@ function aspirations(g,w,h,m,rng,entrance){
   const ash=mix('#dfdedb','#586270',m.night),slate=mix('#777678','#353340',m.night);
   band(g,0,0,w,h,ash,slate);
   if(!entrance){
-    const unit=Math.max(1,Math.floor(w/35));
+    // The returns run more than sixty metres down the side lane. Continue
+    // the panel joints, then vary the service bays and ventilation grilles
+    // along the plinth. The showroom sign belongs only on the short face.
+    const unit=Math.max(1,Math.round(w/34)),lift=Math.floor(unit*.57);
+    rect(g,0,h-9,w,9,m.iron);
+    for(let y=5;y<h-8;y+=11)rect(g,0,y,w,1,'#25293927');
     for(let i=0;i<unit;i++){
       const x=i*w/unit,span=w/unit;
-      rect(g,x,3,2,h,m.sill);
-      for(let y=17;y<h-16;y+=23){
-        rect(g,x+5,y,span-10,13,'#293441');
-        for(let j=6;j<span-12;j+=8)rect(g,x+j,y+2,7,10,m.night&&(i+j)%7===0?m.glow:m.glass);
-        rect(g,x+4,y+13,span-8,1,ash);
+      rect(g,x,1,1,h,m.sill);
+      rect(g,x+1,1,1,h-9,'#fffddd6b');
+      rect(g,x+span*.52,4,1,h-13,'#242a4025');
+      if(unit>4&&i===lift){
+        rect(g,x+2,2,span-4,h-3,'#283646');
+        for(let y=7;y<h-18;y+=12){
+          rect(g,x+5,y,span-10,9,m.glass);
+          for(let j=1;j<9;j+=2)rect(g,x+5,y+j,span-10,1,m.sill);
+        }
+        rect(g,x+6,h-18,span-12,17,m.iron);
+        for(let j=1;j<17;j+=2)rect(g,x+7,h-18+j,span-14,1,slate);
+        rect(g,x+span*.4,h-19,7,1,m.night?m.glow:m.glint);
+        continue;
       }
-      if(i%3===1)cooler(g,x+5,h-32,m);
+      for(let y=12;y<h-23;y+=22){
+        windowBay(g,x+5,y,span-10,11,m,rng);
+        rect(g,x+3,y-2,span-6,1,m.glint);
+        rect(g,x+3,y-1,span-6,2,'#26314180');
+      }
+      if(i%3===1){
+        cooler(g,x+4,h-15,m);cooler(g,x+15,h-15,m);
+        rect(g,x+4,h-9,19,1,m.sill);
+      }
+      if(i%4===2){
+        rect(g,x-1,3,3,h-4,slate);rect(g,x,3,1,h-6,m.pale);
+        for(let y=12;y<h-3;y+=17)rect(g,x-1,y,3,1,m.iron);
+      }
+      for(let j=0;j<11;j++){
+        const u=x+2+rng()*(span-4);
+        rect(g,u,h-9-rng()*2,1+rng()*2,2+rng()*4,'#38283139');
+        if(j%2===0)rect(g,u,3,1,2+rng()*7,'#3523391a');
+      }
+      rect(g,x+4,h-7,span-7,5,'#283748');
+      for(let j=6;j<span-4;j+=3)rect(g,x+j,h-6,1,4,m.sill);
     }
+    rect(g,0,1,w,2,m.glint);rect(g,0,3,w,2,'#16162780');
     return;
   }
   const base=h-57;
@@ -959,6 +1053,11 @@ function shopLayout(b,edge,w){
   return {count,span,stores,x:Math.max(0,Math.min(w-span,middle-span/2))};
 }
 export function shopAt(b,edge,width,u,v){
+  const profile=b.frontages?.[edge];
+  if(profile&&!profile.custom){
+    const pick=b.landmark==='highstreet'?highStreetShopAt:neighbourShopAt;
+    return pick(profile,u,v)?.name;
+  }
   const w=Math.min(1536,Math.round(width*7)),h=Math.min(768,Math.round(b.height*7));
   if(h<30||v<1-29/h||b.landmark==='highstreet'||b.landmark==='amar')return;
   const layout=shopLayout(b,edge,w);
@@ -1041,8 +1140,98 @@ function upperArcade(g,b,point,m,rng){
     for(let j=0;j<3;j++)plantRoom(g,top[0][0]+(j-1)*28,top[0][1]+54+(j-1)*14,m,rng,true);
   }
 }
+// Small utility footprints need a different scale from an apartment. Keep
+// the booth window at street height and the carport open below its canopy.
+function serviceWing(g,w,h,m,b,edge){
+  const guard=b.id===709201552,post=b.id===709201553,carport=b.id===1122248435;
+  if(!guard&&!post&&!carport&&b.id!==1019373497&&b.id!==159863263124)return false;
+  const k=h/b.height,front=guard?edge===5:post?edge===1:b.id===159863263124?edge===2:edge===0;
+  const count=Math.max(1,Math.round(w/k/(guard?2.4:3.65))),bay=w/count;
+  const lit=m.night>.36?m.glow:m.sky;
+  rect(g,0,0,w,h,guard?m.pale:post?m.sill:m.plaster);
+  rect(g,0,h-k*.41,w,k*.41,m.wall);
+  for(let i=0;i<count;i++){
+    const x=i*bay;
+    if(carport){
+      rect(g,x,k*.38,bay,h,m.ink);
+      rect(g,x+k*.12,k*.8,bay-k*.2,h*.53,m.iron);
+      for(let j=0;j<4;j++)rect(g,x+bay*.14+j*bay*.21,k,1,h*.5,m.wall);
+      rect(g,x,h*.68,bay,h*.3,m.wall);
+      rect(g,x,h*.73,bay,1,m.sill);
+      rect(g,x,0,k*.26,h,m.ink);rect(g,x,0,k*.15,h,m.pale);
+      for(let j=0;j<4;j++)rect(g,x,h-(j+1)*k*.31,k*.26,2,'#ebae49');
+    }else if(front&&i===0&&bay>k*1.4){
+      const a=Math.min(1.6*k,bay*.72),y=h-2.24*k;
+      rect(g,x+.25*k,y,a,h-y,m.ink);
+      rect(g,x+.25*k+2,y+2,a-4,1.96*k,m.glass);
+      rect(g,x+.25*k+3,y+3,a-6,.78*k,lit);
+      rect(g,x+.25*k+a*.7,y+k*1.21,2,k*.19,m.pale);
+    }else if(guard||post||front){
+      const y=h-2.18*k,left=x+.14*bay,width=.72*bay;
+      rect(g,left,y,width,1.26*k,m.ink);rect(g,left+1,y+1,width-2,1.26*k-2,lit);
+      rect(g,left,y,width,.21*k,'#2433386b');
+      for(let j=1;j<(guard?2:5);j++)rect(g,left+j*width/(guard?2:5),y,1,1.26*k,m.ink);
+      rect(g,left-2,y+1.26*k,width+4,k*.14,m.sill);
+      rect(g,left-2,y-2,width+4,2,m.pale);
+      if(guard&&i===count-1){
+        rect(g,left+2,y+.57*k,width*.4,.56*k,m.pale);
+        rect(g,left+2,y+.64*k,width*.4,1,m.pot);
+      }
+    }else{
+      rect(g,x+bay*.24,k*.85,bay*.44,k*.57,m.iron);
+      for(let j=0;j<3;j++)rect(g,x+bay*.24,k*(.85+j*.17),bay*.44,1,m.ink);
+    }
+    if(post)for(let j=0;j<4;j++)rect(g,x+bay*.24,k*(.9+j*.16),bay*.47,1,m.ink);
+  }
+  rect(g,0,0,w,.31*k,guard?m.ink:m.iron);
+  rect(g,0,.32*k,w,.23*k,'#201b2d43');rect(g,0,0,w,1,m.glint);
+  if(guard&&front){
+    rect(g,0,0,w,.7*k,m.ink);
+    inscription(g,'SECURITY',w*.5,.33*k,w*.72,Math.max(4,Math.round(k*.47)),m.glow);
+  }
+  return true;
+}
 function station(g,w,h,m,b,rng){
   rect(g,0,0,w,h,m.iron);
+  if(b.id===1481769133){
+    // Only long platform faces carry a station board. Narrow bevels keep
+    // the same sill, stripe and upper vents as the neighbouring glass bays.
+    const lower=h*.65,n=Math.max(1,Math.round(w/(h*.39))),bay=w/n;
+    const lit=m.night>.32?m.glow:m.pale;
+    rect(g,0,0,w,h,m.sill);rect(g,0,h*.12,w,lower,m.glass);
+    for(let j=0;j<n;j++){
+      const x=bay*j;
+      rect(g,x,h*.18,bay,lower*.7,m.sky);
+      rect(g,x+1,h*.33,bay-2,h*.29,m.glass);
+      rect(g,x,h*.46,bay,h*.16,'#17243c7c');
+      rect(g,x,h*.57,bay,1,m.sky);
+      rect(g,x+bay*.17,h*.22,bay*.69,2,lit);
+      rect(g,x,h*.15,bay*.07,lower,m.ink);
+      rect(g,x,h*.15,bay*.04,lower,m.pale);
+      if(!(j%4)){
+        rect(g,x,h*.075,bay*.17,h*.89,m.iron);
+        rect(g,x,h*.075,bay*.09,h*.89,m.glint);
+      }
+      rect(g,x,h*.8,bay-1,h*.18,m.iron);
+      for(let i=0;i<3;i++)rect(g,x+2,h*(.82+i*.052),bay-4,1,m.ink);
+    }
+    rect(g,0,0,w,h*.13,m.pale);rect(g,0,h*.13,w,h*.03,m.ink);
+    for(let i=0;i<3;i++)rect(g,0,h*(.02+i*.039),w,1,m.wall);
+    rect(g,0,lower,w,h*.15,'#684486');rect(g,0,lower,w,1,lit);
+    rect(g,0,h*.8,w,1,m.pale);rect(g,0,h*.97,w,h*.03,m.ink);
+    if(w>h*1.25){
+      const boards=Math.max(1,Math.round(w/(h*4.3)));
+      const font=Math.max(5,Math.floor(h*.094)),span=w/boards;
+      for(let i=0;i<boards;i++){
+        const x=(i+.5)*span,a=Math.min(span*.89,h*2.44);
+        rect(g,x-a/2-2,h*.59,a+4,h*.27,m.ink);
+        rect(g,x-a/2,h*.59+1,a,h*.27-3,'#56347b');
+        if(h>=52)inscription(g,'बालेवाडी हाय स्ट्रीट',x,h*.654,a-4,font+1,m.glow);
+        inscription(g,'M  •  '+b.name.toUpperCase(),x,h*(h>=52?.77:.715),a-4,font,'#fffbea');
+      }
+    }
+    return;
+  }
   curtain(g,0,4,w,h-19,m,rng,'aqua');
   for(let x=3;x<w;x+=16)rect(g,x,2,2,h-18,m.pale);
   for(let x=9;x<w;x+=29)rect(g,x,2,4,h-18,m.pale);
@@ -1054,15 +1243,7 @@ function station(g,w,h,m,b,rng){
   }
 }
 function frontage(g,p,q,b,primary,night,rng){
-  if(shrineHeights[b.id]||sites[b.id])return;
-  if([1389631778,1389631779,1389330265,1389330272,359567515,1483440484,1389330286,1379102889].includes(b.id))return;
-  if([652379167,359567485,359786387,-190,359770229,359770248,359567665,1429718506,-611,359567616].includes(b.id))return;
-  if([359786407,1462856901,359786503,359719372,1124059143,359719140,359719368].includes(b.id))return;
-  if([1462856903,1462856904,1482855408,359924624].includes(b.id))return;
-  if([359567489,1462856902,1462856919,1462856918].includes(b.id))return;
-  if([654020977,359931901,359931898,359719270,359719405,1122248412,1122248413,1389330294,1496288689].includes(b.id))return;
-  if(b.id===359786462||b.id===359786434||b.id===359567702||b.id===652379169)return;
-  if(b.landmark==='amar'||b.landmark==='avenue'||b.landmark==='ellora'||b.id===359770208||b.id===1379102888)return;
+  if(b.frontages||hasIllustration(b))return;
   const w=q[0]-p[0],slope=(q[1]-p[1])/w;
   if(w<42||Math.abs(slope)>1.2||b.height<4.5||b.kind==='train_station'||b.kind==='stadium')return;
   slab(g,[p,q,[q[0]+4,q[1]+2],[p[0]+4,p[1]+2]],'#191a214f');
@@ -1141,12 +1322,12 @@ function paintFace(ctx,p,q,b,primary,night,rng,edge){
   const slope=(Math.round(q[1])-Math.round(p[1]))/w;
   const m=materials(b,slope<.06,night);
   if(night)m.window=windowLights(ctx.canvas,b,edge,H,Math.round(p[0]),Math.round(p[1])-h,slope);
-  if(sites[b.id]||b.id===359770248)m.edge=edge;
+  if(sites[b.id]||b.id===359770248||b.id===652379167)m.edge=edge;
   // One scratch texture is shared by all buildings. No per-window canvases.
   if(!sheet)sheet=ctx.canvas.ownerDocument.createElement('canvas');
   if(sheet.width<w)sheet.width=Math.ceil(w/128)*128;
   if(sheet.height<H)sheet.height=Math.ceil(H/64)*64;
-  wallTexture(sheet.getContext('2d'),b,w,H,front,primary,m,rng);
+  wallTexture(sheet.getContext('2d'),b,w,H,front,primary,m,rng,edge);
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   ctx.transform(1,slope,0,1,Math.round(p[0]),Math.round(p[1])-h);
@@ -1161,11 +1342,11 @@ export function paintStreetWall(ctx,b,width,height,front,primary,night=0,edge){
   m.street=true;m.edge=edge;
   ctx.save();
   ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();
-  wallTexture(ctx,b,width,height,front,primary,m,seeded(b.id));
+  wallTexture(ctx,b,width,height,front,primary,m,seeded(b.id),edge);
   ctx.restore();
 }
 
-function wallTexture(g,b,w,H,front,primary,m,rng){
+function wallTexture(g,b,w,H,front,primary,m,rng,edge){
   // These shops face fixed edges of the oriented map footprints. Choosing
   // the largest projected edge would move the storefronts as we walk past.
   const officeBlock=/^(commercial|office|retail|hotel|hospital|medical_centre|school|university)$/.test(b.kind)||
@@ -1194,6 +1375,16 @@ function wallTexture(g,b,w,H,front,primary,m,rng){
   if(b.id===359567702)return snackHouse(g,w,H,m,rng,front);
   if(b.id===359786462)return aspirations(g,w,H,m,rng,m.edge===undefined?front:m.edge===0);
   if(b.id===359786434)return diningHouse(g,w,H,m,rng,m.edge===undefined?front:m.edge===0);
+  const profile=b.frontages?.[edge];
+  if(paintDepotWall(g,w,H,m,b,edge))return;
+  if(serviceWing(g,w,H,m,b,edge))return;
+  if(b.worksite&&paintWorksWall(g,w,H,m,b,profile??{edge}))return;
+  if(profile&&!profile.custom){
+    if(paintVeerbhadraWall(g,w,H,m,b,profile))return;
+    if(paintLandmark(g,w,H,m,b,profile))return;
+    const paint=b.landmark==='highstreet'?paintHighStreet:profile.home?paintHomes:paintShops;
+    return paint(g,w,H,m,b,profile);
+  }
   if(w<20||H<19){
     rect(g,0,0,w/2,H,m.sill);
     for(let i=5;i<H;i+=22)rect(g,2,i,w-4,Math.min(11,H-i),m.wall);
@@ -1338,6 +1529,7 @@ function terrace(g,m,b,rng,point){
     festoon(43,row+10);festoon(43,row+22);
   }
   hedge(-28,79,69,1);
+  if(b.frontages)paintHighStreetDeck(g,b,point,m);
 }
 function entrance(g,p,q,m,rng,h){
   const at=(t,d,z)=>[p[0]+(q[0]-p[0])*t-d,p[1]+(q[1]-p[1])*t+d*.48-z];
@@ -1431,7 +1623,8 @@ function roof(g,v,b,night,rng,point){
   const station=b.kind==='train_station',stadium=b.kind==='stadium';
   g.save();path(g,v);g.clip();
   rect(g,l-1,t-1,w+2,h+2,m.sill);
-  const steel=station||stadium||b.kind==='roof'||b.kind==='shed';
+  const steel=station||stadium||b.kind==='roof'||b.kind==='shed'||b.veerbhadra&&!b.veerbhadraRoof.plots.length;
+  const detailed=(b.frontages||b.landmark==='amar')&&!steel&&b.landmark!=='highstreet';
   if(steel){
     for(let i=l-h*2;i<l+w;i+=6)line(g,[i,t],[i+2*h,t+h],m.pale,3);
     if(stadium)for(let i=l-h*2;i<l+w;i+=33)line(g,[i,t],[i+2*h,t+h],m.accent,5);
@@ -1454,9 +1647,13 @@ function roof(g,v,b,night,rng,point){
   path(g,v);g.lineWidth=8;g.strokeStyle='#1b192941';g.stroke();
   path(g,v);g.lineWidth=4;g.strokeStyle=b.landmark?m.glint:m.pale;g.stroke();
   if(b.landmark==='highstreet')terrace(g,m,b,rng,point);
-  else if(!steel)roofDetails(g,v,b,m,rng,l,t,w,h);
+  else if(!steel&&!detailed)roofDetails(g,v,b,m,rng,l,t,w,h);
   g.restore();
   path(g,v);g.lineWidth=1;g.strokeStyle=m.wall;g.stroke();
+  if(detailed&&!paintNeighbourRoof(g,v,b,m,point)){
+    g.save();path(g,v);g.clip();
+    roofDetails(g,v,b,m,rng,l,t,w,h);g.restore();
+  }
 }
 export function drawBuilding(ctx,b,point,night=0){
   const base=b.poly.map(([x,y])=>point(x,y));

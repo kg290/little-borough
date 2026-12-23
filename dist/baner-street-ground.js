@@ -22,7 +22,7 @@ export function streetGround(grid,allRoads){
       const [u,v]=world?[a,b]:viewAxes(a,b);
       return [(u-x)*density,(v-y)*density];
     };
-    drawGround(g,view,point,roads.filter(r=>r.kind!=='rail'),areas,0);
+    drawGround(g,view,point,roads.filter(r=>r.kind!=='rail'),areas,0,undefined,buildings);
     hillGround(g,point,view,roads,areas);
     forecourtGround(g,point,view,allRoads);
     // Contact shade stays attached to the mapped footprint as the camera moves.

@@ -9,6 +9,20 @@ import {drawBicycle} from './bicycle.js';
 import {drawGreen} from './baner-green.js';
 import {clamp,distance} from './baner-world.js';
 import {forecourt} from './baner-forecourt.js';
+import {paintYards} from './baner-neighbour-yards.js';
+import {paintVerges} from './baner-neighbour-verges.js';
+import {paintWorks} from './baner-neighbour-works.js';
+import {paintOrchid} from './baner-neighbour-orchid.js';
+import {paintLaneFour} from './baner-neighbour-lane-four.js';
+import {paintEmirusGrounds} from './baner-neighbour-emirus.js';
+import {paintSerenade} from './baner-neighbour-serenade.js';
+import {paintRajyog} from './baner-neighbour-rajyog.js';
+import {paintWestern} from './baner-neighbour-western.js';
+import {paintNaidu} from './baner-neighbour-naidu.js';
+import {paintVinayak} from './baner-neighbour-vinayak.js';
+import {paintSideCourts} from './baner-neighbour-courts.js';
+import {paintDepot} from './baner-neighbour-depot.js';
+import {paintVeerbhadra} from './baner-neighbour-veerbhadra.js';
 import {crossingActive,crossingZone,crossingClear} from './baner-rear.js';
 import {highStreet} from './baner-highstreet.js';
 import {vendors} from './baner-vendors.js';
@@ -93,7 +107,18 @@ export function playerSprite(c,point,state,night){
   c.restore();
 }
 export const customVerge=(x,y)=>shrineVerge(x,y)||blockVerge(x,y)||x>=-51&&x<49&&y>=-112&&y<78||
-  x>=49&&x<=67&&y>=-56&&y<=41||
+  x>=-256&&x< -155&&y> -172&&y< -144||
+  x>=-68&&x<=12&&y>=265&&y<333||x>=-100&&x<=1&&y>298&&y<391||
+  x>=340&&x<383&&y>=24&&y<174||
+  // The oblique Baner Road verge ends at the depot wall. The service
+  // yard itself uses its own mapped boundary in the planting pass.
+  x>=-368&&x< -308&&Math.abs(y-.41*x-60)<7||
+  x> -341&&x< -284&&y< -76&&y> -106&&y<.392*x+28||
+  x>27&&x<54&&y< -166&&y> -205||x>=86&&x<=113&&y< -125&&y> -236||
+  x>164&&x<220&&y> -177&&y< -139||x>245&&x<286&&y> -100&&y< -5||
+  x>=238&&x<=286&&y>=-5&&y<21||
+  x> -156&&x< -115&&y> -182&&y< -130||x> -81&&x< -32&&y> -180&&y< -123||
+  x>=49&&x<=67&&y>=-56&&y<=41||x>=49&&x<=85&&y>=-85&&y< -56||
   x>=-32&&x<9&&y>=-217&&y< -112||
   x>=9&&x<=72&&y>=-151&&y< -110||
   x>=580&&x<620&&y>231&&y<254||x>=620&&x<691&&y>211&&y<254||
@@ -255,7 +280,7 @@ export function busStops(c,point,s,add,visible){
 }
 
 // Planted verges at the office forecourt, the High Street promenade and the Mula.
-export function gardens(c,point,s,add,visible){
+export function gardens(c,point,s,add,visible,buildings=[]){
   function plant(x,y,id,kind){
     if(!visible(x,y,110))return;
     const [u,v]=point(x,y);
@@ -270,7 +295,21 @@ export function gardens(c,point,s,add,visible){
     });
   }
   forecourt(c,point,s,add,visible,pedestrian);
+  paintYards(c,point,s,add,visible,buildings);
   vendors(c,point,s,add,visible);
+  paintWorks(c,point,s,add,visible);
+  paintOrchid(c,point,s,add,visible);
+  paintLaneFour(c,point,s,add,visible);
+  paintEmirusGrounds(c,point,s,add,visible);
+  paintSerenade(c,point,s,add,visible);
+  paintRajyog(c,point,s,add,visible);
+  paintWestern(c,point,s,add,visible);
+  paintNaidu(c,point,s,add,visible);
+  paintVinayak(c,point,s,add,visible);
+  paintSideCourts(c,point,s,add,visible);
+  paintDepot(c,point,s,add,visible);
+  paintVeerbhadra(c,point,s,add,visible);
+  paintVerges(c,point,s,add,visible);
   highStreet(c,point,s,add,visible);
   if(visible(1682,40,1060)){
     for(let j=0;j<114;j++){

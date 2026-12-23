@@ -14,26 +14,35 @@ function dot(c,x,y,r,color,ring=''){
 export function atlasFit({left,right,top,bottom},w,h){
   return Math.min(w/(right-left+250),h/(bottom-top+250));
 }
-function paint(c,map,k,outline,rect){
-  c.fillStyle='#254445';c.fillRect(...rect);
+function paint(c,map,k,outline,rect,mini=false){
+  c.fillStyle=mini?'#d0d7aa':'#254445';c.fillRect(...rect);
   for(const a of map.areas){
     path(c,a.poly);
     if(a.kind==='stream'||a.kind==='river'){
       c.strokeStyle='#5499a4';c.lineWidth=a.kind==='stream'?3:19;c.stroke();
     }else{
-      c.fillStyle=a.kind==='water'?'#579da9':/park|garden|grass|wood|pitch|stadium|recreation|sports|scrub/.test(a.kind)?'#45725a':'#345253';c.fill();
+      const green=/park|garden|grass|wood|pitch|stadium|recreation|sports|scrub/.test(a.kind);
+      c.fillStyle=a.kind==='water'?'#579da9':green?(mini?'#85b37c':'#45725a'):(mini?'#e4d5ae':'#345253');c.fill();
     }
   }
-  c.fillStyle='#54716c';
-  for(const b of map.buildings){path(c,b.poly);c.fill();}
+  c.fillStyle=mini?'#b69781':'#54716c';
+  for(const b of map.buildings){
+    path(c,b.poly);c.fill();
+    if(mini){c.closePath();c.strokeStyle='#886e69';c.lineWidth=.9;c.stroke();}
+  }
   c.lineJoin='round';
+  if(mini)for(const r of map.roads){
+    if(r.kind==='rail')continue;
+    path(c,r.poly);c.strokeStyle='#897564';c.lineWidth=Math.max(2,r.width*.88)+2.5;c.stroke();
+  }
   for(const r of map.roads){
     if(r.kind==='rail')continue;
     path(c,r.poly);
-    c.strokeStyle=r.kind==='trunk'?'#ffbb72':r.width>=7?'#f6dda7':r.access==='private'?'#638280':'#95aba0';
+    c.strokeStyle=mini?(r.width>=7?'#ffca64':'#fff7d9'):
+      r.kind==='trunk'?'#ffbb72':r.width>=7?'#f6dda7':r.access==='private'?'#638280':'#95aba0';
     c.lineWidth=Math.max(1/k,r.width*.88);c.stroke();
   }
-  c.setLineDash([9,6]);c.strokeStyle='#c0acd1';c.lineWidth=3;
+  c.setLineDash([9,6]);c.strokeStyle=mini?'#a8426d':'#c0acd1';c.lineWidth=3;
   for(const r of map.roads)if(r.kind==='rail'){path(c,r.poly);c.stroke();}
   c.setLineDash([]);
   path(c,outline);c.closePath();
@@ -64,6 +73,21 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
   const b=base.getContext('2d');
   b.scale(base.width/rect[2],base.height/rect[3]);b.translate(-rect[0],-rect[1]);
   paint(b,map,k,outline,rect);
+  // Cache just the streets around the player at compass resolution.
+  // The extra margin covers corner-to-corner rotation and short trips.
+  const patch=document.createElement('canvas'),size=512;
+  patch.width=patch.height=size;
+  let px=Infinity,py=Infinity;
+  function drawPatch(c,x,y){
+    if(Math.abs(px-x)>50||Math.abs(py-y)>50){
+      px=Math.round(x);py=Math.round(y);
+      const l=px-size/2,t=py-size/2,ctx=patch.getContext('2d');
+      ctx.setTransform(1,0,0,1,-l,-t);
+      const area=nearby(grid,{left:l-24,top:t-24,right:l+size+24,bottom:t+size+24});
+      paint(ctx,area,1,outline,rect,true);
+    }
+    c.drawImage(patch,px-size/2,py-size/2);
+  }
   function draw(c,scale,cx,cy,small,selected=null,route=[],pins=s.stops){
     const {width:w,height:h}=c.canvas;
     const {x,y,fx,fy}=s.player;
@@ -102,7 +126,8 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
         labels.push([x,y,half]);c.fillStyle=b.id===selected?.key?'#fff3c1':'#e5f2e9';
         c.strokeText(name,x,y);c.fillText(name,x,y);
       }
-    }else c.drawImage(base,...rect);
+    }else if(small)drawPatch(c,cx,cy);
+    else c.drawImage(base,...rect);
     if(!small&&conditions){
       const peak=congestion(s.time);
       c.save();c.globalAlpha=.87;c.lineCap='round';
@@ -149,7 +174,7 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
     if(route.length){
       path(c,[[x,y],...route]);c.lineCap=c.lineJoin='round';
       c.lineWidth=(small?12:8)/scale;c.strokeStyle='#19383a';c.stroke();
-      c.lineWidth=(small?8:5)/scale;c.strokeStyle='#ffc468';c.stroke();
+      c.lineWidth=(small?7:5)/scale;c.strokeStyle=small?'#40ecda':'#ffc468';c.stroke();
     }
     for(const stop of pins){
       const [u,v]=stop.approach;
@@ -157,14 +182,16 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
         dot(c,u,v,6*ratio/scale,'#fbf0cd','#bd2463');continue;
       }
       const stamps=pins===s.stops?s.visits:s.tasted;
-      dot(c,u,v,(small?9:5)/scale,stamps.includes(stop.id)?'#75dac1':'#ffd584','#233a3c');
+      dot(c,u,v,(small?8:5)/scale,stamps.includes(stop.id)?'#60d9c2':'#ffba48','#312a3b');
     }
     if(small)for(const station of stations)dot(c,...station.approach,10/scale,'#e63980','#ffe6d0');
     if(selected)dot(c,...selected.approach,10/scale,'#ec6f40','#fff6db');
-    dot(c,x,y,(small?18:8)/scale,'#fff6dc','#173844');
+    dot(c,x,y,(small?17:8)/scale,'#fff6dc','#173844');
     c.translate(x,y);c.rotate(Math.atan2(fy,fx));c.scale(1/scale,1/scale);
-    const l=small?26:13;
-    path(c,[[l,0],[-l*.45,-l*.5],[-l*.23,0],[-l*.45,l*.5]]);c.fillStyle='#d65b33';c.fill();
+    const l=small?28:13;
+    path(c,[[l,0],[-l*.45,-l*.5],[-l*.23,0],[-l*.45,l*.5]]);
+    if(small){c.closePath();c.strokeStyle='#322435';c.lineJoin='round';c.lineWidth=6;c.stroke();}
+    c.fillStyle=small?'#f45a39':'#d65b33';c.fill();
     c.restore();
   }
   const radar=document.querySelector('#radar canvas').getContext('2d');
@@ -177,9 +204,11 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
     const key=s.route.length?null:[angle,x,y,fx,fy,s.visits.length].join('/');
     if(key&&key===radarKey)return;
     radarKey=key;
-    north.style.left=(50+43*Math.sin(angle))+'%';
-    north.style.top=(50-43*Math.cos(angle))+'%';
-    draw(radar,1.04,x,y,true,null,s.route);
+    const dx=Math.sin(angle)/radar.canvas.width,dy=-Math.cos(angle)/radar.canvas.height;
+    const radius=1/Math.max(Math.abs(dx)/42,Math.abs(dy)/37);
+    north.style.left=(50+dx*radius)+'%';
+    north.style.top=(50+dy*radius)+'%';
+    draw(radar,1.14,x,y,true,null,s.route);
   }
   // Build search fields on first use. Preserve directory order inside each
   // rank without sorting every match on every keystroke.

@@ -126,6 +126,19 @@ export function streetName(grid,x,y){
     if(y< -86)return 'West lane · Coffee kiosk';
     return y< -50?'West lane · Baner Biz Bay':'Amar Paradigm · Gate 3';
   }
+  if(x>=25&&x<=52&&y>=-91&&y< -31)return 'Amar Paradigm · East side';
+  if(x>52&&x<87&&y>=-91&&y< -55)return 'Serenade';
+  if(x>=48&&x<=68&&y>=-55&&y< -8)return 'Sumati lane';
+  if(x>0&&x<78&&y>=-206&&y< -137)return 'Crosswinds Society';
+  if(x>=-82&&x<=-32&&y>=-181&&y< -123)return 'Emirus';
+  if(x>=-156&&x<=-105&&y>=-181&&y<=-130)return 'Roll Ball & Skating';
+  if(x>=-278&&x<=-170&&Math.abs(y+148.9-(x+170.9)*.0712)<10)return 'Lane Number 1';
+  if(x>=-278&&x<=-190&&Math.abs(y+194.8-(x+202.3)*.073)<9)return 'Lane Number 2';
+  if(x>=-279&&x<=-152&&Math.abs(y+237.1-(x+210.6)*.102)<14)return 'Lane Number 3';
+  if(x>221&&x<267&&y> -200&&y< -124)return 'Dr Naidu Hospital';
+  if(x>=-334&&x< -214&&Math.abs(y-207-(x+236.2)*.099)<12)return 'Vinayak Residency Road';
+  if(y>=-66&&y<=87&&x+y*.14> -386&&x+y*.14< -324)return 'Baner E-Bus Depot';
+  if(x>=-94&&x<=37&&Math.abs(y-277+x*.236)<12)return 'Veerbhadra Nagar Road';
   const rad=80;
   let best=rad,name='';
   for(const r of nearby(grid,{left:x-rad,top:y-rad,right:x+rad,bottom:y+rad},'roads').roads){
@@ -135,6 +148,9 @@ export function streetName(grid,x,y){
       if(d<best){best=d;name=r.name;}
     }
   }
+  // The nearest neighbourhood point can be Balewadi High Street, over
+  // 400 m away. Unnamed residential ways in this block are still in Baner.
+  if(!name&&Math.hypot(x-17.9,y+40.6)<=300)return 'Baner';
   return roadName(name)||areaName(grid,x,y);
 }
 // The rounded balcony outline reached into the kerb. Keep the rear wings
@@ -285,6 +301,13 @@ export function placesForMap(map,stops){
     for(const [name,subtitle,key,approach,food] of [
       ['Amar Paradigm · Gate 3','West lane',amar.key,side],
       ['Amar Paradigm · Rear entrance','Crosswinds lane',amar.key,amar.gates.find(g=>g.side==='rear').approach],
+      ['PMPML Baner E-Bus Depot','Baner Road · entrance',null,[-322.2,-62.9]],
+      ['Veerbhadra Nagar Road','South of Rajyog Society',null,[-24,282.5]],
+      ['Dr Naidu Hospital','Entrance court · Baner',null,[223.7,-147]],
+      ['Emirus garden','Behind Wing G',null,[-56,-132]],
+      ['Pyramid Corporate Park','Baner Road · worksite',null,[-142,68]],
+      ['Serenade gate','Sumati lane',null,[57,-20]],
+      ['Roll Ball & Skating','Western rink · Baner',null,[-130,-155]],
       ['Syngenta India','Amar Paradigm · HQ',amar.key,main],
       ['Syngenta Global Capability Center','Amar Paradigm · 102 & floor 3',amar.key,main],
       ['315Work Avenue','Amar Paradigm · 4',amar.key,side],
@@ -440,6 +463,7 @@ export function placesForMap(map,stops){
     13706671675,13706671666,6116153826,13461268169,10278530164]);
   const laneEntrances={
     ...shrineEntrances,
+    1112455654:[-236.2,207],
     1389631779:[54,-18],1389330265:[60,16],1389330272:[67,-30]
   };
   const {contains}=district(map);

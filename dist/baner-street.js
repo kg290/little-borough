@@ -13,6 +13,7 @@ import {hillWalk} from './baner-hill.js';
 import {createTrains} from './baner-trains.js';
 import {markGates} from './baner-carriage.js';
 import {streetWalls,paintColumn,wallLight} from './baner-street-walls.js';
+import {streetRoofs} from './baner-neighbour-skyline.js';
 import {drawSky,drawHillView,hillVisibility,horizonColor} from './baner-sky.js';
 import {drawGreen} from './baner-green.js';
 import {paintTraffic} from './baner-traffic.js';
@@ -58,7 +59,7 @@ function route(c,cam,s,region){
   c.restore();
 }
 
-function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks){
+function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks,hidden){
   const {w,h,near,far,project,focal,distance}=cam;
   const [px,py]=s.screen;
   const n=s.night,t=s.reduced?0:s.t,ride=taxiFrame(s);
@@ -94,6 +95,7 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks){
   function vehicle(x,y,dx,dy,kind,id,motion,base=0){
     const [u,v,depth]=project(x,y,base);
     if(!visible(x,y,80)||depth<distance*.48)return;
+    if(!motion&&!base&&hidden(x,y,kind==='bus'?6.3:3.4,kind==='bus'?4.6:3.1,.45))return;
     // A car stopped at the kerb may fill the line of sight to a waiting
     // pedestrian. Fade as one passes, while retaining the vehicle outline.
     const extent=kind==='bus'?5.5:kind==='car'?2.4:1.5;
@@ -110,6 +112,7 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks){
     }});
   }
   add.vehicle=vehicle;
+  add.hidden=hidden;
   // Ground shadows stay in place even when a foreground canopy is culled.
   add.treeShade=(x,y,r)=>{
     if(n>.94||s.rain||!visible(x,y,r*35))return;
@@ -190,7 +193,7 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks){
       add(x,y,()=>pedestrian(c,u,v,walker(s,id,...spriteDirection(dx,dy),motion)));
     });
   }
-  gardens(c,project,s,add,visible);
+  gardens(c,project,s,add,visible,atlas.buildings);
   landscape(c,cam,s,atlas,add,visible,grid);
   hillWalk(c,project,s,add,visible,grid,terrain);
   busStops(c,project,s,add,visible);
@@ -281,8 +284,9 @@ export function streetRenderer(canvas,map,grid=indexWorld(map)){
         s.windowSeat?camera(x,y,w,h,1,rise,2.1,true):camera(x,y,w,h,s.zoom,rise,bridgeEye(x,y,rise));
       const atlas=nearby(grid,frustum(cam)),columns=[];
       if(s.windowSeat)atlas.buildings=atlas.buildings.filter(b=>b.kind!=='train_station');
-      walls.collect(cam,atlas.buildings,s,columns);
-      view={key,atlas,columns};
+      const hidden=walls.collect(cam,atlas.buildings,s,columns);
+      streetRoofs(c,cam,atlas.buildings,s,columns);
+      view={key,atlas,columns,hidden};
     }
     walls.animate(s);
     s.screen=cam.project(x,y,rise).slice(0,2);
@@ -295,7 +299,7 @@ export function streetRenderer(canvas,map,grid=indexWorld(map)){
     junctionOverhangs(c,cam,s,queue);
     shrineTowers(c,cam,s,queue);
     if(!s.windowSeat)trains(c,cam,s,queue);
-    streetLife(c,cam,s,view.atlas,queue,grid,map.terrain,tracks);
+    streetLife(c,cam,s,view.atlas,queue,grid,map.terrain,tracks,view.hidden);
     queue.sort((a,b)=>b.depth-a.depth);
     let player;
     for(const item of queue){

@@ -1,6 +1,7 @@
 import {segment,metroHeight} from './baner-world.js';
 import {onDeck,bypassShade} from './baner-bypass.js';
 import {amarCrossing} from './baner-junction.js';
+import {paintSetbacks} from './baner-neighbour-paving.js';
 
 // Baner ground uses one world-aligned pattern space for every tile. Eight
 // material samples per metre keeps thin paint and kerbs readable at native zoom.
@@ -178,7 +179,7 @@ function shoreline(c,poly,view){
   });
 }
 
-function area(c,{kind,poly,name},view){
+function area(c,{kind,poly,name,id},view){
   if(kind==='river'||kind==='stream'){
     if(!touchesTile(poly,view))return;
     const w=kind==='river'?20:3;
@@ -195,7 +196,9 @@ function area(c,{kind,poly,name},view){
     stripe(c,edge,2.2,'#a9966b');
   }
   trace(c,poly);c.closePath();
-  c.fillStyle=material(c,land[kind]);c.fill();
+  // Keep the actual mapped outline of the bypass meadow and the fallow
+  // plot next to the Balmoral drive, including the bend in the boundary.
+  c.fillStyle=material(c,id===1540277076?'field':id===709192755?'dust':land[kind]);c.fill();
   c.setLineDash([]);
   if(kind==='pitch')field(c,poly,name);
   if(kind==='stadium'||kind==='track'){
@@ -578,7 +581,7 @@ function metro(c,view,lines,depth,overlay,deckHeight){
   }
 }
 
-export function drawGround(c,view,point,roads,areas,night,overlay){
+export function drawGround(c,view,point,roads,areas,night,overlay,buildings){
   const [ox,oy]=point(0,0),[ux,uy]=point(1,0),[vx,vy]=point(0,1);
   c.save();
   c.transform((ux-ox)/S,(uy-oy)/S,(vx-ox)/S,(vy-oy)/S,ox,oy);
@@ -588,6 +591,7 @@ export function drawGround(c,view,point,roads,areas,night,overlay){
   dryLots(c,view);
   const landuses=[...areas].sort((a,b)=>landLayer(a.kind)-landLayer(b.kind)||a.id-b.id);
   for(const a of landuses)area(c,a,view);
+  paintSetbacks(c,view,buildings,S,material);
   const ways=roads.filter(r=>!onDeck(r)&&touchesTile(r.poly,view)).sort((a,b)=>a.width-b.width||a.id-b.id);
   const joins=new Map(),rails=ways.filter(r=>r.kind==='rail');
   for(const r of ways){

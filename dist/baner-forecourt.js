@@ -8,6 +8,18 @@ import {westWalls,westGround} from './baner-west.js';
 import {eastWalls,eastGround} from './baner-east.js';
 import {plazaWalls,plazaGround} from './baner-plaza.js';
 import {diningWalls,diningGround} from './baner-dining.js';
+import {orchidFixtures,orchidWalls,orchidGround} from './baner-neighbour-orchid.js';
+import {worksGround} from './baner-neighbour-works.js';
+import {laneFourWalls,laneFourFixtures,laneFourGround} from './baner-neighbour-lane-four.js';
+import {emirusWalls,emirusFixtures,emirusGround} from './baner-neighbour-emirus.js';
+import {serenadeWalls,serenadeFixtures,serenadeGround} from './baner-neighbour-serenade.js';
+import {rajyogWalls,rajyogFixtures,rajyogGround,rajyogPanel} from './baner-neighbour-rajyog.js';
+import {westernWalls,westernFixtures,westernGround} from './baner-neighbour-western.js';
+import {naiduWalls,naiduFixtures,naiduGround} from './baner-neighbour-naidu.js';
+import {vinayakWalls,vinayakFixtures,vinayakGround} from './baner-neighbour-vinayak.js';
+import {courtEdges,courtFixtures,sideCourtGround} from './baner-neighbour-courts.js';
+import {depotWalls,depotFixtures,depotGround} from './baner-neighbour-depot.js';
+import {veerbhadraWalls,veerbhadraFixtures,veerbhadraGround} from './baner-neighbour-veerbhadra.js';
 import {laneWalls,laneGround} from './baner-sumati-lane.js';
 import {courtWalls,courtGround} from './baner-court.js';
 import {blockWalls,blockGround} from './baner-blocks.js';
@@ -29,15 +41,21 @@ const walls=[
   [onWest(-36.6),onWest(-37.2),1,2.04],
   [onWest(-46),onWest(-54),4,2.04],
   [onWest(-54),onWest(-106),24,2.04],
-  [[32,69.9],[106,102.76],31,2.22]
+  [[32,69.9],[106,102.76],31,2.22,rajyogPanel]
 ];
 // Share the wall runs with route planning so paths use the actual openings.
-export const perimeter=[...walls,...westWalls,...eastWalls,...plazaWalls,...diningWalls,...laneWalls,...courtWalls,...blockWalls,...rearWalls].map(([[x,y],[u,v],kind])=>{
+function wallHull([[x,y],[u,v],kind]){
   const k=(kind==='mesh'?.30:.38)/Math.hypot(u-x,v-y),a=(v-y)*k,b=(x-u)*k;
   // Overlap joints at bends so a diagonal movement can't slip between panels.
   const dx=kind==='mesh'?-b/6:0,dy=kind==='mesh'?a/6:0;
   return {poly:[[x+a-dx,y+b-dy],[u+a+dx,v+b+dy],[u-a+dx,v-b+dy],[x-a-dx,y-b-dy]]};
-}).concat(rearFixtures);
+}
+export const neighbourhoodBarriers=[...orchidWalls,...laneFourWalls,...emirusWalls,...serenadeWalls,
+  ...rajyogWalls,...westernWalls,...naiduWalls,...vinayakWalls,...courtEdges,...depotWalls,...veerbhadraWalls]
+  .map(wallHull).concat(orchidFixtures,laneFourFixtures,depotFixtures,veerbhadraFixtures,
+  emirusFixtures,serenadeFixtures,rajyogFixtures,westernFixtures,naiduFixtures,vinayakFixtures,courtFixtures);
+export const perimeter=[...walls,...westWalls,...eastWalls,...plazaWalls,...diningWalls,...laneWalls,
+  ...courtWalls,...blockWalls,...rearWalls].map(wallHull).concat(rearFixtures,neighbourhoodBarriers);
 const frac=i=>{const v=Math.sin(i*124.71)*8917;return v-Math.floor(v);};
 const mix=(a,b,t)=>a.map((n,i)=>n+(b[i]-n)*t);
 function face(c,points,ink){
@@ -84,6 +102,15 @@ export function pavingBrush(c,p){
 export function forecourtGround(c,p,view,roads){
   const brush=pavingBrush(c,p),{path,slab}=brush;
   blockGround(view,path,slab);
+  orchidGround(c,p,view);
+  worksGround(c,p,view);
+  laneFourGround(view,brush);
+  naiduGround(view,brush);
+  vinayakGround(view,brush);
+  sideCourtGround(view,brush);
+  depotGround(view,brush);
+  veerbhadraGround(view,brush);
+  emirusGround(view,brush);
   if(view.left>680||view.right< -325||view.top>255||view.bottom< -218)return;
   westGround(view,path,slab);
   eastGround(view,path,slab);
@@ -91,6 +118,9 @@ export function forecourtGround(c,p,view,roads){
   diningGround(view,path,slab);
   laneGround(view,path,slab);
   courtGround(view,path,slab);
+  serenadeGround(view,brush);
+  rajyogGround(view,brush);
+  westernGround(view,brush);
   if(view.right< -92||view.left>133||view.top>116)return;
   path([-63,28],[-34,40],[-37,49],[-66,39],8,24,'#aba193');
   amarGround(view,roads,brush);
@@ -202,13 +232,14 @@ export function forecourt(c,p,s,add,visible,person){
       drawGreen(c,seed,kind,s.night);
     },(small?12:30)*k,(small?9:76)*k);
   }
-  function wall(a,b,count,h=2.35){
+  function wall(a,b,count,h=2.35,finish){
     for(let i=0;i<count;i++){
       const [x,y]=mix(a,b,i/count),[l,r]=mix(a,b,(i+1)/count);
       const A=p(x,y),B=p(l,r),C=p(l,r,h),D=p(x,y,h);
       const side=A[1]>B[1];
       if(!add.vehicle)face(c,[A,B,[B[0]+8,B[1]-2],[A[0]+8,A[1]-2]],'#24252e55');
       prop((x+l)/2,(y+r)/2,()=>{
+        if(finish)return finish(c,p,x,y,l,r,i,h,n);
         face(c,[A,B,C,D],n?'#565864':side?'#92938f':i%2?'#bdbeba':'#b7bab9');
         stroke(c,A,D,'#6d65589c');
         stroke(c,A,B,'#776f65',2);

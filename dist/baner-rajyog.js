@@ -157,7 +157,7 @@ export function rajyogFacade(g,w,h,m,b,front){
     windows(6,65,94,16,10);
     for(const x of [3,32,65,99])r(x,64,4,17,'#d9d6ca');
     dusk();
-    if(main){
+    if(main&&(m.street||!b.frontages)){
       r(30,2,46,9,lit?'#c2c3a5':'#f5f3df');
       sign('techlead',53,6,44,10,lit?'#159444':'#107735');
     }
@@ -203,7 +203,7 @@ export function rajyogFacade(g,w,h,m,b,front){
     }
     dusk();
     if(main){
-      sign('WAY DOWN SOUTH',32,5,60,7,lit?'#ffaf51':'#f68b32');
+      if(m.street||!b.frontages)sign('WAY DOWN SOUTH',32,5,60,7,lit?'#ffaf51':'#f68b32');
       r(0,106,64,9,lit?'#ffc48c':'#d7b591');
       sign('Way Down South',35,110.5,56,7,'#842917');
       r(0,115,64,4,orange);

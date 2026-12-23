@@ -139,6 +139,27 @@ export function storeName(id,edge,u,v){
 // Geometry only needs a new texture when the window lighting changes band.
 export const wallLight=night=>night>.72?1:night>.27?.5:0;
 
+// Keep depth sorting authoritative. A post, shrub or parked vehicle can be
+// skipped only if an opaque facade already covers its entire projection.
+// Leave a couple of pixels around silhouettes for outlines and rounding.
+export function behindFacades(cam,solid){
+  const {w,center,focal,horizon,near,project}=cam;
+  return (x,y,radius,height,below=0)=>{
+    const [u,v,d]=project(x,y);
+    if(d-radius<=near)return false;
+    const k=focal/(d-radius),drift=radius/(d-radius);
+    const wide=k*radius+drift*Math.abs(u-center)+2;
+    const extra=drift*Math.abs(v-horizon)+2;
+    const top=v-extra-k*height,bottom=v+extra+k*below;
+    const end=Math.min(w,Math.ceil(u+wide));
+    for(let j=Math.max(0,Math.floor(u-wide));j<end;j++){
+      const wall=solid[j];
+      if(!wall||wall.opacity!==1||wall.depth>=d-radius||wall.top>top||wall.bottom<bottom)return false;
+    }
+    return true;
+  };
+}
+
 // Interpolate 1/depth and texture position/depth along the projected wall.
 // A column has one depth from pavement to roof, so it can be sorted with
 // the actors, trees and vehicles without splitting the sprite artwork.
@@ -163,6 +184,7 @@ export function streetWalls(){
     const {w,h,eye,origin,right,focal,horizon,center,far,near,distance}=cam;
     const night=wallLight(s.night);
     lighted.clear();
+    const solid=new Array(w);
     hits=Array.from({length:w},()=>[]);
     for(const b of buildings){
       if(!geometry.has(b))geometry.set(b,edges(b));
@@ -237,10 +259,13 @@ export function streetWalls(){
         if(top>=covered)continue;
         const {edge,b,base}=face;
         if(!face.image){
-          const key=b.id+'/'+edge.i+'/'+night+'/'+!!face.main;
+          const profile=b.frontages?.[edge.i];
+          const stable=profile&&!profile.custom;
+          const key=b.id+'/'+edge.i+'/'+night+'/'+(stable?profile.main:!!face.main);
           face.image=textures(key,()=>{
             // Reserve the larger textures for hand-drawn façades and small signs.
-            const density=detailedWalls.has(b.id)||signedEdge[b.id]===edge.i||sites[b.id]?14:7;
+            const density=detailedWalls.has(b.id)||signedEdge[b.id]===edge.i||sites[b.id]||b.veerbhadra||b.id===359924556||
+              stable&&(profile.shops.length||profile.main&&profile.name||b.landmark==='highstreet')?14:stable?9:7;
             const im=surface(clamp(Math.round(edge.width*density),2,1536),clamp(Math.round((face.roof-base)*density),2,768));
             paintStreetWall(im.getContext('2d'),b,im.width,im.height,edge.front,!!face.main,night,edge.i);
             return im;
@@ -254,10 +279,14 @@ export function streetWalls(){
           crop:edge.bay?Math.round(edge.bay.top*im.height):trim?Math.round(trim*im.height/(bottom-strip.top)):0,
           stop:edge.bay?Math.round(edge.bay.bottom*im.height):im.height,
           opacity,haze:haze*(s.rain?1:.80),sy,end});
-        if(!base&&!edge.bay&&opacity===1)covered=Math.max(0,top);
+        if(!base&&!edge.bay&&opacity===1){
+          solid[x]??=queue[queue.length-1];
+          covered=Math.max(0,top);
+        }
         if(!covered)break;
       }
     }
+    return behindFacades(cam,solid);
   }
   return {collect,pick,storefront,animate};
 }

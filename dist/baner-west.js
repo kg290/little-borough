@@ -72,13 +72,13 @@ export function label(c,text,x,y,w,h,color){
 export function boundaries(c,p,s,add,visible,runs=westWalls,paintPanel){
   const n=s.night>.42,street=!!add.vehicle,playerDepth=street&&s.player?p(s.player.x,s.player.y)[2]:0;
   for(const [[x,y],[u,v],kind] of runs){
-    const mesh=kind==='mesh',hoarding=kind==='hoarding',blue=kind==='blue'||kind==='tin'||hoarding,rail=kind==='rail'||kind==='parapet',green=kind==='planter';
+    const mesh=kind==='mesh'||kind==='stoneMesh',hoarding=kind==='hoarding',blue=kind==='blue'||kind==='tin'||kind==='screen'||hoarding,rail=kind==='rail'||kind==='parapet',green=kind==='planter';
     const count=Math.ceil(Math.hypot(u-x,v-y)/(blue?3.85:2.75)),dx=(u-x)/count,dy=(v-y)/count;
     for(let i=0;i<count;i++){
       const a=x+i*dx,b=y+i*dy,m=a+dx/2,k=b+dy/2;
       if(!visible(m,k,45))continue;
       const d=street?p(m,k)[2]:0;
-      if(street&&(d<playerDepth*.54||d>115))continue;
+      if(street&&(d<playerDepth*.54||d>115||add.hidden?.(m,k,blue?2.1:1.68,blue?3.1:2.91)))continue;
       const detail=!street||d<61;
       const at=(t,z)=>p(a+t*dx,b+t*dy,z);
       function paint(c){
@@ -116,6 +116,14 @@ export function boundaries(c,p,s,add,visible,runs=westWalls,paintPanel){
           }else strip(0,1,.23,top-.23,'#41434138');
           bar(top,'#393f40',1.15);
           line(c,at(0,0),at(0,top+.13),'#2b3437',1.5);
+          if(kind==='stoneMesh'){
+            strip(0,1,0,.68,n?'#3d3541':'#797369');
+            if(detail)for(let row=0;row<3;row++)for(let j=0;j<5;j++){
+              const t=Math.max(0,j*.27-.13*(row%2));
+              if(t<1)strip(t,Math.min(.25,1-t),.03+row*.21,.18,(j+row+i)%3?'#c8b99d54':'#332c3655');
+            }
+            bar(.68,n?'#706d72':'#cbbfac',1.7);
+          }
           if(rail)strip(0,.19,0,2.01,'#b8a785');
           if(kind==='parapet'){
             strip(0,1,0,.76,'#a3937c');strip(.97,.03,0,.76,'#766b5f');
@@ -135,7 +143,8 @@ export function boundaries(c,p,s,add,visible,runs=westWalls,paintPanel){
             }
           }
         }else if(blue){
-          strip(0,1,0,2.8,hoarding?(i%3?'#9eb8a0':'#d5cfb6'):kind==='tin'?(i%2?'#dadacd':'#384e69'):i%3?'#357d99':'#3485a9');
+          strip(0,1,0,2.8,hoarding?(i%3?'#9eb8a0':'#d5cfb6'):kind==='tin'?(i%2?'#dadacd':'#384e69'):
+            kind==='screen'?(i%3?'#4e5a60':'#62696e'):i%3?'#357d99':'#3485a9');
           if(hoarding&&detail)for(let j=0;j<13;j++){
             const h=.11+.36*Math.abs(Math.sin(a*13+j*4));
             strip(j/13,.046,2.8-h,h,'#87492c7d');
@@ -181,7 +190,8 @@ export function boundaries(c,p,s,add,visible,runs=westWalls,paintPanel){
           }
         }
       }
-      add(m,k,()=>paintPanel?paintPanel(m,k,at,paint):paint(c),true);
+      if(add.panel)add.panel(m,k,kind+'/'+n,paint);
+      else add(m,k,()=>paintPanel?paintPanel(m,k,at,paint):paint(c),true);
     }
   }
 }
@@ -374,12 +384,13 @@ export function blockProps(c,p,s,add,visible,sprite){
   const t=s.reduced?0:s.t||0,street=!!add.vehicle;
   const depth=street&&s.player?p(s.player.x,s.player.y)[2]:0;
   function plant(x,y,id,size,kind='tree'){
-    const small=kind==='bush'||kind==='pot';
+    const small=kind==='bush'||kind==='pot'||kind==='scrub';
     if(!visible(x,y,120))return;
     if(!small){
       add.treeShade?.(x,y,size*1.3);
       if(street&&p(x,y)[2]<depth-1.9)return;
     }
+    if(add.hidden?.(x,y,size*(small?2.1:6.35),size*(small?2.8:10.5),size*.64))return;
     sprite(x,y,()=>{
       if(!street&&s.screen&&!s.selfie){
         const [u,v]=p(x,y),[px,py]=s.screen;

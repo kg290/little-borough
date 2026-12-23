@@ -31,7 +31,8 @@ function along(points,x,y,clearance){
 function plantTile(grid,i,j){
   const left=i*size,top=j*size,plants=[];
   const {areas,buildings,roads}=nearby(grid,{left:left-16,top:top-16,right:left+size+16,bottom:top+size+16});
-  const plots=areas.filter(a=>bare.has(a.kind)||density[a.kind]).map(a=>({...a,...bounds(a.poly)}));
+  const plots=areas.filter(a=>a.id===1070595839||bare.has(a.kind)||density[a.kind])
+    .map(a=>({...a,...bounds(a.poly),bare:a.id===1070595839||bare.has(a.kind)}));
   const rows=areas.filter(a=>a.kind==='tree_row');
   const props=roads.filter(r=>r.kind!=='rail'&&r.width>=4.5).flatMap(r=>streetTemplate(r).props);
   const streams=areas.filter(a=>a.kind==='stream');
@@ -64,7 +65,7 @@ function plantTile(grid,i,j){
     let cover='lot';
     for(const p of plots){
       if(x<p.left||x>p.right||y<p.top||y>p.bottom||!inside(p.poly,x,y))continue;
-      if(bare.has(p.kind)){cover=null;break;}
+      if(p.bare){cover=null;break;}
       if(!density[cover]||density[p.kind]>density[cover])cover=p.kind;
     }
     if(!cover||roll>(density[cover]??.18)||!clear(x,y)||rows.some(a=>along(a.poly,x,y,5)))continue;
@@ -73,7 +74,7 @@ function plantTile(grid,i,j){
     plants.push([x,y,kind,Math.abs(seed),.76+roll*.48+form*.24]);
     if(wild&&form>.53){
       const a=x+3.4*form,b=y-2.6;
-      if(clear(a,b)&&!plots.some(p=>bare.has(p.kind)&&inside(p.poly,a,b)))plants.push([a,b,'bush',Math.abs(seed)+11,.72]);
+      if(clear(a,b)&&!plots.some(p=>p.bare&&inside(p.poly,a,b)))plants.push([a,b,'bush',Math.abs(seed)+11,.72]);
     }
   }
   return plants;
@@ -183,6 +184,7 @@ export function landscape(c,cam,s,atlas,add,visible,grid){
   }
   for(const area of atlas.areas){
     if(area.kind==='pitch')equipment(c,cam,area,add,visible);
-    if(area.kind==='construction')hoarding(c,cam,area,grid,add,visible);
+    // The plot beside Calibre House has an explicit, walkable gate.
+    if(area.kind==='construction'&&area.id!==1496288691)hoarding(c,cam,area,grid,add,visible);
   }
 }

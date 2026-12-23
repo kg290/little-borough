@@ -12,7 +12,7 @@ const pink=[0x663c4b,0x8b4859,0xb76b76,0xe398a1,0xf9c0ba,0xffdbd1];
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 
 function paint(kind,seed,night){
-  const small=kind==='pot'||kind==='bush',palm=kind==='palm'||kind==='cycad';
+  const small=kind==='pot'||kind==='bush'||kind==='scrub',palm=kind==='palm'||kind==='cycad';
   const w=small?36:118,h=small?26:104;
   const art=document.createElement('canvas');art.width=w;art.height=h;
   const pen=art.getContext('2d'),frame=pen.createImageData(w,h),data=frame.data;
@@ -81,6 +81,22 @@ function paint(kind,seed,night){
     for(let i=0;i<11;i++){
       const x=j(11),y=10+rand()*4-Math.abs(x)*.46;
       line(0,5,x,y,palette[1+i%4]);line(x*.6,y-2,x+1,y+1,palette[3+i%4]);
+    }
+  }else if(kind==='scrub'){
+    // Dry seed heads, mixed tufts and the basalt chips of an open plot.
+    const straw=[0x5b462e,0x805836,0x6a6437,0x858449,0xad8c50,0xc7995d,0xe9c684];
+    for(let i=0;i<10;i++){
+      const x=j(28),y=j(3),v=rand()*2.2;
+      line(x,y,x+v+1,y,0x554237);line(x,y+1,x+v,y+1,i%2?0xb99e81:0x81735e);
+    }
+    for(let i=0;i<5;i++){
+      const x=j(24),y=j(3),h=3+rand()*9;
+      for(let t=-5;t<6;t++){
+        const u=x+t*.95,v=y+(1-Math.abs(t)*.105)*h+j(3);
+        line(x,y,u,v,straw[Math.floor(rand()*4)]);
+        line((x+u)/2,(y+v)/2,u,v,straw[3+Math.floor(rand()*3)]);
+        if(rand()>.76)line(u,v,u+.45,v+2.5,straw[6]);
+      }
     }
   }else if(kind==='bush'){
     for(let k=0;k<7;k++)leaves(-9+k*3,4+j(2),3.6,3.6,3.5+j(2),seed%6===0);
