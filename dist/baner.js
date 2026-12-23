@@ -4,14 +4,15 @@ import {moveActor,screenDirection} from './world.js';
 import {createSoundscape} from './audio.js';
 import {createBanerSound} from './baner-sound.js';
 import {icon} from './play-art.js';
-import {makeStops,placesForMap,nearestDining,prepareDiningBlock,streetName,areaName,metres,distance,routeLength,rides,clamp,travelSpeed,gameLength,mapLength} from './baner-world.js';
+import {makeStops,placesForMap,nearestDining,prepareDiningBlock,streetName,areaName,metres,distance,routeLength,rides,clamp,travelSpeed,gameLength,mapLength,entryAt} from './baner-world.js';
 import {drawDish} from './baner-dishes.js';
 import {createPaths} from './baner-path.js';
 import {perimeter} from './baner-forecourt.js';
+import {balconyLane} from './baner-balcony.js';
 import {boardRoute,advanceTaxi,taxiLabels} from './baner-trip.js';
 import {cityRenderer} from './baner-render.js';
 import {streetRenderer} from './baner-street.js';
-import {streetDirection,turnStreet,drivingBearing,setBearing,viewTurn} from './baner-camera.js';
+import {streetDirection,turnStreet,drivingBearing,setBearing,viewTurn,compassBearing} from './baner-camera.js';
 import {createDriving,drawDashboard,congestion} from './baner-driving.js';
 import {createBusService} from './baner-bus.js';
 import {advanceWeather} from './baner-weather.js';
@@ -19,6 +20,7 @@ import {createNeighborhood,workBarriers,vendingBays} from './baner-neighborhood.
 import {prepareShelters} from './baner-shelters.js';
 import {createPhone} from './baner-phone.js';
 import {createStudio} from './baner-studio.js';
+import {restoreInteriors,streetExit} from './baner-interiors.js';
 import {createFriends} from './baner-friends.js';
 import {chooseProfile} from './baner-welcome.js';
 import {profileStorage} from './baner-profiles.js';
@@ -104,6 +106,7 @@ const traffic=createTraffic(map.roads,streetTemplate,map.places,works.zones);
 const driving=createDriving(map,paths,traffic,works.blocked);
 const buses=createBusService(map,paths,traffic);
 const s={
+  interiors:restoreInteriors(saved?.interiors),
   traffic,railTime:0,metro:null,stations:pins,diversions:works.zones,
   wet:saved?.rain?.35:0,dynamicWeather:!!saved?.dynamicWeather,regulars:{...saved?.regulars},
   peers:[],drive:null,dashboard:false,bus:null,roomId:null,passenger:null,
@@ -133,7 +136,8 @@ const message=(str,ms=2300)=>{
   clearTimeout(toastTimer);$('toast').textContent=str;$('toast').hidden=false;
   toastTimer=setTimeout(()=>$('toast').hidden=true,ms);
 };
-const ui={sheet,body,el,button,option,close,refresh,message,save,clock};
+let teardown;
+const ui={sheet,body,el,button,option,close,refresh,message,save,clock,onClose:fn=>{teardown=fn;}};
 const game={...ui,s,profile,map,places,paths,pos,atlas,canvas,dialog,keys,audio,location:()=>locationName,
   openMap,weather,travel,photo,getRide,trip,openMetro,interact,congestion,release,
   getRoom:()=>room,racing:()=>!!run,park,put,cancelRoute,cameraView,byId};
@@ -148,7 +152,7 @@ function save(){
     const {outfit,best,visits,tasted,clockRuns,sound,dynamicWeather,regulars}=s;
     const {rain,zoom,time}=studio.savedWeather()??s;
     const where=run?.returnPos||savedGate(s)||s.bus?.savedPos||s.passenger?.from||pos();
-    localStorage.setItem(storage,JSON.stringify({rain,zoom,outfit,best,visits,tasted,clockRuns,sound,time,dynamicWeather,regulars,
+    localStorage.setItem(storage,JSON.stringify({rain,zoom,outfit,best,visits,tasted,clockRuns,sound,time,dynamicWeather,regulars,interiors:s.interiors,
       carPaint:s.carPaint,camera:studio.savedView()??(s.overview?'overview':'street'),pos:where,mode:run?.returnMode||(s.drive||s.bus?'walk':s.mode)}));
   }catch{if(!s.storageWarning){s.storageWarning=true;message('This browser could not save progress.');}}
 }
@@ -156,10 +160,12 @@ function release(){
   keys.clear();stick=[0,0];sprint=false;$('pad').firstElementChild.style.transform='';
 }
 function close(){
+  teardown?.();teardown=null;
   if(dialog.open)dialog.close();
   release();canvas.focus({preventScroll:true});lastUpdate=-1;
 }
 function sheet(title,type=''){
+  teardown?.();teardown=null;
   if(dialog.open)dialog.close();
   release();$('tip').hidden=true;$('toast').hidden=true;body.replaceChildren();
   dialog.className=type;$('title').textContent=title;dialog.showModal();
@@ -215,10 +221,11 @@ function refresh(){
   locationName=room?.name||streetName(city.grid,x,y);
   const floor=room?.floors>1?room.destinations[room.floor]:'';
   const level=floor.match(/^([0-9]+|B|R|G) · /)?.[1];
-  const compact=level&&canvas.clientWidth<600;
+  const detail=level?floor:room?.menu?room.destinations[0]:'';
   const district=room?.outdoors?'ROOFTOP · PUNE':room?'INDOORS · PUNE':areaName(city.grid,x,y,true).toUpperCase()+' · PUNE';
-  $('city').textContent=compact?locationName.split(' · ')[0].toUpperCase():district;
-  $('street').textContent=compact?floor:locationName;$('time').textContent=clock(s.time);
+  $('city').textContent=detail?locationName.split(' · ')[0].toUpperCase():district;
+  $('street').textContent=detail||locationName;
+  $('street').title=locationName;$('time').textContent=clock(s.time);
   const sky=s.night>.5?'moon':'sun';
   if($('sky').dataset.icon!==sky){$('sky').innerHTML=icon(sky);$('sky').dataset.icon=sky;}
   $('world').dataset.scene=room?'inside':'baner';
@@ -227,7 +234,10 @@ function refresh(){
   $('turn-left').hidden=$('turn-right').hidden=s.overview||s.dashboard;
   $('plus').hidden=$('minus').hidden=s.dashboard;
   $('floors').hidden=!room||room.floors<2;$('leave').hidden=!room;
-  $('directory').hidden=!floor;
+  const home=!!room?.menu;
+  $('directory').hidden=!floor&&!home;
+  $('directory').textContent=home?'Home':'Floors';
+  $('directory').title=home?'Explore home (F)':'Choose floor (F)';
   $('drive-view').hidden=!s.drive;
   $('drive-view').textContent=(s.dashboard?'Overview':s.overview?'Street':'Dash')+' · V';
   $('speed').hidden=!s.drive||s.dashboard;
@@ -255,7 +265,8 @@ function refresh(){
   const counter=nearbyCounter(),station=atGate(),local=s.neighborhood.near(s);
   const action=run?'Boost':room?room.prompt:s.passenger?'Leave car':s.drive?'Park':s.bus||s.taxi?'':station?'Metro · '+station.short:
     s.tasting?'':local?.label?local.label:counter?.menu?'Menu · '+counter.name:counter?.food[0]||
-    (active?(['junction','outlook','sports','metro'].includes(active.kind)?'Explore ':'Enter ')+active.name:
+    (active?(['junction','outlook','sports','metro'].includes(active.kind)?'Explore ':'Enter ')+active.name+
+      (active.id==='amar'&&entryAt(active,[x,y]).side==='rear'?' · Rear entrance':''):
     buses.near(x,y)?'Bus stop':'');
   $('action').hidden=!action;$('action').querySelector('span').textContent=action;
   $('ride-name').textContent=s.bus?'Bus':s.taxi?'Taxi':s.mode==='walk'?'Ride':modes[s.mode];
@@ -274,8 +285,16 @@ function pickupTime(){
   return Math.max(1,Math.ceil(gameLength(routeLength(pos(),route))/travelSpeed('walk')));
 }
 function cancelRoute(){s.route=[];s.destination=null;s.taxi=null;s.metro=null;s.navAt=0;}
-function outdoor(){
-  room=null;s.roomId=null;city.snap();cancelRoute();refresh();
+function outdoor(door){
+  const exit=streetExit(byId(s.roomId),room?.entry,door);
+  room?.dispose?.();
+  room=null;s.roomId=null;
+  if(door&&exit&&paths.canWalk(...exit.approach)){
+    put(exit.approach);
+    s.player.fx=exit.side==='west'?-1:0;
+    s.player.fy=exit.side==='west'?0:exit.side==='rear'?-1:1;
+  }
+  city.snap();cancelRoute();refresh();save();
 }
 function travel(stop,plan=null,preview=null){
   if(s.passenger||s.bus||onRail(s)){trip();return false;}
@@ -440,7 +459,7 @@ function menu(){
   if(run)option('Current run',run.course.name,trip,false,'flag');
   if(s.taxi)option('Taxi ride',s.destination.name,trip,false,'map');
   if(!room)option(s.dashboard?'Overview':s.overview?'Street view':s.drive?'Dashboard':'Overview','Switch camera · V',switchView,false,'camera');
-  if(room?.floors>1)option('Floor directory',room.name,directory);
+  if(room?.floors>1||room?.menu)option(room.menu?'Explore home':'Floor directory',room.name,directory);
   if(!run)option('Phone','Apps, messages and friends · P',phone.open);
   if(!run){
     option('Switch profile',profile.name,()=>{save();location.reload();});
@@ -479,6 +498,9 @@ function guide(){
     ['Buses','Stand by a bus stop and press E, or choose Public bus in Rides. Tap the journey card to get off.'],
     ['Camera','Start in Overview. Use the menu or press V to switch views. In Street view, use the curved arrows or [ and ] to look left and right.'],
     ['Explore','Tap a building to find it on the map. Search by name or BNR number. Press E to enter. Inside, F or Floors opens the directory. At Amar choose B for parking and R for the terrace.'],
+    ['Around Amar','Find Gate 3 on the map and follow West lane past Biz Bay to the coffee kiosk. Walk east to the rear office entrance. Cross the marked lane to Crosswinds Society (BNR 0248).'],
+    ['At home','Open the door to Flat 5B with E. Press F or Home to find an object or arrange furniture. Walk to the picture frame to hang a Gallery photo.'],
+    ['Inside the offices','Floors → Explore this floor walks you to a fixture. Use E there. Try a solo carrom game on 4 or the camera drone on 7. Edit a Film clip in B-102 at Biz Bay and show it on Amar floor 6.'],
     ['Film','Open Film on the phone. Drag to fly or track your character. K sets a camera position, Enter plays or pauses the path and R records a clip.'],
     ['Rain and nightlife','Use T to set the time or enable the monsoon forecast. Try the night food trucks under Restaurants and check Messages to plan a meetup.'],
     ['Eating out','Choose Restaurants on the map or Street food in your passport. Walk up to the entrance, press E or tap the prompt and pick a dish.'],
@@ -542,8 +564,9 @@ function interact(){
   if(s.drive){park();save();refresh();audio.play('door');return;}
   if(room){
     const result=room.interact();
-    if(result==='exit'){outdoor();audio.play('door');}
+    if(result==='exit'){outdoor(room.exitDoor);audio.play('door');}
     else if(result)message(result);
+    refresh();
     return;
   }
   if(atGate()){openMetro();return;}
@@ -560,9 +583,22 @@ function interact(){
   const stop=buses.near(...pos());
   if(stop)busPlanner(stop);
 }
+function roomMenu(title,items){
+  sheet(title);
+  for(const {label,detail,run,selected} of items){
+    option(label,detail||'',()=>{
+      close();
+      const result=run();
+      if(typeof result==='string'&&result)message(result);
+      refresh();
+    },selected);
+  }
+}
 function directory(){
+  if(room?.menu){room.menu();return;}
   if(!room||room.floors<2)return;
   sheet('Choose a floor','directory');
+  if(room.guide)option('Explore this floor',room.entry?.label&&room.floor===0?'Arrived at '+room.entry.label+' · Walk to a door, stairs or fixture':room.name,room.guide);
   const grid=el('div','',body,'floor-list');
   room.destinations.forEach((name,i)=>{
     const b=button(name,()=>{
@@ -592,10 +628,14 @@ async function enter(stop){
     if(!dialog.open||!status.isConnected)return;
     close();
   }
-  room=enterRoom(stop,canvas,map);
+  room=enterRoom(stop,canvas,map,{
+    ...ui,state:s,profileName:profile.name,entry:entryAt(stop,pos()),play:key=>audio.play(key),menu:roomMenu,balconyLane,
+    flat:s.interiors.flat,switches:s.interiors.fixtures[stop.id]??={},bearing:compassBearing(),
+    photo:studio.photos.photo,choosePhoto:studio.photos.choose,photos:studio.photos,studio,audio,dialog
+  });
   if(!room){openMap(stop);return;}
   s.roomId=stop.id;s.regulars[stop.id]=(s.regulars[stop.id]||0)+1;
-  cancelRoute();release();audio.play('door');refresh();
+  cancelRoute();release();audio.play('door');refresh();save();
 }
 function plan(course){
   const stops=course.ids.map(byId);
@@ -663,7 +703,7 @@ function trip(){
 function arrive(){
   if(s.metro?.phase==='access'){boardMetro(s.metro.from,s.metro.to);return;}
   const arrived=s.destination;
-  if(s.taxi)save();
+  if(arrived&&!run)save();
   cancelRoute();refresh();
   if(run){
     const next=run.course.ids[++run.index];
@@ -782,7 +822,9 @@ function frame(now){
     if(s.t-lastUpdate>.12){lastUpdate=s.t;refresh();}
     if(s.t-lastSave>4){lastSave=s.t;save();}
   }
-  audio.street(!room&&!dialog.open&&!document.hidden?s:null,overview.grid);
+  if(room?.balconyOpen!==undefined)s.windowGain=room.balconyOpen?.55:.045;
+  else s.windowGain=undefined;
+  audio.street((!room||s.windowGain!==undefined)&&!dialog.open&&!document.hidden?s:null,overview.grid);
   requestAnimationFrame(frame);
 }
 function tap(x,y){
@@ -811,6 +853,11 @@ function tap(x,y){
   if(gate){openMetro(gate.station);return;}
   const marker=stops.find(p=>distance(goal,p.approach)<4);
   if(marker){travel(marker);return;}
+  const gateStop=stops.find(p=>p.gates?.some(g=>distance(goal,g.approach)<4));
+  if(gateStop){
+    const gate=entryAt(gateStop,goal);
+    travel({...gateStop,approach:gate.approach,name:gateStop.name+' · '+gate.label});return;
+  }
   if(s.drive){travel({name:'Dropped pin',pos:goal,approach:goal});return;}
   const path=paths.route(pos(),goal);
   if(!path.length){message('Tap a clear section of street.');return;}
@@ -835,7 +882,7 @@ function setControls(){
   $('rail-status').onclick=$('rail-trip').onclick=trip;
   $('rail-photo').onclick=()=>photo(true);
   $('photo').onclick=()=>photo(true);$('return').onclick=()=>photo(false);$('snap').onclick=snap;
-  $('action').onclick=interact;$('leave').onclick=outdoor;
+  $('action').onclick=interact;$('leave').onclick=()=>outdoor();
   $('floors').onclick=()=>{message(room.nextFloor());audio.play('lift-arrive');refresh();};
   $('clock').onclick=weather;$('menu').onclick=menu;$('close').onclick=close;
   dialog.oncancel=e=>{e.preventDefault();close();};
@@ -906,7 +953,7 @@ function setControls(){
   window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
   window.addEventListener('blur',release);
   for(const event of ['pagehide','borough:before-update'])window.addEventListener(event,save);
-  document.addEventListener('visibilitychange',()=>{release();if(document.hidden){studio.stopRecording();audio.street(null);save();}});
+  document.addEventListener('visibilitychange',()=>{release();if(document.hidden){studio.stopRecording();room?.dispose?.();audio.street(null);save();}});
 }
 setControls();advance(0);refresh();city.draw(s,0);$('loading').remove();
 canvas.focus({preventScroll:true});requestAnimationFrame(frame);

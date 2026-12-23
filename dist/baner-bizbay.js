@@ -226,7 +226,28 @@ export function bizBayFacade(g,w,h,m,b,front){
     block(155,148+i*4,16,3,i%2?'#312d32':'#6c5b4c');
     block(157,149+i*4,9,1,'#d6c8ad');
   }
+  // Slatted wood, a recessed acoustic door and amber glass distinguish
+  // the studio lobby from the five adjoining glazed retail entrances.
+  block(154,164,20,27,'#332427');
+  for(let i=0;i<7;i++){
+    block(154+i*2.87,164,1.78,27,'#a16545');
+    block(154+i*2.87,164,.58,27,'#e6a45e');
+  }
+  block(157,175,14,16,'#211f25');
+  block(158,176,8,15,'#673e31');block(159,177,6,6,'#293d43');
+  block(159,177,6,1,'#cfbf91');block(164,183,1,5,ivory);
+  block(167,176,3,14,night?'#ffc671':'#94795a');
+  block(167,179,3,1,'#4b3026');block(167,185,3,1,'#4b3026');
+  for(let j=0;j<5;j++)block(141+j*2,177-(j%3),1,5+(j%3)*2,'#d1a36e');
   dusk();
+  block(153,165,22,10,'#243430');block(153,165,22,1,'#cc9254');
+  word('B-102',164,168.15,19,4.6,'#f3d397');
+  word('STUDIO',164,172.4,20,4.2,ivory);
+  if(night){
+    block(157,175,14,1,'#ffe997');block(167,176,3,13,'#ffc05fa1');
+    for(const x of [5,40,71,106,140,183,207,224,239])
+      block(x,175,7,1,'#ffdc9b');
+  }
   block(0,54,width,8,'#22252d');
   word('BANER BIZ BAY',54,58,84,6,white);word('बाणेर बिझ बे',205,58,66,6,white);
   block(60,98,57,8,'#304761');word('CLOUD INTELLECT',88,102,54,5,white);

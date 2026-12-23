@@ -1,4 +1,4 @@
-const site=-190,apartments=359770229,hotel=359567665;
+const site=-190,apartments=359770229,hotel=359567665,society=359770248;
 const boards=[[4,1,23],[32,3,28]];
 
 // Keep the skyline and the selectable columns on the same silhouette.
@@ -16,11 +16,13 @@ export function crosswindRoofCut(id,i){
 
 export function crosswindFacade(g,w,h,m,b,front){
   const id=b.id;
-  if(id!==site&&id!==apartments&&id!==hotel)return false;
+  if(id!==site&&id!==apartments&&id!==hotel&&id!==society)return false;
   const edge=m.edge,night=m.night||0,lit=night>.35;
-  const main=edge===undefined?id===hotel?front:id===site&&!front:edge===(id===apartments?3:0);
-  const W=id===hotel?front?64:126:id===site?175:front?93:308;
-  const H=id===hotel?102:id===site?133:154;
+  const main=id===society?edge===2||edge===undefined&&front:
+    edge===undefined?id===hotel?front:id===site&&!front:edge===(id===apartments?3:0);
+  const W=id===society?main?420:[155,91,420,91,168,124,94,126][edge]||96:
+    id===hotel?front?64:126:id===site?175:front?93:308;
+  const H=id===society?245:id===hotel?102:id===site?133:154;
   const X=x=>Math.round(x*w/W),Y=y=>Math.round(y*h/H);
   const ink='#212430',deep='#171b22',cream='#eaddc5',white='#fff3d7',peach='#cb8769';
   function r(x,y,a,d,color){
@@ -35,6 +37,116 @@ export function crosswindFacade(g,w,h,m,b,front){
   function shade(){
     if(!main)r(0,0,W,H,'#19213825');
     if(night)r(0,0,W,H,'rgba(10,20,45,'+night*(id===site?.54:.41)+')');
+  }
+
+  if(id===society){
+    // The south wing has six residential storeys over a recessed lobby.
+    // Its centreline at x=39 m lines up with the garden walk and Flat 5B.
+    const rail='#234943',light='#91b5a0',terracotta='#ad5c42',shadow='#614235';
+    const cols=main?8:Math.max(2,Math.round(W/42)),span=(W-6)/cols;
+    r(0,0,W,H,cream);
+    r(0,0,W,3,white);r(0,3,W,4,'#b29a7a');r(0,7,W,2,shadow);
+    function pot(x,y,seed){
+      r(x-3,y-6,6,6,terracotta);r(x-4,y-6,8,1,'#f1985e');
+      r(x-2,y-5,1,4,'#e68b55');r(x,y-13,1,7,'#5d4930');
+      for(let q=0;q<8;q++){
+        const u=x+(seed+q*3)%9-5,v=y+(seed+q*5)%8-15;
+        r(u,v,3,3,q<3?'#325142':q<6?'#53713c':'#91af47');
+        if(seed%3===1&&q>4)r(u,v,2,2,'#ef7180');
+      }
+    }
+    for(let row=0;row<6;row++){
+      const y=9+row*32;
+      for(let i=0;i<cols;i++){
+        const x=3+i*span,t=(i*11+row*23+(edge||0)*3)%37;
+        const open=main?i!==1&&i!==5:(i+1)%3!==0;
+        const warm=lit&&(t%4===1||t%7===0);
+        r(x,y,span,32,open?'#ac795e':'#e1c29d');
+        r(x,y,span,4,'#57353259');
+        if(open){
+          r(x+3,y+3,span-5,24,'#815848');
+          r(x+4,y+5,span-5,22,'#d3a271');
+          for(let n=0;n<5;n++)r(x+3,y+4+n*3,16-n*3,3,'#54383f38');
+          r(x+4,y+25,span-7,2,'#7d583b');
+        }
+        const width=span*.59,u=x+(span-width)/2,v=y+(open?6:8),a=width/2;
+        r(u-1,v-1,width+2,open?21:16,shadow);
+        for(let j=0;j<2;j++){
+          const l=u+j*a;
+          r(l,v,a-1,open?19:14,warm?'#edb468':t%2?'#57717c':'#789397');
+          r(l,v,a-1,2,warm?'#ffdf91':'#294550');
+          r(l,v+10,a-1,open?9:4,warm?'#be7353':'#375360');
+          r(l+1,v+3,1,8,warm?'#f9dc98':'#acc6ba');
+          if(t%3===j)for(let k=0;k<3+t%4;k++)r(l,v+1+k*1.65,a-1,.92,'#d2bf9f');
+          if(j===1&&t%3!==1)m.window?.(X(l+2),Y(v+3),X(a-5),Y(7),t%2===0);
+        }
+        r(x,y,2,30,white);r(x+2,y,1,28,'#8c725f');
+        r(x,y+27,span,4,white);r(x,y+31,span,1,'#a48162');
+        if(!open){
+          r(u-2,v+14,width+3,2,'#b69475');
+          r(x+span-12,y+19,10,6,'#846c56');r(x+span-12,y+18,10,6,'#e3cfad');
+          for(let k=0;k<3;k++)r(x+span-11,y+19+k*1.4,6,.8,'#867d70');
+          continue;
+        }
+        if(t%5===0||t%7===1){
+          r(x+5,y+8,span-10,.68,ink);
+          for(let k=0;k<3;k++){
+            const l=x+7+k*(span-15)/3,color=['#e1a34e','#426480','#ebe2d1','#d36961'][(t+k)%4];
+            r(l,y+8,8,k===1?11:7,color);r(l+1,y+7,1,2,'#eacb92');
+            r(l+1,y+9,1,5,'#ffffff39');r(l+6,y+9,1,5,'#2c313335');
+          }
+        }
+        if(t%4!==0)pot(x+span-8,y+27,t);
+        if(t%3!==0)pot(x+8,y+27,t+1);
+        if(t%6===2){
+          r(x+12,y+22,11,2,shadow);
+          for(const l of [13,21])r(x+l,y+23,1,4,shadow);
+          r(x+16,y+20,3,2,'#fff2d6');
+        }
+        for(let k=4;k<span;k+=3.3)r(x+k,y+18,1.08,9,rail);
+        r(x,y+17,span,1,light);r(x,y+18,span,1.4,rail);r(x,y+26,span,1,rail);
+        if(t%5===1){
+          r(x+8,y+18,9,10,'#af5054');r(x+9,y+19,1,9,'#f28b70');
+          r(x+8,y+25,9,1,'#ffd086');
+        }
+      }
+    }
+    for(const x of [0,W-4]){
+      r(x,6,4,197,terracotta);r(x+1,6,1,197,'#eb9164');
+    }
+    r(0,201,W,44,shadow);r(0,209,W,36,deep);r(0,236,W,9,'#796a61');
+    for(let x=0;x<W;x+=32){
+      r(x+5,215,25,21,'#395057');r(x+6,217,23,10,'#647878');
+      r(x+7,218,2,14,'#aab3a2');r(x+17,214,1,23,ink);
+      r(x+4,227,26,1,ink);r(x+5,238,25,1,'#3b302b');
+      r(x,202,5,43,cream);r(x+4,205,1,40,'#957253');
+      r(x+12,210,10,1,lit?'#ffdf88':white);
+    }
+    if(main){
+      r(83,202,95,43,'#54362e');r(88,208,85,34,'#945838');
+      for(let k=0;k<25;k++)r(88+k*3.4,208,1.3,34,'#6b4331');
+      for(const l of [110,130]){
+        r(l,211,20,30,rail);r(l+1,212,18,27,lit?'#dc914f':'#557f83');
+        r(l+1,213,18,3,lit?'#ffe291':'#92b2a9');
+        r(l+1,232,18,7,lit?'#a96340':'#375256');
+        r(l+2,216,1,15,'#f6ead65c');r(l+1,224,18,1,white);
+      }
+      for(const x of [126,133])r(x,224,1.3,6,white);
+      for(const x of [94,166]){
+        r(x-2,214,4,8,rail);r(x-1,215,2,6,'#ffe395');pot(x,241,x);
+      }
+      r(81,199,99,11,rail);r(81,199,99,1.34,'#ebb867');
+      r(85,210,91,1,lit?'#ffe9ad':cream);
+      for(let i=0;i<3;i++)r(86,241+1.5*i,88,1,'#e4c3a0');
+    }
+    shade();
+    if(main){
+      g.textAlign='center';g.textBaseline='middle';g.fillStyle=lit?'#ffe4a5':white;
+      g.font='bold '+Math.max(4,Y(8.55))+'px "Nirmala UI",Arial,sans-serif';
+      g.fillText('CROSSWINDS',X(130),Y(204.5),X(85));
+      g.fillText('प्रवेश',X(102),Y(225),X(14));
+    }
+    return true;
   }
 
   // The five open slab levels sit behind the freestanding hoarding.

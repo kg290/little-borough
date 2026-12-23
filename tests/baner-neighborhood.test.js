@@ -143,8 +143,8 @@ test('a dog walker heading home keeps that destination after a shower',()=>{
 test('every signed building and its tenants can be found by number without matching unrelated buildings',()=>{
   setup();
   const addresses=new Set(places.map(p=>p.address).filter(Boolean));
-  assert.equal(addresses.size,15);
-  for(const [key,address] of [[652379168,'BNR 9168'],[652379169,'BNR 9169'],[1389631779,'BNR 1779']]){
+  assert.equal(addresses.size,16);
+  for(const [key,address] of [[652379168,'BNR 9168'],[652379169,'BNR 9169'],[1389631779,'BNR 1779'],[359770248,'BNR 0248']]){
     const occupants=places.filter(p=>p.key===key);
     assert.ok(occupants.length);
     assert.ok(occupants.every(p=>p.address===address));

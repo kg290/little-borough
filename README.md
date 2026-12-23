@@ -57,24 +57,40 @@ On the platform you can skip the wait. During the ride use **V** to switch windo
 
 Baner starts in **Overview** on desktop and mobile. Press **V** or choose **Menu → Street view** to switch cameras. The game remembers your choice on this device.
 
-Open **M → Amar Paradigm** to return to the Baner Road gate from an existing save. From the starting angle in Street view, press **[** once to face the Syngenta entrance. Zoom out one step to see the roof. Press **E** to enter, then **F** for any of these ten playable levels.
+Open **M → Amar Paradigm** to return to the Baner Road gate from an existing save. From the starting angle in Street view, press **[** once to face the Syngenta entrance. Press **E** to enter. **F → Floors** lets you pick any of the ten levels. **Explore this floor** walks you to an object. Press **E** or tap the prompt to use it.
+
+For a walk around the block, use **M → Route** to visit **Gate 3 → Baner Biz Bay → Coffee kiosk → Amar Paradigm · Rear entrance → Crosswinds Society**. Use the marked crossing to reach the society. From reception, walk to a different door to change sides. **Go outside** returns you to your arrival gate.
 
 | Level | Inside Amar Paradigm |
 | --- | --- |
-| B | Underground parking, walkable ramp, parked vehicles and lift |
-| G | Reception, security and lounge |
-| 1 | Workstations and meeting rooms |
-| 2 | Engineering benches |
-| 3 | Cafeteria and breakout area |
-| 4 | Coworking and call spaces |
-| 5 | Specialist optics studio |
-| 6 | Conference halls |
-| 7 | Technology lab |
-| R | Seating, utilities and a panoramic view drawn from the surrounding map |
+| B | Drive the visitor car to Bay 03, lock it at the meter and find the bay and colour in Phone → Maps. |
+| G | Pick up a parcel, collect an optional visitor badge or ask reception for a floor. Take the front, west or rear exit. |
+| 1 | Adjust the blinds and desk displays. Pull up a chair and take a call in meeting room 102. |
+| 2 | Fit the steel shaft and brass gear at the parts drawers. Run the prototype now or finish it next time. |
+| 3 | Pick up a thali tray, pour cutting chai, sit at a café table and return the tray. |
+| 4 | Use a call booth or play a round of solo carrom. |
+| 5 | Focus the lens and save an optics print to Gallery. |
+| 6 | Dim the house lights and project a Biz Bay edit or a live view of Baner. |
+| 7 | Launch the camera drone, set a bearing or let it orbit, then take a photo. |
+| R | Switch on the string lights, sit under the canopy, check the rain tank or look over the city. |
+
+The lift and stairs connect all ten levels. Parking is a guided exercise inside the basement. Choose **Park a visitor car → Drive to Bay 03**, use **W / S** for forward or reverse, or tap **Drive** and **Brake**. At the end of the line, press **E** to park. Unlock and collect the car at the meter to reset the bay. The street and garage driving areas are separate.
+
+### Crosswinds Society · Flat 5B
+
+Search **BNR 0248**. Press **E** to enter the shared corridor and open the flat. Use **F** or **Home** to walk to a room, then use the prompt. Try making chai, cooking poha, opening the balcony doors, bringing the laundry inside when it rains or petting Chiku. **Home → Arrange furniture** moves the chair, lamp and frame. You can undo the last move or bring items back from storage. The game keeps the doorways and paths clear.
+
+Take a photo with your phone, the optics bench or the drone. Choose **Home → Bedroom & bathroom → Frame a photo** at the original frame position. Pick a print from Gallery. Photos, furniture and lights are local to your profile and browser. The original Orchid Towers home is still available.
+
+### From Baner Biz Bay to the conference hall
+
+Outside, press **P → Film** and record a short clip. Stop recording, exit Film and search **B-102**. In the first-floor studio choose **Edit a local video**. Use your last recording or open a playable local video up to 55 MB. Adjust the in and out points, choose the original audio, music or silence, and preview before saving. On Amar floor 6 choose **Projector & house lights → Play saved edit**.
+
+The studio keeps one editable selection per profile on this device. It leaves the original file untouched. It does not upload the video or export a new edited file. If browser storage is unavailable the edit lasts for the session. **Show Baner views** works without a clip.
 
 **Baner Biz Bay**, **Avenue Imperia** and **Central Pollution Control Board** have seven additional rooms between them. Other terraces include rooftop dining and switchable lights. Floor plans, BNR numbers, addresses on signs, construction zones and business hours are gameplay interpretations. BNR codes help you search the game map.
 
-Try **M → BNR 7759 → Amar Paradigm**. Enter, open **Floors** and select **R · Roof terrace**. Use the telescope to look over the city, turn with **A / D** or tap the screen edges, then press **E** to return to the terrace. For a second view, search for **BNR 0265** and go up to the weather station. The [building directory](BANER-LOCATIONS.md#building-numbers) lists all 15 signed locations.
+Try **M → BNR 7759 → Amar Paradigm**. Enter, open **Floors** and select **R · Roof terrace**. Use the telescope to look over the city, turn with **A / D** or tap the screen edges, then press **E** to return to the terrace. For a second view, search for **BNR 0265** and go up to the weather station. Use **T → Monsoon rain** and compare the gauge with **P → Weather** and the tank on Amar's roof. The [building directory](BANER-LOCATIONS.md#building-numbers) lists all 16 signed locations.
 
 For rooftop dining, visit **Balewadi High Street**, **Dakshin Tiffins**, **Blue Tokai Coffee Roasters**, **Agastya Pav Bhaji & Misal Pav**, **Cafe Dot Com** or **K.K's Cafe**. Choose **Terrace** in the floor directory. The rooftop counters serve from 7 am until 1 am in game time.
 

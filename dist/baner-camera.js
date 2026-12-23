@@ -3,6 +3,7 @@
 const heading=-13*Math.PI/180;
 let cos=Math.cos(heading),sin=Math.sin(heading);
 export let radarRotation=-Math.PI/2-heading,viewTurn=0;
+export const compassBearing=()=>((heading*4/Math.PI+viewTurn+10)%8);
 // Walking snaps to eight bearings. A driver looks along the vehicle axis,
 // with the same transform used by the ground, walls, radar and picking.
 export function turnStreet(steps){

@@ -69,7 +69,7 @@ export function label(c,text,x,y,w,h,color){
   c.font='bold '+h+'px "Nirmala UI",Arial,sans-serif';c.fillText(text,x,y,w);
 }
 
-export function boundaries(c,p,s,add,visible,runs=westWalls){
+export function boundaries(c,p,s,add,visible,runs=westWalls,paintPanel){
   const n=s.night>.42,street=!!add.vehicle,playerDepth=street&&s.player?p(s.player.x,s.player.y)[2]:0;
   for(const [[x,y],[u,v],kind] of runs){
     const mesh=kind==='mesh',hoarding=kind==='hoarding',blue=kind==='blue'||kind==='tin'||hoarding,rail=kind==='rail'||kind==='parapet',green=kind==='planter';
@@ -81,7 +81,7 @@ export function boundaries(c,p,s,add,visible,runs=westWalls){
       if(street&&(d<playerDepth*.54||d>115))continue;
       const detail=!street||d<61;
       const at=(t,z)=>p(a+t*dx,b+t*dy,z);
-      add(m,k,()=>{
+      function paint(c){
         if(street&&d<playerDepth-1&&(blue||kind==='hospital')){
           const distance=Math.abs(p(m,k)[0]-s.screen[0]);
           c.globalAlpha*=Math.min(1,.22+distance/125);
@@ -180,7 +180,8 @@ export function boundaries(c,p,s,add,visible,runs=westWalls){
             }
           }
         }
-      },true);
+      }
+      add(m,k,()=>paintPanel?paintPanel(m,k,at,paint):paint(c),true);
     }
   }
 }

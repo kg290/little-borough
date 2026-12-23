@@ -152,6 +152,22 @@ export function imperiaFacade(g,w,h,m,b,front){
       r(x+3,236,17,2,'#98acac');
       r(x+8,237,1,10,stone);
     }
+    // Street-level furniture display behind the west glazing. Each bay
+    // has a pendant, a timber plinth and one unbroken reflection.
+    for(const x of [135,157,201,223]){
+      const chair=x<180?'#35615c':'#ad6137';
+      r(x+1,217,18,41,night?'#ab693d':'#8b8374');
+      r(x+2,221,16,31,'#5c4439');r(x+2,246,16,7,'#a77a4c');
+      r(x+10,217,1,11,iron);r(x+7,226,7,4,'#c49652');r(x+6,230,9,1,light);
+      r(x+4,237,12,9,chair);r(x+3,242,14,5,chair);
+      r(x+5,242,10,2,'#f5cb8a');r(x+6,238,3,4,'#ca9f65');
+      for(const z of [5,14])r(x+z,247,1,4,black);
+      r(x+1,252,18,1,stone);r(x+1,253,18,4,iron);
+      r(x+1,217,18,41,'#4cb8dc28');
+      for(let j=0;j<28;j++)r(x+15-Math.floor(j*.48),219+j,3,1,'#e4f7ff50');
+    }
+    r(133,213,112,5,coal);r(133,216,112,1,light);
+    r(180,238,18,1,ivory);r(192,240,1,8,stone);
     panels(245,214,17,52,stone);shop(262,214,144,5);
     r(406,214,8,52,stone);
   }else if(edge===3){

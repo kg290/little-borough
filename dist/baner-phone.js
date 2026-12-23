@@ -1,8 +1,9 @@
 import {appIcon,wallpaper} from './baner-phone-art.js';
-import {forecast,advanceWeather} from './baner-weather.js';
+import {forecast,advanceWeather,conditions} from './baner-weather.js';
 import {createPlayer,stations,playlists} from './baner-radio.js';
 import {metres,distance} from './baner-world.js';
 import {profileStorage} from './baner-profiles.js';
+import {liveries} from './baner-traffic.js';
 
 function loadPins(paths,pinKey){
   try{
@@ -32,8 +33,8 @@ export function createPhone(game,studio,friends){
     const art=el('canvas','',body,'wallpaper');art.setAttribute('aria-hidden','true');wallpaper(art,s);
     const top=el('div','',body,'phone-time');
     el('strong',clock(s.time),top);el('small',location(),top);
-    const at=forecast(s.time);
-    el('span',(s.rain?'Rain':s.night>.5?'Clear night':'Clear')+' · '+(at.temperature+3*(Number(at.rain)-Number(s.rain)))+'°',top);
+    const at=conditions(s);
+    el('span',at.sky.replace(' skies','')+' · '+at.temperature+'°',top);
     const grid=el('div','',body,'apps');
     for(const [name,fn] of Object.entries(appList)){
       const b=button('',fn,grid);b.dataset.app=name;b.innerHTML=appIcon(name);el('span',name,b);
@@ -71,6 +72,15 @@ export function createPhone(game,studio,friends){
     const jam=congestion(s.time);
     el('h3',jam>.75?'Rush hour':jam>.33?'Traffic building':'Light traffic');
     el('p',jam>.75?'Expect queues on main roads. Try a metro connection.':'Explore the district. Use the star on the map to save any destination.');
+    const bays=s.interiors?.fixtures?.amar;
+    if(bays?.['9/parked']){
+      const colour=liveries[s.interiors.parkingPaint??s.carPaint??0][0];
+      option('Amar Paradigm · B · Bay 03',colour+' · '+(bays['9/car-locked']?'Locked':'Unlocked'),()=>{
+        const room=getRoom();
+        if(s.roomId!=='amar'||!room)return openMap(game.byId('amar'));
+        close();room.goTo(9);room.walkTo('meter');
+      });
+    }
     if(onboard())return;
     button('Open street map',()=>openMap(null,{traffic:true}),body,'gold');
     const pinned=s.savedPlaces.some(p=>distance(p.approach,pos())<1);
@@ -94,8 +104,8 @@ export function createPhone(game,studio,friends){
   }
   function forecastApp(){
     app('Weather');
-    const current=forecast(s.time);
-    el('h3',(s.rain?'Rain':s.night>.5?'Clear night':'Clear skies')+' · '+(current.temperature+3*(Number(current.rain)-Number(s.rain)))+' °C');
+    const current=conditions(s);
+    el('h3',current.sky+' · '+current.temperature+' °C');
     el('small',s.dynamicWeather?'Next change at '+clock(current.next):'Manual weather · Preview the monsoon schedule');
     const chart=el('div','',body,'forecast');
     for(const plus of [1,2,3,4,6,9]){

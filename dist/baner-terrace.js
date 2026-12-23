@@ -3,6 +3,7 @@ import {pix,line,noise,poly,iso} from './district-props.js';
 import {altitude} from './baner-terrain.js';
 import {drawRailLights,stormLight} from './baner-sky.js';
 import {exterior} from './baner-world.js';
+import {paintTraffic} from './baner-traffic.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const bearings=['North','North-east','East','South-east','South','South-west','West','North-west'];
@@ -64,11 +65,12 @@ export function surroundings(map,stop){
   return {x,y,eye,level,terrain,buildings,roads,trees};
 }
 
-export function projectCity(city,w,h,index,look){
+export function projectCity(city,w,h,index,look,view){
   const angle=index*Math.PI/4,sin=Math.sin(angle),cos=Math.cos(angle);
-  const focal=Math.min(w*.72,h*1.32),horizon=Math.round(h*(look?.36:.248));
+  const focal=view?.focal??(view?.traffic?h*1.28:Math.min(w*.72,h*1.32));
+  const horizon=Math.round(h*(view?.horizon??(look?.36:.248)));
   // A little setback lets the eye see the streets directly below the parapet.
-  const eye=city.eye+(look?3:13),setback=look?21:36;
+  const eye=view?.eye??city.eye+(look?3:13),setback=view?.setback??(look?21:36);
   function axes(x,y){
     const dx=x-city.x,dy=y-city.y;
     return [dx*cos+dy*sin,setback+dx*sin-dy*cos];
@@ -107,7 +109,7 @@ function hills(c,city,lens,col){
         if(rise===undefined)continue;
         crest=Math.min(crest,horizon+(eye+level-rise)*focal/d);
       }
-      if(crest<horizon)pix(c,u,crest,2,horizon-crest,tone);
+      if(crest<horizon)pix(c,u,crest,2,horizon-crest+Math.min(8,eye*focal/900),tone);
     }
   }
 }
@@ -117,13 +119,19 @@ function sky(c,city,lens,col,index,hour,rain,dark){
   const grad=c.createLinearGradient(0,0,0,horizon);
   grad.addColorStop(0,col[0]);grad.addColorStop(.65,col[1]);grad.addColorStop(1,col[2]);
   c.fillStyle=grad;c.fillRect(0,0,w,horizon+1);
-  pix(c,0,horizon,w,h-horizon,col[5]);
-  if(dark&&!rain)for(let i=0;i<72;i++)pix(c,w*noise(index,i),horizon*.79*noise(i,3),1,1,i%5?'#bdd5ef7e':'#fff4db');
+  const haze=c.createLinearGradient(0,horizon,0,horizon+Math.max(2,lens.eye*lens.focal/360));
+  haze.addColorStop(0,col[2]);haze.addColorStop(.45,col[3]);haze.addColorStop(1,col[5]);
+  c.fillStyle=haze;c.fillRect(0,horizon,w,h-horizon);
+  // Anchor clouds and stars to the same compass as the sun. Seeding the
+  // noise from the changing camera angle makes them jump during an orbit.
+  const at=turn=>w*.5+(((turn-index+12)%8)-4)*w*.45;
+  if(dark&&!rain)for(let i=0;i<250;i++){
+    const u=at(noise(i,6)*8);
+    if(u>=0&&u<w)pix(c,u,horizon*.79*noise(i,3),1,1,i%5?'#bdd5ef7e':'#fff4db');
+  }
   if(!rain){
     const ang=(hour<6?hour+24:hour)-(dark?18:6);
-    const turn=2+ang/3;
-    const side=((turn-index+12)%8)-4;
-    const u=w*.5+side*w*.45,v=horizon*(.88-.51*Math.sin(ang/12*Math.PI));
+    const u=at(2+ang/3),v=horizon*(.88-.51*Math.sin(ang/12*Math.PI));
     const r=dark?6:9;
     if(u>=-r&&u<=w+r){
       glow(c,u,v,36,dark?'#d6b6ea57':'#ffed8dd2');
@@ -133,8 +141,9 @@ function sky(c,city,lens,col,index,hour,rain,dark){
       }
     }
   }
-  for(let i=0;i<14;i++){
-    const x=noise(i,index)*w,y=(.1+.68*noise(index,i))*horizon;
+  for(let i=0;i<48;i++){
+    const x=at(noise(i,9)*8),y=(.1+.68*noise(7,i))*horizon;
+    if(x< -100||x>w)continue;
     for(let j=0;j<5;j++)pix(c,x+noise(i,j)*42,y+noise(j,i)*7,14+noise(i,j+5)*42,1+noise(j,i)*3,rain?'#303e581d':dark?'#6d7caa13':'#fffaee38');
   }
   hills(c,city,lens,col);
@@ -143,13 +152,30 @@ function sky(c,city,lens,col,index,hour,rain,dark){
   }
 }
 
-function pavement(c,city,lens,col,dark){
+function pavement(c,city,lens,col,dark,balcony){
   const {w,h,horizon,project}=lens;
   lens.lanes=[];
+  // The moving drone only needs the silhouette at this range. Keep the
+  // distant map heights and spacing without re-drawing thousands of windows.
+  for(const {b,rise,width} of city.distant||[]){
+    const [u,v,d]=project(b.x,b.y,rise+(b.height||6));
+    if(d<12||u< -60||u>w+60)continue;
+    const scale=lens.focal/d,span=width*scale,height=(b.height||6)*scale;
+    pix(c,u-span*.5,v,span,height,col[b.id%2?3:6]);
+    pix(c,u-span*.5,v,span,1,col[7]+'99');
+    if(dark&&b.id%3&&height>3)pix(c,u,v+2,1,1,'#ffc777');
+  }
+  const ground=horizon+(h-horizon)*.18;
   for(let i=0;i<900;i++){
-    const u=w*noise(i,8),v=horizon+(h-horizon)*noise(8,i);
+    const u=w*noise(i,8),v=ground+(h-ground)*noise(8,i);
     const size=Math.pow((v-horizon)/(h-horizon),1.3);
     pix(c,u,v,1+17*size,1+5*size,i%2?'#172c443d':'#e8d98515');
+  }
+  if(balcony)for(const {a,b,u,v} of city.roads){
+    const k=1+1.55/Math.hypot(u,v),l=project(...a),r=project(...b);
+    if(l[2]<13||r[2]<13||Math.min(l[2],r[2])>146)continue;
+    poly(c,[project(a[0]-u*k,a[1]-v*k),project(a[0]+u*k,a[1]+v*k),
+      project(b[0]+u*k,b[1]+v*k),project(b[0]-u*k,b[1]-v*k)],dark?'#434151':'#a3937c');
   }
   for(const {a,b,u,v,main} of city.roads){
     const l=project(...a),r=project(...b);
@@ -250,7 +276,7 @@ function mapLabels(c,lens,index){
     c.fillStyle='#fff6d4';c.fillText(text,x,yy+3,size*2-6);
   }
   pix(c,w/2-39,h*.19-9,78,15,'#132937d9');
-  c.fillStyle='#ffe6a0';c.fillText('‹    '+bearings[index]+'    ›',w*.5,h*.19+1);
+  c.fillStyle='#ffe6a0';c.fillText('‹    '+bearings[Math.round(index)%8]+'    ›',w*.5,h*.19+1);
   for(const x of [w*.065,w*.935]){
     const dir=x>w/2?-1:1;
     pix(c,x-8,h*.5-11,17,23,'#172535cc');
@@ -262,21 +288,35 @@ function mapLabels(c,lens,index){
 
 // Only the current bearing and palette are kept. The road and building
 // geometry stays cached while rain, rail lights and the game clock move.
-export function terraceView(map,stop){
+export function terraceView(map,stop,view){
   const city=surroundings(map,stop);
+  if(view?.orbit){
+    city.distant=city.buildings.filter(({distance})=>distance>440).sort((a,b)=>b.distance-a.distance);
+    for(const block of city.distant){
+      const {x,y,poly}=block.b;
+      block.width=clamp(Math.max(...poly.map(([a,b])=>Math.hypot(a-x,b-y)))*1.4,4,56);
+    }
+    city.buildings=city.buildings.filter(({distance})=>distance<=440);
+    const b=map?.buildings?.find(b=>b.id===stop.key);
+    if(b)city.buildings.push({b,distance:0,rise:0});
+  }
+  const streets=view?.traffic?map?.roads?.filter(r=>r.width>=4.5&&r.kind!=='rail'&&
+    r.poly.some(([x,y])=>Math.hypot(city.x-x,city.y-y)<120)):[];
   let last,background,foreground,labels,lens;
   return (c,s,index,look=false)=>{
     const {width:w,height:h}=c.canvas,tone=colourOf(s),hour=Math.floor(s.time??12);
     const key=[w,h,tone,index,look,hour].join('/');
     if(key!==last){
       const col=palette[tone],dark=tone==='night'||tone==='wetNight'||tone==='dusk';
-      lens=projectCity(city,w,h,index,look);
-      background=surface(w,h);foreground=surface(w,h);
+      lens=projectCity(city,w,h,index,look,view);
+      if(background?.width!==w||background?.height!==h){background=surface(w,h);foreground=surface(w,h);}
       const lower=background.getContext('2d'),upper=foreground.getContext('2d');
+      upper.clearRect(0,0,w,h);
       sky(lower,city,lens,col,index,hour,s.rain,dark);
-      pavement(lower,city,lens,col,dark);
+      pavement(lower,city,lens,col,dark,view?.traffic);
       for(const block of lens.towers)drawTower(upper,block,col,dark,hour,s.rain);
-      labels=look?surface(w,h):null;
+      if(view?.balcony&&map?.roads)view.balcony(lower,upper,lens,dark,s.rain,map.roads,streets);
+      labels=look&&!view?.orbit?surface(w,h):null;
       if(labels)mapLabels(labels.getContext('2d'),lens,index);
       last=key;
     }
@@ -284,6 +324,7 @@ export function terraceView(map,stop){
     drawRailLights(c,s,w,lens.horizon);
     const t=s.reduced?0:(s.t||0);
     for(const [i,[a,b]] of lens.lanes.entries()){
+      if(view?.traffic&&Math.min(a[2],b[2])<125)continue;
       const k=(noise(i,7)+t*(.076+i%4*.018))%1;
       const q=(i%2?k:1-k);
       const x=a[0]+(b[0]-a[0])*q,y=a[1]+(b[1]-a[1])*q;
@@ -292,11 +333,24 @@ export function terraceView(map,stop){
       pix(c,x,y,2*size,size,s.night>.36?i%2?'#ffd087':'#ff765a':i%3?'#d7dbd2':'#d58255');
       if(s.night>.36)glow(c,x,y,3.5*size,'#ffc66347');
     }
+    if(view?.traffic&&s.traffic){
+      const visible=(x,y)=>{
+        const [u,v,d]=lens.project(x,y);
+        return d>12&&d<125&&u>-72&&u<w+72&&v<h+55;
+      };
+      const paint=(x,y,dx,dy,kind,id,motion)=>{
+        c.save();
+        c.globalAlpha=motion.opacity;
+        paintTraffic(c,lens.project,x,y,dx,dy,kind,id,s.night,null,motion,s.rain);
+        c.restore();
+      };
+      for(const road of streets||[])s.traffic.draw(road,visible,paint);
+    }
     c.drawImage(foreground,0,0);
     if(labels&&!s.photo&&!s.selfie)c.drawImage(labels,0,0);
     if(!look){
       const shade=c.createLinearGradient(0,0,0,h);
-      shade.addColorStop(0,'#11213900');shade.addColorStop(.4,'#1824383d');shade.addColorStop(1,'#152637b5');
+      shade.addColorStop(0,'#11213900');shade.addColorStop(.4,'#1824383d');shade.addColorStop(1,view?.traffic?'#15263742':'#152637b5');
       c.fillStyle=shade;c.fillRect(0,0,w,h);
     }
   };

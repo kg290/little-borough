@@ -10,6 +10,7 @@ import {sumatiLane} from './baner-sumati-lane.js';
 import {courtLife} from './baner-court.js';
 import {blockLife} from './baner-blocks.js';
 import {shrineLife} from './baner-shrines.js';
+import {rearLife} from './baner-rear-art.js';
 
 // West verge of the lane behind Amar. Anchor positions follow the February
 // street views and the bends of way 103404832. Distances are approximate.
@@ -17,7 +18,7 @@ function rects(c){
   return (x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
 }
 
-function coffee(c,night){
+function coffee(c,night,t){
   const r=rects(c);
   r(-23,-2,45,6,'#345135');r(-22,-2,44,4,'#638142');
   for(let i=0;i<19;i++)r(i*2-18,i%3-1,1,1,'#a9bb64');
@@ -41,6 +42,17 @@ function coffee(c,night){
   r(-20,-26,7,1,'#315d46');
   c.fillStyle='#175738';c.font='bold 6px Arial,sans-serif';c.textAlign='center';
   c.fillText('NATURAL',4,-25,30);
+  // A scalloped canvas shade and two steam trails above the service hatch.
+  for(let i=0;i<11;i++){
+    const x=-22+i*4;
+    r(x,-24,4,3,i%2?'#dcb672':'#428166');
+    r(x+.5,-21,3,1,i%2?'#976538':'#245143');
+    r(x,-24,4,1,i%2?'#ffecaf':'#77ac85');
+  }
+  for(let i=0;i<2;i++)for(let j=0;j<3;j++){
+    const phase=(t*4.6+j*2.35+i*2.13)%7;
+    r(-12+4*i+Math.round(Math.sin(phase+t)),Math.round(-14-phase),1,2,'#fff4ce91');
+  }
 }
 
 function fruit(c){
@@ -109,7 +121,7 @@ function pickup(c,street){
 
 export function vendors(c,point,s,add,visible){
   // Fit the local pixel panels to the kerb line in both camera projections.
-  function panel(x,y,width,paint,dx=-.31,dy=1){
+  function panel(x,y,width,paint,dx=-.31,dy=1,height=0){
     if(!visible(x,y,86))return;
     add(x,y,()=>{
       const a=point(x,y),top=point(x,y,1),k=(a[1]-top[1])/10;
@@ -118,6 +130,15 @@ export function vendors(c,point,s,add,visible){
       // Keep the sign legible when looking back from the opposite pavement.
       const dir=end[0]<a[0]?-1:1;
       c.save();c.translate(Math.round(a[0]),Math.round(a[1]));
+      // Look along the panel at the player's column. The kiosk and fence
+      // should fade from behind without dimming the open service side.
+      if(height&&s.screen&&!s.selfie){
+        const [px,py]=s.screen,span=end[0]-a[0],u=px-a[0];
+        if(Math.abs(u)<Math.abs(span)*width/20+5*k){
+          const base=a[1]+(Math.abs(span)>.01?u/span*(end[1]-a[1]):0);
+          if(base>py&&base-height*k<py+3*k)c.globalAlpha*=.14;
+        }
+      }
       c.transform(dir*(end[0]-a[0])/10,dir*(end[1]-a[1])/10,0,k,0,0);
       c.fillStyle='#1f242b4d';c.beginPath();c.ellipse(0,0,width*.54,2.5,0,0,7);c.fill();
       paint(c,dir>0);c.restore();
@@ -137,6 +158,7 @@ export function vendors(c,point,s,add,visible){
   courtLife(c,point,s,add,visible,panel,sprite);
   blockLife(c,point,s,add,visible,panel,sprite);
   shrineLife(c,point,s,add,visible,sprite);
+  rearLife(c,point,s,add,visible,panel,sprite);
   panel(-26.5,47.5,26,coveredCart,.9,.44);
   if(!visible(-29,-80,410))return;
   for(let i=0;i<5;i++){
@@ -145,10 +167,18 @@ export function vendors(c,point,s,add,visible){
       r(-13,-24,26,24,'#266852');
       for(let x=-13;x<13;x+=3){r(x,-24,1,24,'#448761');r(x+1,-24,1,24,'#195043');}
       r(-13,-23,26,1,'#6b9575');r(-13,-4,26,2,'#25513d');
-    });
+    },-.31,1,24);
   }
-  panel(-25.1,-99,44,g=>coffee(g,s.night));
+  panel(-25.1,-99,44,g=>coffee(g,s.night,s.reduced?0:s.t||0),-.31,1,34);
+  panel(-24.3,-96.55,14,g=>{
+    const r=rects(g);
+    r(-6,-13,1.5,13,'#684225');r(4.5,-13,1.5,13,'#684225');
+    r(-7,-14,14,12,'#cf9558');r(-6,-13,12,10,'#1d4337');
+    g.textAlign='center';g.font='bold 5px "Nirmala UI",Arial,sans-serif';
+    g.fillStyle='#fff0c2';g.fillText('कॉफी',0,-8,11);g.fillText('COFFEE',0,-4,11);
+  });
   add.light?.(-24,-99,4,'#ffc97a',.56);
+  add.light?.(-36.74,-74.4,2.7,'#ffc375',.61);
   panel(-23.2,-105,31,fruit);
   for(const [x,y] of [[-24.75,-101.6],[-26.2,-96.5]])sprite(x,y,()=>drawGreen(c,8,'pot',s.night));
   for(let i=0;i<5;i++){
@@ -160,7 +190,8 @@ export function vendors(c,point,s,add,visible){
     sprite(x,y,()=>{c.translate(0,-16);drawGreen(c,i+2,'pot',s.night);});
   }
   panel(-28.4,-84,48,pickup);
-  for(const [x,y,dx,kind,id] of [[-33.1,-69,.25,'auto',2],[-34.31,-63,.21,'car',0],[-37.6,-48,.16,'auto',4]]){
+  // Keep the crossing and both ends of the Biz Bay arcade clear.
+  for(const [x,y,dx,kind,id] of [[-36.65,-69.1,.153,'auto',2],[-37.8,-62.25,.153,'car',0],[-37.6,-48,.16,'auto',4]]){
     if(add.vehicle)add.vehicle(x,y,dx,-1,kind,id);
     else if(visible(x,y,60))add(x,y,()=>drawVehicle(c,point,x,y,dx,-1,kind,id));
   }

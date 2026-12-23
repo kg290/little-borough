@@ -270,6 +270,27 @@ select,input{min-height:44px;min-width:0;max-width:100%;padding:9px 12px;border-
 #directory{left:var(--side);bottom:calc(var(--base) + 110px)}
 #body .floor-list{display:grid;gap:6px}
 #body .floor-list button{justify-content:flex-start;text-align:left}
+#sheet.workshop{width:min(520px,94vw)}
+#sheet.workshop #body{grid-template-columns:minmax(0,1fr);gap:10px}
+#body .viewfinder{background:#142b31;display:block;width:100%;max-height:44dvh;object-fit:contain;border-radius:8px;image-rendering:pixelated}
+#body .carrom{aspect-ratio:1;max-width:min(45dvh,100%);height:auto;margin:auto;touch-action:none;cursor:crosshair}
+#body .meters{display:grid;grid-template-columns:max-content minmax(0,1fr) 5.2em;align-items:center;gap:8px;font-weight:700}
+#body .meters output{font-variant-numeric:tabular-nums;text-align:right}
+#body .meters input{accent-color:#21675d;width:100%;min-width:0;height:34px;margin:0}
+#body .work-tools{display:flex;flex-wrap:wrap;gap:6px}
+#body .work-tools button{flex:1;min-width:max-content}
+#body .work-tools input{width:100%;max-width:100%}
+#body .work-feedback{min-height:1.55em;line-height:1.4;color:#18504a}
+@media(max-height:480px) and (min-width:650px){
+  #sheet.workshop{width:min(740px,96vw)}
+  #sheet.workshop #body{grid-template-columns:minmax(200px,.96fr) minmax(0,1.12fr);align-items:center;padding:12px}
+  #sheet.workshop #body>*{grid-column:2}
+  #sheet.workshop #body .viewfinder{grid-column:1;grid-row:1/span 8;max-height:62dvh;max-width:100%}
+  #sheet.workshop #body .carrom{width:min(57dvh,100%)}
+  #sheet.editor #body{gap:6px 12px}
+  #sheet.editor #body video{grid-row:1/span 5;max-height:48dvh}
+  #sheet.editor #body small:last-child{grid-column:1;grid-row:6;line-height:1.25}
+}
 #sheet.handset{width:min(352px,94vw);border:6px solid #11212d;outline:2px solid #a0b8ae;outline-offset:-2px;border-radius:28px;background:#122732;color:#fffbdf;box-shadow:inset 0 1px 0 #cbd8bf65,0 18px 100px #03142484,0 0 0 2px #0e1a28}
 .handset header{height:52px;padding:4px 6px 0 20px;background:#122732;position:relative}
 .handset header:after{content:"";position:absolute;top:9px;left:50%;width:47px;height:6px;background:#060f19;transform:translateX(-50%);border-radius:5px}

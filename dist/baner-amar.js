@@ -1,3 +1,5 @@
+import {rearPaving} from './baner-rear.js';
+
 // Local survey coordinates in metres east and south of Amar Paradigm.
 // The frontage follows the compound wall, the kerbs follow the road survey.
 export const front=x=>24+.39*x;
@@ -48,16 +50,14 @@ export function amarLayout(roads){
   return layouts.get(roads);
 }
 
-export function amarGround(c,p,view,roads,path,slab){
-  if(view.left>40||view.right< -60||view.top>66||view.bottom< -108)return;
+export function amarGround(view,roads,brush){
+  const front=view.left<40&&view.right> -60&&view.top<66&&view.bottom> -108;
+  const rear=view.left<74&&view.right> -22&&view.top< -80&&view.bottom> -154;
+  if(!front&&!rear)return;
   const layout=amarLayout(roads);
   if(!layout)return;
-  function line(a,b,color,width=.86){
-    c.beginPath();c.moveTo(...p(...a));c.lineTo(...p(...b));
-    c.strokeStyle=color;c.lineWidth=width;c.stroke();
-  }
-  const brush={line,path,slab};
-  for(const [kind,points] of layout.surface.layers)brush[kind](...points);
+  if(front)for(const [kind,points] of layout.surface.layers)brush[kind](...points);
+  if(rear)for(const [kind,points] of layout.surface.rear)brush[kind](...points);
 }
 
 // Project the 14 cm kerb faces before fog, traffic and people. Dropped
@@ -138,7 +138,7 @@ function planSurface({north,south,lane,half,mainWidth,oppositeWidth}){
   // passes between through traffic and the wall-side scooter parking.
   const east=(y,d=0)=>lane(y,half(y)+d);
   const shop=(y,d=0)=>lane(y,-half(y)-d);
-  const bends=[-108,-100.5,-99,-98,-94.5,-93.3,-90,-88.1,-87,-78,-69.6,-54,-53.6,-51.6,-48.2,-45.4,-41.9,-37,-20.7,-13.7,-9.4,-5.2,0,2.2,7.1];
+  const bends=[-108,-102.5,-100.5,-99,-98,-94.5,-93.3,-90,-88.1,-87,-78,-69.6,-61,-56.9,-54,-53.6,-51.6,-48.2,-45.4,-41.9,-37,-20.7,-13.7,-9.4,-5.2,0,2.2,7.1];
   const park=y=>[west(y)-Math.min(2.92,Math.max(0,(y+99)*.65)),y];
   // Tie the back of each apron to the shopfront or the return at its end.
   const outside=y=>{
@@ -158,8 +158,8 @@ function planSurface({north,south,lane,half,mainWidth,oppositeWidth}){
       path(shop(a),shop(b),outside(b),outside(a),7,n,delivery?'#aa9182':'#a18e7e');
       path(shop(a),shop(b),shop(b,2.12),shop(a,2.12),3,n,'#b89d87');
       line(shop(a,2.12),shop(b,2.12),joint);
-      kerb(east(a),east(b));
-      kerb(shop(a),shop(b),delivery);
+      kerb(east(a),east(b),b<=-102.5);
+      kerb(shop(a),shop(b),delivery||a>=-100.5&&b<=-98||a>=-61&&b<=-56.9);
       if(!delivery)for(const at of [east,shop]){
         line(at(a,-.31),at(b,-.31),'#ece2c97d',.73);
       }
@@ -171,8 +171,18 @@ function planSurface({north,south,lane,half,mainWidth,oppositeWidth}){
       line([west(y)-2.88,y-rise],[west(y)-.48,y+rise],'#ebd9ad9c',.68);
     }
   }
-  for(const y of [-71.8,-66,-60,-52.9,-50.4,-45.8])
+  for(const y of [-52.9,-50.4,-45.8])
     line(shop(y,2.21),shop(y,4.56),'#f0dbadbc',.94);
+  // Vehicles sit behind the guard rails, leaving a continuous shop walk.
+  for(const y of [-71.2,-67.2,-65.3,-59.5])
+    line(outside(y),[outside(y)[0]+2.55,y+.39],'#f0dbadbc',.94);
+  for(const [at,y] of [[shop,-61],[shop,-57],[shop,-100.5],[shop,-98],[east,-107.6],[east,-102.6]])
+    line(at(y,.22),at(y,1.53),'#ecbc5e',2.2);
+  // Cross on the diagonal where the western shoulder widens at the kiosk.
+  for(let j=0;j<11;j++){
+    const x=-20.38+j*1.07,y=-99.8-j*.51;
+    line([x-.36,y-1.1],[x+.36,y+1.1],'#ecdfbbbc',2.5);
+  }
   for(const y of [-35.96,-33,-24.5,-21.5,-12.5,-9.5])
     line(shop(y,3.32),[outside(y)[0]+.3,y-.78],'#efd9b68f',.89);
   // Match the grade change at Gate 3 on both sides of the street.
@@ -279,5 +289,8 @@ function planSurface({north,south,lane,half,mainWidth,oppositeWidth}){
   for(const x of [1.92,7.76,13.6])line(farEdge(x,1.5),farEdge(x,3.93),cream,1.11);
   for(const x of [-25,-11.5,2.2,30.5])drain(frontEdge,x,.09);
   for(const x of [-16,-2.5,12.8])drain(farEdge,x,.08);
-  return {layers,edges};
+  const firstRear=layers.length;
+  rearPaving({line,path,slab,kerb,drain});
+  const rear=layers.splice(firstRear);
+  return {layers,edges,rear};
 }

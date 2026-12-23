@@ -31,7 +31,7 @@ export function assignShopfronts(map,grid){
     const blocks=grid?nearby(grid,{left:x-13,top:y-13,right:x+13,bottom:y+13},'buildings').buildings:map.buildings;
     let best=13,store,edge,u;
     for(const b of blocks){
-      if(Math.abs(x-b.x)>140||Math.abs(y-b.y)>140||b.height<3||
+      if(b.id===359770248||Math.abs(x-b.x)>140||Math.abs(y-b.y)>140||b.height<3||
         /^(train_station|hospital|stadium|house|temple|roof|hut|shed|construction)$/.test(b.kind)||b.use==='place_of_worship')continue;
       if(!walls.has(b))walls.set(b,exterior(b.poly));
       const poly=walls.get(b);
@@ -382,6 +382,89 @@ function portal(g,w,h,m,rng){
   rect(g,1,h-41,frame+21,12,m.pale);
   inscription(g,'syngenta',(frame+22)/2,h-36,frame+19,9,ink);
   inscription(g,'सिंजेंटा',w-frame/2,h-34,frame-2,7,ink);
+}
+
+// North elevation facing the service drive. The lobby is recessed between
+// the glazed stairwell and the ventilation tower, under the covered walk.
+function paradigmRear(g,w,h,m){
+  const X=x=>Math.round(w*x/290),Y=y=>Math.round(h*y/280);
+  const r=(x,y,a,d,color)=>{
+    const u=X(x),v=Y(y),width=X(x+a)-u,height=Y(y+d)-v;
+    if(width>0&&height>0)rect(g,u,v,width,height,color);
+  };
+  const n=m.night,metal=mix('#afb2ac','#505f6c',n),shell=mix('#eee6d5','#617081',n);
+  const deep='#1e3240',brass='#c59554',lamp=n?'#ffe7a7':'#f1e2bd';
+  r(0,0,290,280,metal);r(0,0,290,3,shell);r(0,4,290,3,deep);
+  for(const [x,a] of [[0,8],[49,8],[238,8],[283,7]]){
+    r(x,7,a,273,shell);r(x+a-2,7,2,273,metal);
+    for(let k=18;k<279;k+=13)r(x,k,a,1,'#29344645');
+  }
+  r(8,7,41,269,deep);r(57,7,181,269,deep);r(246,7,37,269,deep);
+  for(let row=0;row<7;row++){
+    const y=8+row*31;
+    // A lit landing and two offset flights behind the stairwell glazing.
+    r(10,y,37,29,n?'#725341':'#638596');
+    r(11,y+2,35,1.5,lamp);r(13,y+5,5,19,'#364859');
+    r(20,y+4,15,9,n?'#be7949':'#9aafb3');
+    for(let i=0;i<12;i++){
+      const u=13+2.31*i,v=y+(row%2?24-i:i+13);
+      r(u,v,3,3,metal);r(u,v-6,3,1,'#303e45');if(i%3===0)r(u,v-6,1,7,deep);
+    }
+    r(9,y+26,38,2,m.pale);
+    for(const x of [19,30,41])r(x,y,1,29,deep);
+    // Adjacent offices share spandrels, with uneven blind heights,
+    // screens and shadows in individual bays.
+    for(let j=0;j<10;j++){
+      const x=58+18*j,t=(j*7+row*13+j*row)%29;
+      const pane=n&&t%4===1?'#c68e60':mix(t%3?'#669ab6':'#87b3c2','#2b495f',n);
+      r(x,y,17,27,pane);r(x,y,17,3,'#172d4b52');
+      r(x,y+18,17,9,'#142e4699');r(x+1,y+2,1,22,'#b0e3ea62');
+      r(x+4,y+3,7+t%6,1,lamp);
+      if(t%5<2){
+        for(let i=0;i<3+t%7;i++){
+          r(x+1,y+3+2*i,15,1.55,metal);r(x+1,y+4.5+2*i,15,.5,deep);
+        }
+      }else{
+        r(x+2,y+20,13,1,deep);r(x+6,y+15,8,5,deep);
+        r(x+7,y+16,6,3,t%3===1?'#80a6af':'#395265');r(x+3,y+21,1,5,metal);
+        m.window?.(X(x+3),Y(y+3),X(12),Y(10));
+      }
+      if(j%3===0)r(x,y,1,28,shell);
+    }
+    r(57,y+27,181,2,metal);r(57,y+29,181,1,shell);
+    r(248,y,33,29,metal);r(250,y+3,29,21,deep);
+    for(let j=0;j<6;j++){
+      r(251,y+4+j*3,27,1.8,m.iron);r(251,y+4+j*3,27,.8,m.pale);
+    }
+    r(263,y+3,1,21,metal);
+  }
+  // Downpipes have their own shadows and brackets at each slab.
+  for(const x of [4,241,285]){
+    r(x,5,3,267,'#39414a');r(x,5,1.5,267,metal);
+    for(let y=15;y<263;y+=31)r(x-1,y,5,2,m.iron);
+  }
+  r(8,225,275,8,shell);r(8,233,275,3,'#4e4a45');
+  r(9,236,273,44,deep);
+  for(const x of [11,32,58,79,100,192,213,247,263]){
+    r(x,238,16,38,n?'#82634e':'#4a6971');r(x+1,240,14,2,lamp);
+    r(x+2,245,2,27,'#d7e9d92f');r(x,262,16,14,'#212f3a6f');
+    r(x,254,16,1,m.pale);r(x,275,16,2,m.iron);
+  }
+  r(118,234,73,46,'#6d4c39');
+  for(let i=0;i<22;i++)r(119+i*3.25,235,1.37,45,'#aa8254');
+  r(126,245,57,35,deep);
+  for(const x of [128,141,155,169]){
+    r(x,246,12,32,n?'#df9950':'#ae8050');r(x,247,12,3,lamp);
+    r(x,252,12,25,n?'#91593a':'#546867');r(x+2,252,1,24,'#fff2c85c');
+    r(x,265,12,1.5,lamp);r(x,271,12,5,'#352c3270');
+  }
+  for(const x of [150,157])r(x,264,1.7,8,brass);
+  r(118,232,73,12,'#223632');r(118,231,73,1.3,brass);
+  inscription(g,'AMAR PARADIGM',X(154),Y(238),X(68),Y(8),lamp);
+  inscription(g,'प्रवेश',X(154),Y(256),X(34),Y(6.7),lamp);
+  r(54,243,54,12,deep);r(54,243,54,1,brass);
+  inscription(g,'RECEPTION',X(81),Y(249),X(49),Y(6.9),lamp);
+  r(6,278,278,2,m.iron);
 }
 
 // The two wings turn into a concave bay over the west lobby. The cladding
@@ -973,7 +1056,7 @@ function station(g,w,h,m,b,rng){
 function frontage(g,p,q,b,primary,night,rng){
   if(shrineHeights[b.id]||sites[b.id])return;
   if([1389631778,1389631779,1389330265,1389330272,359567515,1483440484,1389330286,1379102889].includes(b.id))return;
-  if([652379167,359567485,359786387,-190,359770229,359567665,1429718506,-611,359567616].includes(b.id))return;
+  if([652379167,359567485,359786387,-190,359770229,359770248,359567665,1429718506,-611,359567616].includes(b.id))return;
   if([359786407,1462856901,359786503,359719372,1124059143,359719140,359719368].includes(b.id))return;
   if([1462856903,1462856904,1482855408,359924624].includes(b.id))return;
   if([359567489,1462856902,1462856919,1462856918].includes(b.id))return;
@@ -1058,7 +1141,7 @@ function paintFace(ctx,p,q,b,primary,night,rng,edge){
   const slope=(Math.round(q[1])-Math.round(p[1]))/w;
   const m=materials(b,slope<.06,night);
   if(night)m.window=windowLights(ctx.canvas,b,edge,H,Math.round(p[0]),Math.round(p[1])-h,slope);
-  if(sites[b.id])m.edge=edge;
+  if(sites[b.id]||b.id===359770248)m.edge=edge;
   // One scratch texture is shared by all buildings. No per-window canvases.
   if(!sheet)sheet=ctx.canvas.ownerDocument.createElement('canvas');
   if(sheet.width<w)sheet.width=Math.ceil(w/128)*128;
@@ -1105,6 +1188,7 @@ function wallTexture(g,b,w,H,front,primary,m,rng){
   if(tiaraFacade(g,w,H,m,b,front))return;
   if(emirusFacade(g,w,H,m,b,front))return;
   if(crosswindFacade(g,w,H,m,b,front))return;
+  if(m.street&&b.landmark==='amar'&&m.edge===11)return paradigmRear(g,w,H,m);
   if(commerciaFacade(g,w,H,m,b,front))return;
   if(krushnaiFacade(g,w,H,m,b,front))return;
   if(b.id===359567702)return snackHouse(g,w,H,m,rng,front);

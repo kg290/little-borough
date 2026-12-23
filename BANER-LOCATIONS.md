@@ -2,14 +2,16 @@
 
 Press **M**, type a name from this guide and select **Route** or **Take taxi**. Start at **Amar Paradigm** for Syngenta India. Press `[` once from the default street view to face the entrance, then **E** by the door for reception and press **F** to choose from the basement, ground, seven upper floors and terrace. Search **Amar Paradigm · Gate 3** for the west lane.
 
-The [full spreadsheet](BANER-LOCATIONS.csv) lists **2,294 searchable names** in the Baner game, including its Balewadi and Pashan approaches. Some names share one entrance. The game has **888 listings with fixed arrival points** at **812 different positions**. Other listings use the nearest walkable point. A map entry can be an exterior, a business inside a larger building or a street.
+For a short walk around the block, follow **Gate 3 → Baner Biz Bay → Coffee kiosk → Amar Paradigm · Rear entrance → Crosswinds Society**. At the crossing, wait behind the tactile strip until the near and far lanes clear. Search **B-102** for the film studio entrance and **BNR 0248** for Flat 5B.
+
+The [full spreadsheet](BANER-LOCATIONS.csv) lists **2,297 searchable names** in the Baner game, including its Balewadi and Pashan approaches. Some names share one entrance. The game has **891 listings with fixed arrival points** at **815 different positions**. Other listings use the nearest walkable point. A map entry can be an exterior, a business inside a larger building or a street.
 
 [Building numbers](#building-numbers) · [Passport](#passport) · [Pink Line](#pink-line) · [Food](#food) · [Buildings and shops](#buildings-and-shops) · [Street names](#street-names) · [Other map features](#other-map-features)
 
 | Search entries | Names | What the count includes |
 | --- | --- | --- |
-| Passport stop | 23 | The default list under M, including Sports Complex Metro and Balewadi Phata |
-| Hand-placed destination | 846 | Additional shops, offices, gates, stalls and landmarks with specific arrivals |
+| Passport stop | 24 | The default list under M, including Sports Complex Metro and Balewadi Phata |
+| Hand-placed destination | 848 | Additional shops, offices, gates, stalls and landmarks with specific arrivals |
 | Street or path | 123 | Public roads, lanes and walking trails |
 | Metro listing | 6 | Extra search names for the Pink Line. Sports Complex Metro is already in the passport. |
 | Map feature | 1,296 | Named buildings, bus stops, places of worship, neighbourhoods and other map data |
@@ -21,6 +23,7 @@ Press **M** and type the code on the sign. For example, **BNR 9169** finds Pride
 | Code | Destination | What to look for |
 | --- | --- | --- |
 | BNR 7759 | Amar Paradigm | Reception, parking, seven upper floors and the roof terrace |
+| BNR 0248 | Crosswinds Society | Flat 5B, the shared landing and balcony |
 | BNR 0208 | Baner Biz Bay | Creative foyer and film studio |
 | BNR 0264 | Avenue Imperia | Design gallery and furniture showroom |
 | BNR 0265 | Central Pollution Control Board | Air monitoring lab and rooftop weather station |
@@ -38,7 +41,7 @@ Press **M** and type the code on the sign. For example, **BNR 9169** finds Pride
 
 ## Passport
 
-These are the 23 stops shown on the map before searching. Walk to the entrance and press **E**. Eighteen stops have playable interiors. At Agastya, choose **Go inside** from the food menu.
+These are the 24 stops shown on the map before searching. Walk to the entrance and press **E**. Nineteen stops have playable interiors. At Agastya, choose **Go inside** from the food menu.
 
 | Search name | Where to look | Action |
 | --- | --- | --- |
@@ -65,6 +68,7 @@ These are the 23 stops shown on the map before searching. Walk to the entrance a
 | Baner Biz Bay | West lane | Enter the creative foyer and film studio |
 | Avenue Imperia | Baner Road | Visit the design gallery and showroom |
 | Central Pollution Control Board | Sumati Lane | Visit the air lab and weather deck |
+| Crosswinds Society | Home · Across the rear lane | Enter Flat 5B |
 
 ## Pink Line
 
@@ -118,15 +122,15 @@ The passport tracks 13 restaurants and six street food counters. Choose **M → 
 
 ## Buildings and shops
 
-The game sets an arrival point for each of these **846 additional destinations**. Each row groups names on the same building where possible. Use the names in the right column to search. The left column gives a nearby landmark, building or street. Some buildings also have a passport stop or a separate map label.
+The game sets an arrival point for each of these **848 additional destinations**. Each row groups names on the same building where possible. Use the names in the right column to search. The left column gives a nearby landmark, building or street. Some buildings also have a passport stop or a separate map label.
 
-### Amar Paradigm, Baner Road and Ganraj Chowk · 147
+### Amar Paradigm, Baner Road and Ganraj Chowk · 149
 
 | Building or landmark | Search names |
 | --- | --- |
-| Amar Paradigm | Amar Paradigm · Gate 3 • Syngenta India • Syngenta Global Capability Center • 315Work Avenue • Mylab Discovery Solutions • FlytBase Labs • ALTEN |
+| Amar Paradigm | Amar Paradigm · Gate 3 • Amar Paradigm · Rear entrance • Syngenta India • Syngenta Global Capability Center • 315Work Avenue • Mylab Discovery Solutions • FlytBase Labs • ALTEN |
 | Ellora Pride | Ellora Pride • Equitas Small Finance Bank • MystyQ Spa • Gargi Inn |
-| Baner Biz Bay | CSB Bank • Canara Bank • Mother's Kitchen • We Idli Wale • Small Wonder Kids Clinic • Anura Wellness • La Chérie • Thorat’s Baarbeque Misal |
+| Baner Biz Bay | CSB Bank • Canara Bank • Mother's Kitchen • B-102 · Film studio • We Idli Wale • Small Wonder Kids Clinic • Anura Wellness • La Chérie • Thorat’s Baarbeque Misal |
 | Baner Biz Bay · west lane | Onion pickup |
 | Natural · north of Baner Biz Bay | Coffee kiosk |
 | West lane | Produce cart |

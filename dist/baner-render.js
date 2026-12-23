@@ -140,12 +140,16 @@ function railDepth(roads,ox,w){
   return depth;
 }
 const CHUNK=448;
+// Local landmark sprites can span an entire screen. Reveal the sight line
+// through them without making the rest of the block disappear at once.
+const cutaways=new Set([359567759,359567736,359770248,359770208,1389330264]);
+const opening=64,feather=88;
 export function cityRenderer(canvas,map){
   const c=canvas.getContext('2d',{alpha:false});
   const grid=indexWorld(map),ground=cache(6500000),sprites=cache(16000000);
   const region=district(map);
   const geometry=new WeakMap();
-  const overpass=surface(1,1);
+  const overpass=surface(1,1),cutaway=surface(1,1);
   let ox,oy,w,h,fx,fy,rows=[],atlas;
   function tile(i,j){
     return ground(i+':'+j,()=>{
@@ -168,7 +172,7 @@ export function cityRenderer(canvas,map){
     const d={poly,left,right,height,top:Math.floor(top-height-34),bottom:Math.ceil(bottom+8),y:(top+bottom)*.5};
     geometry.set(b,d);return d;
   }
-  function structure(b,d,n,s){
+  function structure(b,d,n,s,focus){
     const left=Math.floor(d.left-28),top=d.top;
     const image=sprites(b.id+':'+n,()=>{
       const im=surface(d.right+28-left,d.bottom-top),g=im.getContext('2d');
@@ -177,7 +181,19 @@ export function cityRenderer(canvas,map){
       return im;
     });
     animateBuilding(image,s);
-    c.drawImage(image,left+ox,top+oy);
+    if(!focus){c.drawImage(image,left+ox,top+oy);return;}
+    // One scratch surface, reused even when two neighbouring facades
+    // overlap. The cached wall and its animated panes remain intact.
+    if(cutaway.width<image.width)cutaway.width=image.width;
+    if(cutaway.height<image.height)cutaway.height=image.height;
+    const g=cutaway.getContext('2d'),x=focus[0]-left,y=focus[1]-top;
+    g.clearRect(0,0,image.width,image.height);g.drawImage(image,0,0);
+    g.globalCompositeOperation='destination-out';
+    const mask=g.createRadialGradient(x,y,opening,x,y,opening+feather);
+    mask.addColorStop(0,'#000000ef');mask.addColorStop(1,'#00000000');
+    g.fillStyle=mask;g.fillRect(0,0,image.width,image.height);
+    g.globalCompositeOperation='source-over';
+    c.drawImage(cutaway,0,0,image.width,image.height,left+ox,top+oy,image.width,image.height);
   }
   function point(x,y,z){return iso(x,y,z,ox,oy);}
   function visible(x,y,r){
@@ -237,9 +253,10 @@ export function cityRenderer(canvas,map){
       if(d.right+ox< -35||d.left+ox>w+35)continue;
       const display=show&&bays.some(bay=>occludes(d,bay));
       const behind=display||sight.some(pt=>occludes(d,pt));
-      const opacity=display?.08:behind?.16:1;
-      layers.push({...d,b,opacity,draw:()=>{
-        c.globalAlpha=opacity;structure(b,d,n,s);
+      const focus=behind&&!display&&cutaways.has(b.id)?[pu,pv-9]:null;
+      const opacity=display?.08:(behind&&!focus)?.16:1;
+      layers.push({...d,b,opacity,focus,draw:()=>{
+        c.globalAlpha=opacity;structure(b,d,n,s,focus);
         if(!n||behind||b.kind==='train_station')return;
         c.globalCompositeOperation='screen';c.globalAlpha=s.night;
         for(let i=0;i<d.poly.length;i++){
@@ -343,6 +360,7 @@ export function cityRenderer(canvas,map){
     const u=x*w-ox,v=y*h-oy;
     for(let i=rows.length-1;i>=0;i--){
       const d=rows[i];if(d.opacity<.5||u<d.left||u>d.right)continue;
+      if(d.focus&&Math.hypot(u-d.focus[0],v-d.focus[1])<opening+feather*.46)continue;
       const [lo,hi]=span(d.poly,u);
       if(v>=lo-d.height&&v<=hi)return d.b;
     }

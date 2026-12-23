@@ -4,11 +4,16 @@ import {drawPerson} from './baner-people.js';
 import {drawRoomSurroundings} from './room-surroundings.js';
 import {paintedAt} from './occlusion.js';
 import {poly,pix,line} from './district-props.js';
-import {officeVisits,directory,officePlan,rampHeight} from './baner-workplaces.js';
+import {officeVisits,directory,officePlan,rampHeight,setBadgeAccess} from './baner-workplaces.js';
 import {drawWorkFloor,drawWorkItem,garageBackdrop,receptionWall} from './baner-workplace-art.js';
 import {floorLight} from './indoor-light.js';
 import {terraceView,terraceLights,roofFront,roofRail,roofWeather} from './baner-terrace.js';
 import {venuePlan,venueLayers,servingAt} from './baner-venues.js';
+import {createFlat} from './baner-flat.js';
+import {conditions} from './baner-weather.js';
+import {garageTrial} from './baner-parking.js';
+import {activity} from './baner-activities.js';
+import {screeningRoom} from './baner-screening.js';
 
 // These are playable interpretations, using the existing game's compact floor plans.
 const visits={
@@ -209,7 +214,8 @@ function tiffinItem(g,p,item,steam,time){
   }
 }
 
-const initiallyOff=new Set(['locate','unlock','visitor']);
+const initiallyOff=new Set(['locate','unlock','visitor','parts-shaft','parts-fit','lens-ready','parcel','parked',
+  'car-locked','chair-out','tray-held','tea-ready','tray-used','roof-lights']);
 function customLayers(layers,point,stop,floor,scene,state,hits){
   const {switches,player:actor,power}=state;
   const office=stop.kind==='office';
@@ -226,6 +232,14 @@ function customLayers(layers,point,stop,floor,scene,state,hits){
       layers.push({depth:centre+2,draw:g=>sign(g,point,title,office?'#20516b':'#30584d',centre)});
     }
   }
+  if(amar&&floor===3&&state.time>=12&&state.time<14.5){
+    // The front seats share a single table sprite. Paint both diners over
+    // its near edge, including the left seat behind the table's depth pivot.
+    for(const [i,x] of [8.01,10.47].entries()){
+      layers.push({depth:Math.max(14.4,x+5.82),draw:g=>drawPerson(g,point(x,5.78,6),{
+        avatar:i?'sunny':'mint',fx:i?-.55:.55,fy:-1,seated:true,t:state.t,reduced:state.reduced})});
+    }
+  }
   if(!floor&&stop.kind==='gallery')layers.push({depth:6.8,draw:g=>exhibition(g,point)});
   if(stop.kind==='cafe')venueLayers(layers,point,scene,state,switches);
   if(!scene.items)return;
@@ -240,7 +254,15 @@ function customLayers(layers,point,stop,floor,scene,state,hits){
   }
 }
 
-export function enterRoom(stop,street,map){
+export function enterRoom(stop,street,map,context={}){
+  if(stop.id==='crosswinds'){
+    const panorama=terraceView(map,stop,{eye:33,setback:31,horizon:.143,traffic:true,balcony:context.balconyLane});
+    return createFlat(stop,{...context,backdrop(g,s){
+      s.traffic?.begin(s.reduced?0:s.t,[],s.time);
+      panorama(g,s,4,false);
+      roofWeather(g,s);
+    }});
+  }
   const office=stop.kind==='office',amar=office&&stop.id==='amar';
   const plans=office?officeVisits[stop.id]||visits.office:visits[stop.kind];
   if(!plans)return null;
@@ -252,63 +274,170 @@ export function enterRoom(stop,street,map){
     outside.width=street.width;outside.height=street.height;
     outside.getContext('2d').drawImage(street,0,0);
   }
-  const actor={x:0,y:0,fx:0,fy:-1},switches={},labels=details(stop);
+  const actor={x:0,y:0,fx:0,fy:-1},switches=office&&context.switches||{},labels=details(stop);
+  const {menu,entry,save=()=>{}}=context;
+  let exitDoor,arrival=0;
   let floor=0,scene,features,seat,route=[],step=0,moving=false,view,hits=[],page=0,visitsHere=0;
-  let panorama,looking=false,bearing=6,repeat=0,lights=false,rain=false,serving=true;
+  let panorama,looking=false,bearing=context.bearing??6,repeat=0,lights=false,rain=false,serving=true;
+  let servedAt=-Infinity;
   const title=()=>stop.name+' · '+plans[floor][1];
   // Several floors share one shell. A desk switch belongs to its own floor.
   const switchKey=id=>(office?floor:scene.id)+'/'+id;
   const power=id=>switches[switchKey(id)]??(office?!initiallyOff.has(id):id==='terrace-lanterns'&&lights);
-  function load(index,entry=false){
+  const set=(id,value)=>{switches[switchKey(id)]=value;};
+  const parking=amar?garageTrial(context,power,set):null;
+  const screening=(amar||stop.id==='bizbay')&&context.photos?.cut?screeningRoom(context,map,stop,set):null;
+  function load(index,via='lift'){
+    parking?.cancel();
+    screening?.stop();
     floor=index;scene=rooms[plans[floor][0]];seat=null;route=[];view=null;moving=false;page=0;looking=false;
     if(stop.id==='misal'&&floor<2)scene=tiffinPlan(scene);
     else scene=venuePlan(scene,stop,floor);
     if(stop.kind==='gallery'&&!floor)scene={...scene,wingGoods:scene.wingGoods.filter(([kind])=>kind!=='library')};
     if(office)scene=officePlan(scene,stop,floor);
     features=scene.features.filter(f=>plans.length>1||f.action!=='lift');
-    [actor.x,actor.y]=entry?scene.spawn:scene.liftLanding;
-    actor.fx=0;actor.fy=entry?-1:1;
+    if(scene.badgeGate)setBadgeAccess(scene,power('visitor'));
+    const start=via==='door'?(scene.entries?.[entry?.side]||scene.spawn):
+      via==='stairs'?scene.stairLanding:scene.liftLanding;
+    [actor.x,actor.y]=start;
+    actor.fx=via==='door'&&entry?.side==='west'?1:0;
+    actor.fy=actor.fx?0:via==='door'&&entry?.side!=='rear'?-1:1;
+    arrival=via==='lift'?.44:0;
+    exitDoor=undefined;
     return title();
   }
-  load(0,true);
+  load(0,'door');
   const nextFloor=()=>plans.length===1?title():load((floor+1)%plans.length);
   const goTo=index=>Number.isInteger(index)&&index>=0&&index<plans.length&&index!==floor?load(index):title();
   const allowed=(x,y)=>canStand(scene,x,y);
   const current=()=>findFeature(scene,actor,features)||features.find(f=>f.action==='exit'&&Math.hypot(actor.x-f.x,actor.y-f.y)<1.85);
   function prompt(){
+    if(parking?.driving)return parking.prompt;
     if(looking)return 'Back to terrace';
     if(seat)return 'Stand up';
-    const f=current();
+    return actionLabel(current());
+  }
+  function actionLabel(f){
     if(!f)return '';
-    if(f.action==='exit')return f.id==='ramp'?f.label:'Return to the street';
+    if(f.action==='exit')return f.id==='ramp'||scene.entries&&entry?f.label:'Return to the street';
     if(f.action==='lift'){
       const next=(floor+1)%plans.length;
       return 'Lift to '+(view?.compact?destinations[next]:plans[next][1]);
     }
     if(amar&&f.id==='tenant-labels')return 'Read directory · '+(page+1)+' / '+directory.length;
+    if(amar&&f.id==='front-desk'&&menu)return 'Ask reception for a floor';
+    if(amar&&f.id==='meeting'&&menu)return 'Use meeting room 102';
+    if(amar&&f.id==='parcel'&&power('parcel'))return 'Check the parcel shelf';
+    if(amar&&f.id==='brew')return 'Pour a cutting chai';
+    if(amar&&f.id==='meter')return power('parked')?'Manage Bay 03':'Park a visitor car';
+    if(screening&&f.id==='edit')return 'Edit a local video';
+    if(screening&&f.id==='projector')return 'Projector & house lights';
+    if(amar&&f.id==='arm'&&power('parts-fit'))return 'Test the prototype';
     if(f.action==='order'&&!serving)return 'Check kitchen hours';
     return labels[f.id]?.[0]||f.label;
   }
   function interact(){
     route=[];moving=false;
+    if(parking?.driving)return parking.use();
     if(looking){looking=false;return 'Back on the terrace.';}
     if(seat){seat=null;return 'Back on your feet.';}
     const f=current();
     if(!f)return 'Move closer to a seat, counter or doorway.';
-    if(f.action==='exit')return 'exit';
+    if(f.action==='exit'){exitDoor=f.id;return 'exit';}
     if(f.action==='look'){
       looking=true;repeat=0;
       return 'A / D or tap either edge to turn.';
     }
     if(f.action==='lift')return nextFloor();
+    if(amar&&f.id==='meter')return parking.use();
+    if(screening&&['edit','films','projector'].includes(f.id)){
+      screening.open(f.id==='edit');
+      return;
+    }
+    if(amar&&context.sheet&&(f.action==='play'||f.id==='lens'||f.id==='drone')){
+      return activity(f.id,context,map,stop,power,set);
+    }
     if(amar&&f.id==='tenant-labels'){
       const text=directory[page];
       page=(page+1)%directory.length;
-      return text;
+      return (entry?entry.label+' · ':'')+text;
     }
-    if(f.action==='stairs')return load(floor?0:1);
+    if(amar&&f.id==='front-desk'&&menu){
+      menu('Reception · '+(entry?.label||'Amar Paradigm'),destinations.map((label,i)=>({
+        label,detail:i===floor?'You are here':'Take the lift',run:()=>goTo(i)
+      })));
+      return;
+    }
+    if(amar&&f.id==='parcel'){
+      if(power('parcel'))return 'The shelf is empty. You collected your parcel.';
+      set('parcel',true);context.play?.('pickup');
+      return 'Parcel collected · The shelf is clear.';
+    }
+    if(amar&&f.id==='meeting'&&menu){
+      const pulled=power('chair-out');
+      menu('Room 102',[
+        {label:'Read the meeting notes',detail:'Window seats and room schedule',run:()=>f.text},
+        {label:pulled?'Tuck the chair in':'Pull the chair out',detail:'Centre seat',run:()=>{
+          set('chair-out',!pulled);save();return pulled?'Chair tucked in.':'Chair pulled out.';
+        }},
+        {label:'Take a call',detail:'Sit down at the conference phone',run:()=>{
+          const [x,y,z]=f.seat;
+          seat={...f,seat:[x,y+(pulled?.31:0),z]};context.play?.('bell');
+          return 'On a call in Room 102 · Stand up to finish.';
+        }}
+      ]);
+      return;
+    }
+    if(amar&&f.id==='bins'&&menu){
+      const shaft=power('parts-shaft'),fit=power('parts-fit');
+      menu('Prototype · '+(fit?'Ready to test':shaft?'Fit the gear':'Choose a part'),[
+        {label:'Fit the steel shaft',detail:'Slide it into the bearing first',selected:shaft,run:()=>{
+          if(shaft)return 'The shaft is already seated.';
+          set('parts-shaft',true);save();return 'Shaft seated · Now fit the gear.';
+        }},
+        {label:'Fit the brass gear',detail:'Match the keyway on the shaft',selected:fit,run:()=>{
+          if(!shaft)return 'Fit the shaft first.';
+          set('parts-fit',true);set('arm',false);save();
+          return 'Bench lamp green · Test the prototype at the robot arm.';
+        }},
+        {label:'Return the parts',detail:'Clear the workbench',run:()=>{
+          set('parts-shaft',false);set('parts-fit',false);set('arm',false);save();return 'Parts back in their drawers.';
+        }}
+      ]);
+      return;
+    }
+    if(amar&&f.id==='tray'){
+      if(power('tray-held'))return power('tray-used')?'Return the tray at the rack.':'You have a thali. Pick up chai or take a seat.';
+      set('tray-held',true);set('tray-used',false);return f.text;
+    }
+    if(amar&&f.id==='brew'){
+      if(!power('tray-held')||power('tray-used'))return 'Pick up a fresh tray first.';
+      set('tea-ready',true);servedAt=context.state?.t??0;
+      return 'Hot cutting chai · Find a seat by the window.';
+    }
+    if(amar&&f.id==='tray-return'){
+      if(!power('tray-held'))return 'No tray to return.';
+      for(const id of ['tray-held','tea-ready','tray-used'])set(id,false);
+      return 'Tray returned · Thank you!';
+    }
+    if(amar&&['window-seat','table-seat'].includes(f.id)&&power('tray-held')&&!power('tray-used')){
+      seat=f;const tea=power('tea-ready');set('tray-used',true);set('tea-ready',false);
+      return 'Seated · Finished your thali'+(tea?' and chai':'')+'. Drop off the tray at the rack.';
+    }
+    if(f.action==='stairs'){
+      if(!scene.stairLanding)return load(floor?0:1);
+      if(!menu)return takeStairs(-1)||takeStairs(1);
+      menu('Stairs · '+destinations[floor],[-1,1].filter(direction=>adjacent(direction)>=0).map(direction=>({
+        label:direction>0?'Go up one floor':'Go down one floor',detail:destinations[adjacent(direction)],
+        run:()=>takeStairs(direction)
+      })));
+      return;
+    }
     if(f.action==='sit'){seat=f;return 'Seated · '+stop.name;}
-    if(f.action==='gauge')return rain?'Rain is collecting in the upper cylinder.':'The gauge holds a little water from the last shower.';
+    if(f.action==='gauge'||amar&&f.id==='cistern'){
+      const s=context.state||{rain},now=conditions(s);
+      return now.sky+' · '+now.temperature+' °C · '+(s.rain?'Collecting rainwater.':'No fresh water falling.');
+    }
     if(f.action==='order'){
       if(!serving)return 'The rooftop kitchen serves food from 7 am to 1 am.';
       const key=switchKey('meal');
@@ -319,14 +448,50 @@ export function enterRoom(stop,street,map){
     if(f.action==='toggle'||f.action==='lamp'){
       const on=!power(f.id);
       switches[switchKey(f.id)]=on;
-      if(f.id==='visitor')return 'Visitor badge · '+(on?'Checked in':'Checked out');
+      if(f.id==='slides'&&!on)screening?.stop();
+      if(f.id==='visitor'){
+        setBadgeAccess(scene,on);
+        return 'Visitor badge · '+(on?'Checked in · Side gate open':'Checked out');
+      }
       if(f.id==='carrom')return on?'Carrom · Board reset':'Carrom · Coins scattered';
       return prompt()+' · '+(on?'On':'Off');
     }
     const greeting=f.id==='coffee'&&visitsHere>1?'Welcome back! Your usual? ':'';
     return greeting+(labels[f.id]?.[1]||f.text||f.label);
   }
+  // Lift order ends at the basement. Walking order starts there.
+  function adjacent(direction){
+    const last=plans.length-1;
+    const level=amar&&floor===last?-1:floor;
+    const next=level+direction;
+    if(next===-1&&amar)return last;
+    return next>=0&&next<=(amar?last-1:last)?next:-1;
+  }
+  function takeStairs(direction){
+    if(!scene.stairLanding||current()?.id!=='stairs'||Math.abs(direction)!==1)return;
+    const to=adjacent(direction);
+    if(to<0)return;
+    context.play?.('step');
+    return load(to,'stairs');
+  }
+  function walkTo(id){
+    const f=features.find(a=>a.id===id);
+    if(!f)return false;
+    const path=routeTo(scene,actor,[f.x,f.y],allowed);
+    if(!path)return false;
+    parking?.cancel();seat=null;looking=false;route=path;
+    return true;
+  }
+  function guide(){
+    menu('Walk to · '+destinations[floor],features.map(f=>{
+      const label=actionLabel(f);
+      const detail=f.action==='stairs'?'Take the stairs to the next landing':f.action==='exit'?'Street access':'Walk here, then use the action button';
+      return {label,detail,run:()=>walkTo(f.id)?'Walking to '+label:'Choose a closer spot first.'};
+    }));
+  }
   function tick(dt,dx,dy,sprint){
+    arrival=Math.max(0,arrival-dt);
+    if(parking?.driving){parking.tick(dt,dx,dy);return;}
     if(looking){
       if(Math.abs(dx-dy)<.2)repeat=0;
       else if((repeat-=dt)<=0){
@@ -338,7 +503,7 @@ export function enterRoom(stop,street,map){
     const manual=dx||dy;
     if(manual)route=[];
     let left=Math.min(dt,.1)*(sprint?4.8:3.1);moving=false;
-    while(left>0&&(manual||route.length)){
+    while(left>.0001&&(manual||route.length)){
       if(!manual){dx=route[0][0]-actor.x;dy=route[0][1]-actor.y;}
       const d=Math.hypot(dx,dy);
       if(!manual&&d<.001){route.shift();continue;}
@@ -351,6 +516,7 @@ export function enterRoom(stop,street,map){
     }
   }
   function tap(x,y){
+    if(parking?.driving)return;
     if(looking){
       if(x>.38&&x<.62)looking=false;
       else bearing=(bearing+(x>.5?1:7))%8;
@@ -396,17 +562,21 @@ export function enterRoom(stop,street,map){
     const w=Math.round(width/scale),h=Math.round(height/scale/playPitch);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     const g=canvas.getContext('2d');g.imageSmoothingEnabled=false;
-    const follow=w<300?.58:.28;
-    let centre=w/2-16*((actor.x-actor.y)*follow+(right-bottom)/2*(1-follow));
+    const atMeter=scene.plan?.garage&&current()?.id==='meter'&&power('parked')&&w<300;
+    const focus=parking?.driving?parking.actor:atMeter?{x:5,y:11.32}:actor;
+    const follow=w>=300?.28:parking?.driving?.88:atMeter?.72:.58;
+    let centre=w/2-16*((focus.x-focus.y)*follow+(right-bottom)/2*(1-follow));
     if(w>16*(right+bottom)+12)centre=Math.max(16*bottom+6,Math.min(centre,w-16*right-6));
     const ox=Math.round(centre);
     const oy=Math.round(Math.max(54,Math.min(h-depth-11,h/2-8*((actor.x+actor.y)*follow+(right+bottom)/2*(1-follow))+(air?38:24))));
     const point=(x,y,z=0)=>[ox+16*(x-y),oy+8*(x+y)-z];
     view={w,h,ox,oy,point,compact:width<550||height<450};hits=[];
     const atLift=Math.hypot(actor.x-scene.lift.cabin[0],actor.y-scene.lift.cabin[1]);
-    const openness=plans.length>1?Math.min(1,Math.max(0,2.46-atLift)):0;
+    const openness=plans.length>1?Math.min(1,Math.max(0,2.46-atLift))*(state.reduced?1:1-arrival/.44):0;
     const local={...state,scene:scene.id,player:actor,weather:state.rain?'rain':'clear',seat:seat?.id,
-      lamp:switches['home/desk-lamp'],switches,power,lift:{floor:office&&air?'R':amar?destinations[floor][0]:floor,openness}};
+      lamp:switches['home/desk-lamp'],switches,power,drawMedia:screening?.drawMedia,
+      steam:Math.max(0,1-(state.t-servedAt)/18),
+      lift:{floor:office&&air?'R':amar?destinations[floor][0]:floor,openness}};
     if(air){
       panorama??=terraceView(map,stop);
       panorama(g,state,bearing,looking);
@@ -433,6 +603,7 @@ export function enterRoom(stop,street,map){
     }
     const layers=roomLayers(point,local,hits,scene).filter(l=>!scene.plan?.garage||l.depth!==Infinity);
     customLayers(layers,point,stop,floor,scene,local,hits);
+    if(scene.plan?.garage)parking?.layer(layers,point);
     const feet=person=>point(person.x,person.y,scene.plan?.garage?rampHeight(person.x,person.y):person.seated?6:0);
     const names=[],self=seat?point(...seat.seat):feet(actor);
     for(const peer of state.peers||[]){
@@ -452,11 +623,17 @@ export function enterRoom(stop,street,map){
         names.push({x:Math.round(x),left,top,text});
       }
     }
-    if(!state.selfie)layers.push({depth:seat?.seatDepth??actor.x+actor.y+.03,draw:c=>drawPerson(c,self,{
+    if(!state.selfie&&!parking?.driving)layers.push({depth:seat?.seatDepth??actor.x+actor.y+.03,draw:c=>drawPerson(c,self,{
       fx:seat?.seatFacing?.[0]??actor.fx,fy:seat?.seatFacing?.[1]??actor.fy,moving,step,t:state.t,sprinting:state.sprinting,seated:!!seat,
       outfit:state.outfit,avatar:state.avatar,reduced:state.reduced})});
     layers.sort((a,b)=>a.depth-b.depth);
     for(const layer of layers){g.save();layer.draw(g);g.restore();}
+    if(amar&&floor===6&&!power('house-lights')){
+      const [u,v]=point(2.5,.6,28);
+      const tint=g.createRadialGradient(u,v,18,u,v,124);
+      tint.addColorStop(0,'#12204300');tint.addColorStop(1,'#11162d9c');
+      g.fillStyle=tint;g.fillRect(0,0,w,h);
+    }
     if(air){
       roofRail(g,point,true);
       if(state.night||state.rain){
@@ -464,6 +641,7 @@ export function enterRoom(stop,street,map){
         g.fillStyle='#121e45';g.fillRect(0,0,w,h);g.restore();
       }
       if(scene.menu)terraceLights(g,point,power('terrace-lanterns'));
+      else if(amar)terraceLights(g,point,power('roof-lights'));
       roofWeather(g,state);
     }
     if(names.length){
@@ -480,7 +658,11 @@ export function enterRoom(stop,street,map){
   }
   return {get name(){return title();},get prompt(){return prompt();},get floor(){return floor;},
     get outdoors(){return !!scene.areas[0].openAir;},
-    get player(){return {x:seat?.seat[0]??actor.x,y:seat?.seat[1]??actor.y,fx:seat?.seatFacing?.[0]??actor.fx,
+    get player(){if(parking?.driving)return parking.actor;
+      return {x:seat?.seat[0]??actor.x,y:seat?.seat[1]??actor.y,fx:seat?.seatFacing?.[0]??actor.fx,
       fy:seat?.seatFacing?.[1]??actor.fy,step,moving,seated:!!seat};},
-    floors:plans.length,destinations,interact,tick,tap,draw,nextFloor,goTo};
+    get exitDoor(){return exitDoor;},entry,dispose:screening?.stop,
+    floors:plans.length,destinations,tick,tap,draw,nextFloor,goTo,walkTo,takeStairs,
+    guide:menu&&officeVisits[stop.id]?guide:null,
+    interact(){const result=interact();if(office)save();return result;}};
 }

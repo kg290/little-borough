@@ -134,7 +134,7 @@ export function createBanerSound(audio,output=audio.destination){
     }
     rail?.mix(0);
     const cab=s.taxi&&!['pickup','dropoff'].includes(s.taxi.phase);
-    const outside=cab||s.drive&&s.mode==='car'?.23:s.bus?.coach&&!s.bus.coach.person?.35:1;
+    const outside=s.windowGain??(cab||s.drive&&s.mode==='car'?.23:s.bus?.coach&&!s.bus.coach.person?.35:1);
     rain.mix(s.rain?.014*outside:0);
 
     const cars=[];

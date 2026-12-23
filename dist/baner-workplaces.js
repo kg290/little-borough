@@ -43,9 +43,13 @@ function usePoint([kind,x,y,w,d,id,use]){
     front:[x+w/2,y+d+.49],back:[x+w/2,y-.49],left:[x-.49,y+d/2],right:[x+w+.49,y+d/2]
   })[edge];
   if(use.action==='sit'){
-    feature.seat=[x+w*.5,y+d*.6,kind==='chair'?7:5];
+    feature.seat=[x+w*.5,y+d*(kind==='booth'?.84:.6),kind==='chair'?7:5];
     feature.seatDepth=x+y+(w+d)*.51+.02;
     feature.seatFacing=kind==='galleryRow'?[0,-1]:[0,1];
+  }
+  if(id==='meeting'){
+    feature.seat=[x+w*.5,y+d-.09,7];
+    feature.seatFacing=[0,-1];
   }
   return {...feature,id,x:px,y:py};
 }
@@ -69,11 +73,19 @@ const lobby=[
   ['benchGreen',.6,7.44,2.4,1.05,'lobby-bench',sit('Sit in the lobby')],
   ['plant',10.17,7.82,.95,1.1]
 ];
+const lobbyDoors={west:[.91,4.54],rear:[10.84,1.38]};
 const amarLobby=[
-  ...lobby,
+  ...lobby.filter(([kind])=>kind!=='counter'&&kind!=='plant'),
+  ['counter',7,.51,3.05,1.34,'front-desk',inspect('Check in','')],
+  ['rearGate',10.19,0,1.81,.16,'rear-door',{action:'exit',label:'Exit to the rear lane',edge:lobbyDoors.rear}],
+  ['westGate',0,3.57,.15,1.95,'west-door',{action:'exit',label:'Exit at Gate 3',edge:lobbyDoors.west}],
+  ['parcels',1.79,5.69,1.54,.86,'parcel',inspect('Collect a parcel','Parcel pickup · Scan the tag at the shelf.')],
+  ['turnstile',6.83,3.32,.22,.83],
+  ['glass',8.41,3.61,1.8,.13],
+  ['plant',9.97,7.61,.95,1.1],
   ['chair',8.25,4.64,1.44,1.5,'lounge-left',sit('Sit in the lounge')],
   ['chair',10.08,4.64,1.44,1.5,'lounge-right',sit('Sit in the lounge')],
-  ['palm',7.29,7.19,1.49,1.47],['plant',.62,5.6,.85,.83],['plant',7.06,4.67,.85,.83],
+  ['palm',7.29,7.19,1.49,1.47],['plant',.62,5.6,.85,.83],
   ['security',3.87,3.14,.86,1.12,'visitor',toggle('Scan a visitor badge','right')]
 ];
 
@@ -83,9 +95,9 @@ const visitorAreas={
   bizbay:{
     sign:'BIZ BAY',finish:'theatre',entry:true,accent:'#b15145',
     fixtures:[
-      ['counter',.37,.71,3.56,1.35,'production',inspect('Read the call sheet','Rehearsal in the upstairs studio. The sound booth is next to the edit suite.')],
+      ['counter',.37,.71,3.56,1.35,'production',inspect('Read the call sheet','Rehearsal in the upstairs studio, B-102. The sound booth is next to the edit suite.')],
       ['cinema',7.38,.41,3.72,1.23,'reel',toggle('Play the showreel')],
-      ['palm',10.52,2.88,1.24,1.38],
+      ['palm',10.52,2.78,1.24,1.38],
       ['couch',.69,4.17,2.51,1.43,'audition',sit('Sit in the waiting area')],
       ['lowTeaTable',.97,6.63,1.62,.83],['plant',.59,8.13,.87,.78],
       ['camera',7.18,5.21,3.83,1.91,'portraits',toggle('Switch the portrait lamps','left')],
@@ -129,8 +141,9 @@ const offices={
       ['plant',.51,2.89,.88,.85],['palm',10.1,7.75,1.36,1.47],
       ['benchGreen',.8,7.48,2.58,1.02,'quiet',sit('Sit by the windows')],
       ['lowMagazines',3.82,7.61,1.05,.84],
-      ['glass',7.8,.28,.13,3.15],['glass',7.8,5.13,3.85,.12],
-      ['meeting',8.53,1.32,2.93,2.4,'meeting',inspect('Read the meeting notes','Room 102 · Window seats face the ridge. The design review starts at 10:30.')],
+      ['glass',7.54,.28,.13,3.15],
+      ['blinds',7.8,5.13,3.85,.12,'blinds',toggle('Adjust meeting room blinds')],
+      ['meeting',8.65,1.67,2.81,2.39,'meeting',inspect('Read the meeting notes','Room 102 · Window seats face the ridge. The design review starts at 10:30.')],
       ['board',7.01,8.1,2.55,.66,'copy-hooks',inspect('Check the pinboard','','back')]
     ]
   },
@@ -138,18 +151,19 @@ const offices={
     sign:'ALTEN',finish:'concrete',accent:'#c25836',
     fixtures:[
       ['draft',.51,.6,3.87,1.58,'cad',toggle('Switch the drafting lamp')],
-      ['parts',.49,3.31,1.12,2.35,'bins',inspect('Check the parts drawers','Each drawer has a little ink sketch of its contents. One holds a row of brass gears.','right')],
+      ['parts',.49,3.31,1.12,2.35,'bins',inspect('Choose a prototype part','Each drawer has a little ink sketch of its contents. One holds a row of brass gears.','right')],
       ['plotter',.61,7.2,3.65,1.37,'prints',toggle('Run the plan printer','back')],
       ['robot',8.12,1.13,2.87,2.54,'arm',toggle('Run the robot demo',[8.73,4.18])],
       ['glass',7.68,.34,.13,2.59],['glass',9.59,4.03,1.78,.12],
-      ['electronics',7.3,6.51,3.88,1.65,'scope',toggle('Switch the workbench display','back')],
+      ['assembly',7.3,6.51,3.88,1.65,'scope',toggle('Switch the workbench display','back')],
       ['plant',4.27,8.05,.89,.91],['cart',10.04,8.45,1.42,.94]
     ]
   },
   cafeteria:{
     sign:'CANTEEN',finish:'check',accent:'#b75934',
     fixtures:[
-      ['thali',.48,.77,3.96,1.54,'tray',inspect('Read the lunch menu','Today’s thali · Bhakri, matki usal, cucumber koshimbir and a steel bowl of shrikhand.')],
+      ['thali',.48,.77,3.96,1.54,'tray',inspect('Pick up a thali tray','Today’s thali · Bhakri, matki usal, cucumber koshimbir and a steel bowl of shrikhand.')],
+      ['trayRack',12.53,1.16,2.21,1.33,'tray-return',inspect('Return your tray','Place the tray on the return rack.')],
       ['brewer',7.81,.65,2.54,1.58,'brew',toggle('Switch the chai boiler')],
       ['plant',10.83,.94,.86,.85],['cupBoard',.52,3.67,3.11,.91],
       ['couch',.8,6.21,2.53,1.53,'sofa',sit('Relax on the sofa','right')],
@@ -163,13 +177,13 @@ const offices={
   cowork:{
     sign:'315WORK',finish:'oak',accent:'#9a5270',
     fixtures:[
-      ['booth',.52,.58,1.72,1.77,'call',toggle('Switch the call booth light')],
-      ['booth',2.51,.58,1.72,1.77,'call2',toggle('Switch the quiet booth light')],
+      ['booth',.52,.58,1.72,1.77,'call',sit('Use the call booth')],
+      ['booth',2.51,.58,1.72,1.77,'call2',sit('Use the quiet booth')],
       ['library',7.79,.48,3.54,1.06,'swap',inspect('Browse the book exchange','A pencil note in the front cover reads “Take one, leave one in its place.”')],
       ['shared',2.51,4.21,5.36,1.92,'island',toggle('Switch the shared desk lights')],
       ['palm',.49,4.72,1.36,1.48],['plant',9.14,4.51,.81,.79],
       ['couch',.62,7.45,2.52,1.45,'cowork-seat',sit('Settle into the sofa')],
-      ['lowTeaTable',3.65,7.48,1.64,.92],
+      ['carrom',3.65,7.48,1.79,1.64,'carrom',{action:'play',label:'Play carrom',edge:'right'}],
       ['podcast',7.53,7.48,3.61,1.62,'audio',toggle('Switch the recording light','back')],
       ['chair',10.11,3.68,1.36,1.4,'reading-seat',sit('Sit beside the library')]
     ]
@@ -182,6 +196,7 @@ const offices={
       ['lightbox',3.87,4.63,3.53,1.69,'colour',toggle('Switch the colour proofing table')],
       ['optics',7.82,.72,3.62,1.64,'prism',toggle('Switch the prism display')],
       ['glass',9.28,3.75,2.28,.13],['plant',10.41,4.19,.86,.84],
+      ['lensRig',8.13,5.1,1.9,1.52,'lens',inspect('Focus the lens','Align the test image and save a print.','right')],
       ['flatFile',.58,7.82,3.71,1.28,'proofs',inspect('Browse the sample prints','Three night photographs show the same window under different street lights.','back')],
       ['desk',7.28,7.44,3.9,1.69,'grade',toggle('Switch the grading monitors','back')]
     ]
@@ -191,6 +206,7 @@ const offices={
     fixtures:[
       ['stage',.52,.62,3.93,1.72,'slides',toggle('Switch the projection screen')],
       ['lectern',.64,2.68,.89,.77,'mic',toggle('Switch the lectern microphone','right')],
+      ['projector',4.66,4.38,1.12,1.16,'projector',inspect('Screen a Biz Bay edit','Play a clip from the editing room.','right')],
       ['galleryRow',.72,4.72,3.7,1.04,'row1',sit('Take a front row seat')],
       ['galleryRow',.72,6.71,3.7,1.04,'row2',sit('Sit in the auditorium')],
       ['glass',7.24,3.08,.12,2.72],['glass',7.24,7.35,4.27,.12],
@@ -204,7 +220,8 @@ const offices={
     fixtures:[
       ['rack',.48,.48,1.62,1.47,'rack',toggle('Switch the status lights')],
       ['rack',2.25,.48,1.62,1.47,'rack2',toggle('Switch the network display')],
-      ['glass',4.25,.38,.12,2.65],['plant',.72,3.35,.86,.91],
+      ['glass',4.25,.38,.12,2.65],['plant',.48,3.35,.86,.91],
+      ['dronePad',2.39,3.38,2.24,2.06,'drone',inspect('Launch camera drone','Inspect the skyline from above.','right')],
       ['video',7.86,.41,3.69,1.07,'status',toggle('Switch the video wall')],
       ['console',7.62,3.87,3.82,1.78,'console',toggle('Switch the telemetry consoles')],
       ['model',1.28,6.04,3.54,2.44,'model',toggle('Switch the city model lights')],
@@ -221,7 +238,8 @@ const offices={
       ['orchids',.51,4.4,3.19,1.13],['plant',10.51,3.61,.85,.86],
       ['scope',.85,7.49,1.05,1.16,'panorama',lookout],
       ['benchGreen',2.45,7.42,2.58,1.11,'roof-seat',sit('Sit on the roof')],
-      ['benchGreen',7.26,7.42,2.57,1.11,'sky-seat',sit('Sit above Baner')],
+      ['coveredSeat',7.26,7.42,2.57,1.11,'sky-seat',sit('Sit under the canopy')],
+      ['lightSwitch',7.55,5.49,.54,.46,'roof-lights',toggle('Switch the terrace lights','left')],
       ['lowTeaTable',8.4,5.37,1.59,.89],
       ['palm',10.34,7.57,1.31,1.43]
     ]
@@ -235,20 +253,21 @@ const offices={
       ['hatch',1.7,.96,1.99,3.49,'locate',toggle('Switch the blue car lights')],
       ['sedan',.86,6.62,3.98,1.99,'unlock',toggle('Switch the white car lights','right')],
       ['meter',7.19,7.25,.91,.83,'meter',inspect('Read the parking meter','Visitor parking · Bay 03 is free. Follow the yellow arrows up the ramp.','left')],
+      ['visitorBay',2.61,10,4.82,2.67],
       ['guardrail',8.05,1.68,.18,4.18],['guardrail',11.63,1.68,.18,4.18],
       ['rampSign',8.3,.5,3.29,.12,'ramp',{action:'exit',label:'Walk up the ramp to Baner',edge:[9.94,1.35]}]
     ]
   },
   // Neighbouring offices share small fixtures and still have distinct silhouettes.
   bizbay:{
-    sign:'STUDIO',finish:'graphite',accent:'#aa4954',
+    sign:'B-102 STUDIO',finish:'graphite',accent:'#aa4954',
     fixtures:[
       ['cinema',.48,.37,3.79,1.13,'films',toggle('Play the edit preview')],
       ['podcast',.61,3.22,3.68,1.45,'mixer',toggle('Change the live recording light')],
       ['booth',7.85,.49,1.69,1.77,'voice',toggle('Switch the voice booth light')],
       ['parts',10.21,.62,1.16,2.34,'kit',inspect('Read the equipment labels','Headphones, camera batteries, two spare cables and an old clapperboard.')],
       ['filmSet',7.61,4.45,3.78,2.73,'lighting',toggle('Switch the studio softboxes','left')],
-      ['desk',.56,7.22,3.85,1.78,'edit',toggle('Switch the editing screens','back')],
+      ['desk',.56,7.22,3.85,1.78,'edit',toggle('Edit a local video','back')],
       ['benchGreen',7.87,8.02,2.55,.94,'screening',sit('Watch the studio session')],['plant',10.69,8.14,.84,.83]
     ]
   },
@@ -331,26 +350,108 @@ const offices={
 };
 const amarLayouts=['lobby','team','engineering','cafeteria','cowork','optics','conference','tech','roof','garage'];
 
+// A shared stairwell connects the accessible portions of each storey.
+// The two values are its back and front cut lines on the east side.
+const wings={
+  lobby:[3.97,9.88],team:[2.76,8.14],engineering:[3.78,9.75],cafeteria:[.38,8.07],
+  cowork:[.11,9.91],optics:[2.15,8.75],conference:[1.16,9.83],tech:[3.57,8.49],garage:[6.23,10],
+  bizbay:[2.26,9.85],imperia:[1.33,8.38],cpcb:[3.38,9.55]
+};
+const lobbyPlan={finish:'atrium',accent:'#357975',fixtures:amarLobby,entry:true};
+const serviceGoods={
+  lobby:[['plant',13.8,8.56,.85,.84]],
+  team:[['plant',14.12,3.07,.73,.75]],
+  engineering:[['cart',12.72,8.33,1.57,.99]],
+  cowork:[['readingTable',12.29,.71,2.56,1.35],['orchids',12.36,8.42,2.53,.98]],
+  conference:[['usher',12.4,1.67,2.34,.7],['plant',14.05,8.44,.8,.91]],
+  bizbay:[['plant',13.8,8.5,.9,.84]],
+  imperia:[['textiles',12.24,1.59,2.71,1.07]],
+  cpcb:[['cart',12.61,8.19,1.49,.97]]
+};
+const windowFinish={
+  team:'planter',engineering:'tools',cafeteria:'pendant',cowork:'planter',optics:'shade',
+  conference:'curtains',tech:'shade',bizbay:'acoustic',imperia:'pendant',cpcb:'shade'
+};
+
+function withStairs(base,stop,floor,layout,plan,walls,lift){
+  const wing=wings[layout],top=base.areas[0].openAir;
+  const number=stop.id==='amar'?amarPlans[floor][1][0]:top?'R':floor||'G';
+  const stair={action:'stairs',label:'Take the stairs',number,finish:plan.finish};
+  const steps=top?['steps',7.71,3.24,1.97,2.09,'stairs',{...stair,edge:'left'}]:
+    ['steps',12.64,plan.garage?6.45:4.16,2.19,plan.garage?2.16:2.62,'stairs',stair];
+  const placement=usePoint(steps);
+  const options={plan:{...plan,wing},walls,lift,stairLanding:[placement.x,placement.y]};
+  const fixtures=[...plan.fixtures,steps,...(serviceGoods[layout]||[])];
+  if(wing){
+    const [back,front]=wing;
+    options.bounds=[0,0,15.2,10];
+    options.walls=walls.filter(w=>w.x!==12);
+    const edge=(x,y,endX,endY,style='sill')=>options.walls.push({x,y,endX,endY,style,area:0});
+    if(!plan.garage){
+      edge(12,0,12,back);
+      // The recessed core has no exterior window. Sunlight belongs to the main facade.
+      edge(12,back,15.2,back,'inside');
+      if(front<10)edge(12,front,12,10);
+    }
+    edge(15.2,back,15.2,front);
+    edge(12,front,15.2,front);
+  }
+  const finish=floor&&windowFinish[layout];
+  if(finish==='curtains'||finish==='acoustic'){
+    // Blackout walls should not cast the bright pattern of an uncovered window.
+    options.walls=options.walls.map(w=>!w.x&&!w.endX?{...w,style:'inside'}:w);
+  }
+  const scene=furnish(base,fixtures,options);
+  if(finish){
+    // Hang trim on the wall rather than consuming walkable floor or tap space.
+    const span=base.frontSize[1]/3;
+    for(let i=0;i<3;i++)scene.items.push(['windowTrim',.06,i*span,.07,span,null,{finish,index:i}]);
+  }
+  if(wing){
+    const [back,front]=wing;
+    scene.solids.push([12,0,15.2,back]);
+    if(front<10)scene.solids.push([12,front,15.2,10]);
+  }
+  if(layout==='lobby'){
+    scene.entries={front:scene.spawn,...lobbyDoors};
+    scene.features=scene.features.map(f=>f.id==='front-door'?{...f,label:'Exit to Baner Road',range:1.85}:f);
+    scene.badgeGate=[7.05,3.62,8.41,3.81];
+    scene.solids.push([3.78,2.68,4.28,3.17],scene.badgeGate);
+  }
+  return scene;
+}
+
+export function setBadgeAccess(scene,enabled){
+  if(!scene.badgeGate)return;
+  const i=scene.solids.indexOf(scene.badgeGate);
+  if(enabled&&i!==-1)scene.solids.splice(i,1);
+  else if(!enabled&&i===-1)scene.solids.push(scene.badgeGate);
+}
+
 export function officePlan(base,stop,floor){
   const amar=stop.id==='amar';
   const lift={...base.lift,building:'clinic'};
+  if(amar&&!floor){
+    const walls=base.walls.filter(w=>(w.y!==0||w.x<=base.lift.x)&&!(w.x===0&&w.endX===0));
+    walls.push({x:0,y:0,endX:0,endY:3.57,style:'outside',area:0},{x:0,y:5.52,endX:0,endY:10,style:'outside',area:0});
+    return withStairs(base,stop,floor,'lobby',lobbyPlan,walls,lift);
+  }
   if(!floor&&visitorAreas[stop.id]){
     const plan=visitorAreas[stop.id];
-    return furnish(base,plan.fixtures,{plan,lift});
+    return withStairs(base,stop,floor,stop.id,plan,base.walls,lift);
   }
   if(!floor){
-    const walls=amar?base.walls.filter(w=>w.y!==0||w.x<=base.lift.x):base.walls;
     const extra={
       abz:[['model',7.62,5.42,3.54,2.36,'lobby-model',toggle('Light the model','left')],['plant',.61,4.72,.82,.86]],
       park:[['orchids',7.36,4.76,3.65,1.27],['palm',.57,4.51,1.36,1.46],['palm',7.1,7.45,1.38,1.44]],
       siemens:[['robot',7.69,4.72,2.88,2.52,'robot',toggle('Run the display arm','left')],['plant',.61,5.38,.83,.87]]
     };
-    const scene=furnish(base,amar?amarLobby:lobby.concat(extra[stop.id]||extra.park),{walls,lift});
-    if(amar)scene.solids.push([3.78,2.68,4.28,3.17]);
-    return scene;
+    return furnish(base,lobby.concat(extra[stop.id]||extra.park),{lift});
   }
-  const plan=offices[amar?amarLayouts[floor]:stop.id==='cpcb'&&floor===2?'weatherDeck':stop.id]||offices.team;
+  const layout=amar?amarLayouts[floor]:stop.id==='cpcb'&&floor===2?'weatherDeck':stop.id;
+  const plan=offices[layout]||offices.team;
   const walls=plan.garage?[]:base.walls;
+  if(officeVisits[stop.id])return withStairs(base,stop,floor,layout,plan,walls,lift);
   return furnish(base,plan.fixtures,{plan,walls,lift});
 }
 

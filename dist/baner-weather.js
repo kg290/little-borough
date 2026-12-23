@@ -12,6 +12,12 @@ export function forecast(hour){
   const temperature=Math.round(26+4*Math.cos((h-14)*Math.PI/12)-(rain?3:0));
   return {hour:h,rain,sky,temperature,next:next%24};
 }
+// A manual shower can override the automatic timetable at any hour.
+export function conditions(s){
+  const current=forecast(s.time??12);
+  const temperature=current.temperature+3*(Number(current.rain)-Number(!!s.rain));
+  return {sky:s.rain?'Rain':s.night>.5?'Clear night':'Clear skies',temperature,next:current.next};
+}
 export function advanceWeather(s,dt,clockDelta=s.clockRuns?dt/95:0){
   s.time=(s.time+clockDelta+24)%24;
   if(s.dynamicWeather)s.rain=forecast(s.time).rain;

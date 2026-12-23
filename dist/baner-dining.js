@@ -124,7 +124,7 @@ function parking({park,person}){
   park(-17.4,-147,.16,1,2,'delivery');
   park(-2.25,-146.8,.02,-1,12,'car');
   park(-2.25,-130,0,-1,3,'car');
-  park(-2.1,-113,0,1,7,'car');
+  park(7.15,-112.85,1,.134,7,'car');
   for(let j=0;j<24;j++){
     if([6,10,11,13,17].includes(j))continue;
     park(-1.8+.3*Math.cos(j),-151-j*1.55,.99,-.21-.21*Math.sin(j),j%10);

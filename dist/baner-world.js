@@ -116,6 +116,16 @@ export function areaName(grid,x,y,suburb=false){
   return name||(suburb?y< -345&&x<1100?'Balewadi':'Baner':areaName(grid,x,y,true));
 }
 export function streetName(grid,x,y){
+  // Unnamed local lanes must not inherit the next arterial's name.
+  if(x>=-8&&x<=71&&y>=-137&&y<=-91){
+    if(y<=-126&&x>=0)return 'Crosswinds Society';
+    if(y<=-116)return 'Crosswinds lane';
+    return 'Amar Paradigm · Rear entrance';
+  }
+  if(x>=-45&&x< -8&&y>=-111&&y<=-34){
+    if(y< -86)return 'West lane · Coffee kiosk';
+    return y< -50?'West lane · Baner Biz Bay':'Amar Paradigm · Gate 3';
+  }
   const rad=80;
   let best=rad,name='';
   for(const r of nearby(grid,{left:x-rad,top:y-rad,right:x+rad,bottom:y+rad},'roads').roads){
@@ -174,6 +184,12 @@ const menus=new Map([
   ['Agastya Pav Bhaji & Misal Pav',[['Misal pav','misal']]]
 ]);
 
+// Several street approaches share a lobby door. Keep the precise entrance
+// for the return trip, even when a player changes floors before leaving.
+export function entryAt(stop,point){
+  return stop.gates?.reduce((best,gate)=>distance(gate.approach,point)<distance(best.approach,point)?gate:best);
+}
+
 // Each stop has a map position and a separate street-side arrival.
 export function makeStops(map){
   const get=id=>map.buildings.find(b=>b.id===id)||map.places.find(b=>b.id===id);
@@ -202,7 +218,8 @@ export function makeStops(map){
     ['bakery','White Bells Bakers & Cafe','Near Jupiter Hospital',11276113478,'bakery'],
     ['bizbay','Baner Biz Bay','West lane',359770208,'office',[-35,-66]],
     ['imperia','Avenue Imperia','Baner Road',1389330264,'office',[31,41]],
-    ['cpcb','Central Pollution Control Board','Sumati Lane',1389330265,'office',[60,16]]
+    ['cpcb','Central Pollution Control Board','Sumati Lane',1389330265,'office',[60,16]],
+    ['crosswinds','Crosswinds Society','Home · Across the rear lane',359770248,'home',[39,-131]]
   ];
   const street={highstreet:[304,-395],abz:[508,333],museum:[-101,-785],stadium:[-971,-828],
     radha:[-719,-394],phata:[837,245],manipal:[-260,-39],misal:[164,130],siemens:[304,-286],
@@ -213,8 +230,19 @@ export function makeStops(map){
     const pos=id==='chai'?[656.4,216.4]:[source.x,source.y];
     const stop={id,name,subtitle,kind,pos,x:pos[0],y:pos[1],approach:approach||street[id]||pos,key:source.id};
     if(menus.has(name))stop.menu=menus.get(name);
-    if(id==='amar')stop.entrances=[stop.approach,[18,35],[-24,-41],[5,7],[0,-40]];
-    if(id==='bizbay')stop.entrances=[stop.approach,[-38,-55]];
+    if(id==='amar'){
+      stop.gates=[
+        ['main','front','Front gate',stop.approach],
+        ['east','front','East gate',[18,35]],
+        ['gate-3','west','Gate 3',[-24,-41]],
+        ['foyer','front','Front door',[5,7]],
+        ['side','west','West door',[0,-40]],
+        ['rear','rear','Rear entrance',[21,-100]]
+      ].map(([id,side,label,approach])=>({id,side,label,approach}));
+      stop.entrances=stop.gates.map(g=>g.approach);
+    }
+    if(id==='crosswinds')stop.gates=[{id:'society',side:'front',label:'Society gate',approach:stop.approach}];
+    if(id==='bizbay')stop.entrances=[stop.approach,[-38,-55],[-35,-74.8]];
     if(id==='imperia')stop.entrances=[stop.approach,[36,43]];
     if(id==='manipal')stop.entrances=[stop.approach,[-222,-28]];
     return stop;
@@ -256,6 +284,7 @@ export function placesForMap(map,stops){
     const main=amar.approach,side=amar.entrances[2];
     for(const [name,subtitle,key,approach,food] of [
       ['Amar Paradigm · Gate 3','West lane',amar.key,side],
+      ['Amar Paradigm · Rear entrance','Crosswinds lane',amar.key,amar.gates.find(g=>g.side==='rear').approach],
       ['Syngenta India','Amar Paradigm · HQ',amar.key,main],
       ['Syngenta Global Capability Center','Amar Paradigm · 102 & floor 3',amar.key,main],
       ['315Work Avenue','Amar Paradigm · 4',amar.key,side],
@@ -269,6 +298,7 @@ export function placesForMap(map,stops){
       ['CSB Bank','Baner Biz Bay',359770208,[-38,-55]],
       ['Canara Bank','Baner Biz Bay · Wing B',359770208,[-35,-66]],
       ["Mother's Kitchen",'Baner Biz Bay · B-101',359770208,[-35,-66]],
+      ['B-102 · Film studio','Baner Biz Bay · Floor 1',359770208,[-35,-74.8]],
       ['We Idli Wale','Baner Biz Bay',359770208,[-35,-71]],
       ['Small Wonder Kids Clinic','Baner Biz Bay · C-103',359770208,[-33,-79]],
       ['Anura Wellness','Baner Biz Bay · A-101',359770208,[-38,-55]],

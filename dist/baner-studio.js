@@ -232,11 +232,17 @@ export function createStudio(game){
       }
       const mimeType=recorder.mimeType||clipType(!!detach),chunks=[];
       recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+      const started=performance.now();
       recorder.onstop=()=>{
         detach?.();
         stream.getTracks().forEach(track=>track.stop());
-        if(!chunks.length){message('No video frames captured.');return;}
-        clip={blob:new Blob(chunks,{type:mimeType}),name:'Pune - '+Date.now()+(mimeType.includes('mp4')?'.mp4':'.webm')};
+        if(!chunks.length){
+          if(film)film.status.textContent='No frames captured · Try a local video at Biz Bay B-102';
+          else message('No frames captured · Import a video at Biz Bay B-102.');
+          return;
+        }
+        clip={blob:new Blob(chunks,{type:mimeType}),duration:(performance.now()-started)/1000,
+          name:'Pune - '+Date.now()+(mimeType.includes('mp4')?'.mp4':'.webm')};
         download(clip.blob,clip.name);
         if(film)film.status.textContent='Clip ready · Also available in Film';
       };
@@ -256,7 +262,8 @@ export function createStudio(game){
     recording=null;
     if(film){film.record.textContent='● Record';film.record.setAttribute('aria-pressed','false');}
   }
-  return {photo,snap,compose,track,key,zoom,openFilm,stopRecording,gallery:gallery.show,
+  return {photo,snap,compose,track,key,zoom,openFilm,stopRecording,gallery:gallery.show,photos:gallery,
+    lastClip:()=>clip,
     delta:dt=>dt*(film?.rate??1),clockDelta:dt=>film?.sunset?dt*.16:undefined,
     drone:()=>film&&!film.follow,savedWeather:()=>film?.before,
     savedView:()=>film?(film.before.view==='overview'?'overview':'street'):null};

@@ -11,6 +11,7 @@ import {diningWalls,diningGround} from './baner-dining.js';
 import {laneWalls,laneGround} from './baner-sumati-lane.js';
 import {courtWalls,courtGround} from './baner-court.js';
 import {blockWalls,blockGround} from './baner-blocks.js';
+import {rearWalls,rearFixtures} from './baner-rear.js';
 
 import {amarGround,front,west,westSlope,parkingRows,scooterRows,autoRows} from './baner-amar.js';
 export {west};
@@ -31,12 +32,12 @@ const walls=[
   [[32,69.9],[106,102.76],31,2.22]
 ];
 // Share the wall runs with route planning so paths use the actual openings.
-export const perimeter=[...walls,...westWalls,...eastWalls,...plazaWalls,...diningWalls,...laneWalls,...courtWalls,...blockWalls].map(([[x,y],[u,v],kind])=>{
+export const perimeter=[...walls,...westWalls,...eastWalls,...plazaWalls,...diningWalls,...laneWalls,...courtWalls,...blockWalls,...rearWalls].map(([[x,y],[u,v],kind])=>{
   const k=(kind==='mesh'?.30:.38)/Math.hypot(u-x,v-y),a=(v-y)*k,b=(x-u)*k;
   // Overlap joints at bends so a diagonal movement can't slip between panels.
   const dx=kind==='mesh'?-b/6:0,dy=kind==='mesh'?a/6:0;
   return {poly:[[x+a-dx,y+b-dy],[u+a+dx,v+b+dy],[u-a+dx,v-b+dy],[x-a-dx,y-b-dy]]};
-});
+}).concat(rearFixtures);
 const frac=i=>{const v=Math.sin(i*124.71)*8917;return v-Math.floor(v);};
 const mix=(a,b,t)=>a.map((n,i)=>n+(b[i]-n)*t);
 function face(c,points,ink){
@@ -49,8 +50,8 @@ function stroke(c,a,b,ink,w=1){
   c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
 }
 
-// Baked once with the ground tiles, so paver joints stay put while scrolling.
-export function forecourtGround(c,p,view,roads){
+// Street tiles and the Crosswinds window share the same paving and joints.
+export function pavingBrush(c,p){
   const slab=(a,b,d,e,ink)=>face(c,[a,b,d,e].map(([x,y])=>p(x,y)),ink);
   // Both ground cameras project onto flat tiles. All pavers lie inside
   // their parent corners. Leave two pixels for rounding and thin seams.
@@ -77,6 +78,11 @@ export function forecourtGround(c,p,view,roads){
       stroke(c,start,p(...r),'#53443a59',.7);
     }
   };
+  return {path,slab,line:(a,b,ink,w=.86)=>stroke(c,p(...a),p(...b),ink,w)};
+}
+
+export function forecourtGround(c,p,view,roads){
+  const brush=pavingBrush(c,p),{path,slab}=brush;
   blockGround(view,path,slab);
   if(view.left>680||view.right< -325||view.top>255||view.bottom< -218)return;
   westGround(view,path,slab);
@@ -87,7 +93,7 @@ export function forecourtGround(c,p,view,roads){
   courtGround(view,path,slab);
   if(view.right< -92||view.left>133||view.top>116)return;
   path([-63,28],[-34,40],[-37,49],[-66,39],8,24,'#aba193');
-  amarGround(c,p,view,roads,path,slab);
+  amarGround(view,roads,brush);
   // The shopfronts have a dusty shoulder and a red paved parking apron.
   path([52,42],[85,58],[84,70],[50,55],8,34,'#ad987d');
   path([95,63],[128,72],[127,88],[92,74],11,28,'#ac957e');

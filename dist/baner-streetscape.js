@@ -11,6 +11,8 @@ const worksites=[
 ];
 const sites=[
   ['amar',-6.4,21.95,'AMAR','Paradigm'],
+  // A taller post clears the planted wall on both sides of the gate.
+  ['crosswinds',42.2,-126.9,'CROSSWINDS','Society',15],
   ['bizbay',-35.8,-58.6,'BIZ BAY','Baner'],
   ['imperia',30.15,39.35,'AVENUE','Imperia'],
   ['cpcb',60.8,18.65,'CPCB','Pune'],
@@ -48,7 +50,7 @@ export function workBarriers(map){
 }
 export function houseNumbers(stops,places){
   const signs=[],addresses=new Map();
-  for(const [id,x,y,owner,title] of sites){
+  for(const [id,x,y,owner,title,rise=0] of sites){
     const stop=stops.find(p=>p.id===id);
     const key=typeof id==='number'?id:stop?.key;
     if(!key)continue;
@@ -56,7 +58,7 @@ export function houseNumbers(stops,places){
     const code=String(key).slice(-4);
     addresses.set(key,'BNR '+code);
     if(stop)stop.address=addresses.get(key);
-    signs.push([x??stop.approach[0]+2.2,y??stop.approach[1]-.85,code,owner,title]);
+    signs.push([x??stop.approach[0]+2.2,y??stop.approach[1]-.85,code,owner,title,rise]);
   }
   for(const place of places)if(addresses.has(place.key))place.address=addresses.get(place.key);
   return signs;
@@ -65,9 +67,10 @@ function rect(c,x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.r
 function word(c,text,x,y,font,color,width){
   c.font='bold '+font+'px sans-serif';c.fillStyle=color;c.textAlign='center';c.fillText(text,x,y,width);
 }
-function drawSign(c,number,title,suffix,night){
+function drawSign(c,number,title,suffix,night,rise){
   rect(c,-7,-3,15,4,'#3d3943');rect(c,-6,-3,12,2,'#877d70');
-  rect(c,-3,-18,7,16,'#263a40');rect(c,-2,-18,2,15,'#9ba494');
+  rect(c,-3,-18-rise,7,16+rise,'#263a40');rect(c,-2,-18-rise,2,15+rise,'#9ba494');
+  c.translate(0,-rise);
   rect(c,-19,-33,39,26,'#182936');rect(c,-18,-32,37,23,night?'#1c4a55':'#255452');
   rect(c,-17,-32,35,1,'#bbd5be');rect(c,-18,-17,37,8,night?'#ffcf7b':'#e7b461');
   word(c,title,.5,-25,6.2,'#fff2cf',34);word(c,suffix,.5,-19,5.4,'#bfe3d2',33);
@@ -186,15 +189,15 @@ function trench(c,p,s,site,add,visible,street){
 }
 
 export function paintStreetscape(c,p,s,add,visible,cam,works,signs){
-  for(const [x,y,no,name,suffix] of signs){
+  for(const [x,y,no,name,suffix,rise=0] of signs){
     if(!visible(x,y,66))continue;
     const [u,v,d]=p(x,y);
     if(cam&&d>68)continue;
-    const crosses=!cam&&Math.abs(u-s.screen[0])<24&&v>=s.screen[1]-2&&v<s.screen[1]+38;
+    const crosses=!cam&&Math.abs(u-s.screen[0])<24&&v>=s.screen[1]-2&&v<s.screen[1]+38+rise;
     const fade=crosses||Math.hypot(x-s.player.x,y-s.player.y)<3.2?.2:1;
     add(x,y,()=>{
       c.save();c.translate(Math.round(u),Math.round(v));c.scale(.86,.86);
-      drawSign(c,no,name,suffix,s.night>.43);c.restore();
+      drawSign(c,no,name,suffix,s.night>.43,rise);c.restore();
     },false,fade);
   }
   for(const z of works.zones){

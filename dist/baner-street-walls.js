@@ -44,7 +44,7 @@ function edges(b){
 
 const detailedWalls=new Set([...Object.keys(shrineHeights).map(Number),1389330264,1379102888,1389631778,1389631779,1389330265,1389330272,359567515,1483440484,1389330286]);
 const signedEdge={
-  652379168:10,652379169:7,359770208:8,
+  652379168:10,652379169:7,359770208:8,359770248:2,359567759:11,
   652379167:0,359567485:0,359786387:2,1429718506:2,[-611]:0,359567616:0,
   1462856918:2,1462856903:0,1462856904:0,1482855408:0,359924624:0,
   359786407:0,1462856901:0,359786503:0,359719372:2,1124059143:3,359719140:2,359719368:1
@@ -70,6 +70,7 @@ export function storeName(id,edge,u,v){
       if(x<68)return y<160?'Anura Wellness':'CSB Bank';
       if(x<135)return y<160?"Mother's Kitchen":'Canara Bank';
       if(x<153&&y>=147&&y<=166)return 'We Idli Wale';
+      if(x>=153&&x<175&&y>=165)return 'B-102 · Film studio';
       if(x>=180&&x<217)return y<160?'Small Wonder Kids Clinic':'La Chérie';
       if(x>=217&&y>=158)return 'Thorat’s Baarbeque Misal';
     }

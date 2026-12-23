@@ -9,6 +9,7 @@ import {drawBicycle} from './bicycle.js';
 import {drawGreen} from './baner-green.js';
 import {clamp,distance} from './baner-world.js';
 import {forecourt} from './baner-forecourt.js';
+import {crossingActive,crossingZone,crossingClear} from './baner-rear.js';
 import {highStreet} from './baner-highstreet.js';
 import {vendors} from './baner-vendors.js';
 import {shrineVerge} from './baner-shrines.js';
@@ -94,6 +95,7 @@ export function playerSprite(c,point,state,night){
 export const customVerge=(x,y)=>shrineVerge(x,y)||blockVerge(x,y)||x>=-51&&x<49&&y>=-112&&y<78||
   x>=49&&x<=67&&y>=-56&&y<=41||
   x>=-32&&x<9&&y>=-217&&y< -112||
+  x>=9&&x<=72&&y>=-151&&y< -110||
   x>=580&&x<620&&y>231&&y<254||x>=620&&x<691&&y>211&&y<254||
   x>=-321&&x< -51&&Math.abs(y-37-.4*x)<=28||
   x>=-75&&x< -51&&y>16&&y<55||
@@ -108,7 +110,13 @@ export function updateTraffic({player,mode,traffic,t,reduced,time,drive,bus,walk
   const walker=cab?.person||(!cab?.occupied&&player);
   if(bus?.coach)moving.push([bus.coach.x,bus.coach.y,1.5,5.9]);
   else if(drive)moving.push([player.x,player.y,...(mode==='car'?[1.12,2.55]:[.55,1.25])]);
-  else if(walker)moving.push([walker.x,walker.y,!cab&&mode==='auto'?1.7:.7]);
+  else if(walker){
+    moving.push([walker.x,walker.y,!cab&&mode==='auto'?1.7:.7]);
+    // Vehicles already on the stripes finish crossing before the beacon
+    // grants a walk phase. A driver on this street never stops itself.
+    if((mode==='walk'||mode==='bike')&&crossingActive(walker)&&crossingClear(traffic))
+      moving.push(crossingZone);
+  }
   traffic.begin(reduced?0:t,moving,time);
 }
 
