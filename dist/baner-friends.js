@@ -1,5 +1,5 @@
-import {distance,metres,rides} from './baner-world.js';
-import {paintDrive,isMotor} from './baner-driving.js';
+import {distance,gameLength,metres,rides} from './baner-world.js';
+import {paintDrive,isMotor,isRide} from './baner-driving.js';
 import {playerSprite} from './baner-life.js';
 import {spriteDirection} from './baner-camera.js';
 import {carMeet,swatches} from './baner-car-meet.js';
@@ -255,26 +255,26 @@ export function createFriends(game,studio){
     for(const peer of s.peers){
       const {x,y,fx,fy,mode}=peer;
       if(peer.room||peer.passenger||peer.id===s.passenger?.id||!visible(x,y,72))continue;
-      const [u,v,d]=p(x,y),motor=isMotor(mode);
+      const [u,v,d]=p(x,y),vehicle=isRide(mode);
       // Two new arrivals can have exactly the same saved position.
       const gap=Math.hypot(x-s.player.x,y-s.player.y);
-      const offset=!motor&&gap<2?(peer.id<me?-1:1)*Math.round(18*(1-gap/2)):0;
+      const offset=!vehicle&&gap<2?(peer.id<me?-1:1)*Math.round(18*(1-gap/2)):0;
       const guest=s.peers.find(p=>p.passenger===peer.id);
       const rider={...state,player:peer,mode,outfit:peer.outfit,avatar:peer.avatar,moving:peer.moving,step:peer.step,
         passenger:null,guestOutfit:guest?.outfit,guestAvatar:guest?.avatar,carPaint:peer.paint,
-        taxi:null,bus:null,tasting:null,drive:motor?{...peer,distance:peer.step/2}:null};
+        taxi:null,bus:null,tasting:null,drive:isMotor(mode)?{...peer,distance:peer.step/2}:null};
       add(x,y,()=>{
         c.save();
         if(offset)c.translate(offset,0);
-        if(motor)paintDrive(c,p,rider,!!cam);
+        if(vehicle)paintDrive(c,p,rider,!!cam,gameLength(peer.step/2));
         else{
           if(cam){
             const [a,b]=spriteDirection(fx,fy);rider.player={...peer,fx:a,fy:b};
           }
-          playerSprite(c,p,rider,s.night);
+          playerSprite(c,p,rider);
         }
         c.restore();
-      },motor);
+      },vehicle);
       if(!s.photo&&(!cam||d<60&&d>cam.distance*.55))add(x,y,()=>{
         const unit=cam?Math.min(1.4,cam.focal/d/10):1;
         c.save();c.translate(Math.round(u)+offset,Math.round(v-(cam?cam.focal/d*3.65:37)));c.scale(unit,unit);

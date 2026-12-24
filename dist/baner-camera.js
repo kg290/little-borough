@@ -19,7 +19,7 @@ export function drivingBearing(fx,fy){
 }
 export const viewAxes=(east,south)=>[south*cos-east*sin,east*cos+south*sin];
 export const worldAxes=(right,forward)=>[forward*cos-right*sin,forward*sin+right*cos];
-// The original character and cycle art take an isometric facing vector.
+// Screen-facing character art takes an isometric facing vector.
 export function spriteDirection(dx,dy){
   const [right,forward]=viewAxes(dx,dy);
   return [(right-forward)*Math.SQRT1_2,-(right+forward)*Math.SQRT1_2];

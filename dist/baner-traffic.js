@@ -22,17 +22,26 @@ export const liveries=[
   ['Pearl','#fffbe5','#e9e4d7','#89949a'],['Plum','#be8dc5','#89548d','#533652']
 ];
 
+// Overview uses a taller vertical scale. Supply depth for the same front/side
+// visibility tests as Street without changing the map coordinates.
+export function overviewVehicle(point,x,y){
+  return (a,b,z)=>[...point(a,b,z*1.7),100+x+y-a-b];
+}
+
 // Pass null for an empty cab at pickup or drop-off, {outfit} while aboard.
 export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,rain=false){
   const taxi=kind==='taxi';
   const delivery=kind==='delivery';
-  const bus=kind==='bus',auto=kind==='auto',parked=kind==='parked'||delivery,bike=parked||kind==='scooter';
+  const bus=kind==='bus',auto=kind==='auto',parked=kind==='parked'||delivery,cycle=kind==='bike';
+  const bike=cycle||parked||kind==='scooter';
   const seed=Math.abs(Math.trunc(id)),car=kind==='car';
-  const player=motion?.player,motorcycle=bike&&seed%3===2;
+  const player=motion?.player,motorcycle=!cycle&&bike&&seed%3===2;
+  const travel=motion?.distance||0;
+  const suspension=(auto||bike)&&!parked?Math.sin(travel*1.75)*.04:0;
   const look=getAvatar(rider?.avatar),helmetInk=headwear(look,rider?.outfit);
   // Keep each vehicle's proportions stable across turns and camera changes.
   const model=car?Math.floor(seed/5)%3:0,hatch=model===1,utility=model===2;
-  const [l,w,h]=bus?[5.8,1.45,3.8]:auto?[1.7,.9,2.22]:bike?[1.18,.49,2.36]:
+  const [l,w,h]=bus?[5.8,1.45,3.8]:auto?[1.7,.9,2.22+suspension]:bike?[1.18,.49,2.36]:
     hatch?[2.12,.99,1.85]:utility?[2.42,1.1,2.07]:[2.45,1.07,1.86];
   const norm=Math.hypot(dx,dy)||1;
   dx/=norm;dy/=norm;
@@ -64,8 +73,10 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
   // The projected winding also works for the overhead isometric view.
   const [a,b,d]=topCorners;
   const above=(b[0]-a[0])*(d[1]-a[1])<(b[1]-a[1])*(d[0]-a[0]);
-  const approaching=corners[2][2]<corners[1][2];
-  const nearSide=corners[2][2]<corners[3][2]?1:-1;
+  // Ignore projection roundoff when travelling exactly across the camera.
+  // Otherwise the near leg and the visible lights can swap every few frames.
+  const approaching=corners[2][2]<corners[1][2]-1e-6;
+  const nearSide=corners[2][2]<corners[3][2]-1e-6?1:-1;
   const window=lit?'#172732':glass,reflection=lit?'#375366':sky;
   function shape(color,...points){
     c.fillStyle=color;c.beginPath();
@@ -157,7 +168,7 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
     }
     if(!close)return;
     // The axle keeps its phase through stops and restarts, including on bends.
-    const phase=parked?seed:(motion?.distance??0)/r;
+    const phase=parked?seed:travel/r;
     for(let i=0;i<5;i++){
       const angle=phase+i*Math.PI*.4;
       const dx=Math.sin(angle)*span*.48,dy=-Math.cos(angle)*ry*.48;
@@ -212,6 +223,72 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
       c.restore();return;
     }
     const lean=turn*.23*Math.min(1,(motion?.speed||0)*.2);
+    if(cycle){
+      // One crank turn per 9.6 world units. Opposed pedals drive both knees.
+      const phase=travel*Math.PI/4.8,sway=Math.sin(phase)*.055,frame='#eb5530';
+      const skin=look?.skin[3]||'#b77850',cap=player?helmetInk:gold;
+      const hip=p(-.24,0,1.13),shoulder=p(.1,sway,1.76),crank=p(-.04,0,.44);
+      const tube=(a,b)=>{line('#5b2927',a,b,.135);line(frame,a,b,.075);};
+      function rim(u){
+        const r=.4,hub=p(u,0,r);
+        const at=(a,k=1)=>p(u+r*k*Math.sin(a),0,r+r*k*Math.cos(a));
+        if(close)for(let i=0;i<6;i++)line('#c4c7be',hub,at(travel/r+i*Math.PI/3,.93),.025);
+        c.beginPath();
+        for(let i=0;i<20;i++){
+          const [a,b]=at(i*Math.PI/10);
+          c.lineTo(a,b);
+        }
+        c.closePath();c.strokeStyle=rubber;c.lineWidth=Math.max(2,Math.round(unit*.11));c.stroke();
+        line('#ffb52e',at(travel/r,.63),at(travel/r,.92),.09);
+        dot(u,0,r,trim,.13);
+      }
+      function leg(s){
+        const side=.18*s,u=-.04+s*.205*Math.sin(phase),z=.44+s*.205*Math.cos(phase);
+        const du=u+.24,dz=z-1.13;
+        // Bend the knee forward while keeping the heel planted on its pedal.
+        const bend=Math.sqrt(Math.max(0,.25/(du*du+dz*dz)-.25));
+        const knee=p(-.24+du*.5-dz*bend,side,1.13+dz*.5+du*bend),shoe=p(u,side,z);
+        line(trim,crank,shoe,.08);
+        line('#232737',hip,knee,.24);line('#33405a',knee,shoe,.18);
+        line(black,p(u-.12,side,z),p(u+.16,side,z),.15);
+        line(ivory,p(u-.12,side,z-.04),p(u+.16,side,z-.04),.045);
+      }
+      function arm(s){
+        const elbow=p(.23,s*.31,1.44),hand=p(.5,s*.38,1.34);
+        line(shirt,p(.1,s*.19+sway,1.73),elbow,.19);
+        line(skin,elbow,hand,.13);dot(.5,s*.38,1.34,black,.13);
+      }
+      rim(-.75);rim(.75);leg(-nearSide);
+      const rearHub=p(-.75,0,.4),post=p(-.21,0,1),fork=p(.54,0,1.05);
+      line(trim,rearHub,crank,.12);tube(rearHub,post);tube(post,crank);
+      tube(post,fork);tube(crank,fork);tube(fork,p(.75,0,.4));
+      line(glint,fork,p(.5,0,1.34),.09);
+      line(black,p(.5,-.45,1.34),p(.5,.45,1.34),.085);
+      line(black,p(-.46,0,1.1),p(-.09,0,1.1),.14);
+      dot(-.04,0,.44,trim,.29);dot(-.04,0,.44,glint,.14);
+      const sideView=Math.abs(fork[0]-post[0])>unit*.33;
+      if(approaching||sideView)lamp(.59,0,1.2,true,.2);
+      if(!approaching||sideView)lamp(-.51,0,.93,false,.19);
+      arm(-nearSide);leg(nearSide);
+      function pack(){
+        line('#302931',p(-.47,0,1.28),p(-.22,sway,1.76),.43);
+        line(motion?.parcel?gold:'#965336',p(-.47,0,1.3),p(-.23,sway,1.73),.35);
+        dot(-.4,sway,1.52,ivory,.27,.06);
+      }
+      if(approaching)pack();
+      line('#1d2833',hip,shoulder,.56);line(shirt,hip,shoulder,.48);
+      if(!approaching)pack();
+      arm(nearSide);
+      dot(.19,sway,1.88,skin,.24,.28);
+      dot(.22,sway,2.03,look?.hair[1]||black,.44,.39);
+      if(approaching||sideView){
+        dot(.33,sway,2,skin,approaching?.35:.22,.28);
+        dot(.41,sway,2.04,black,approaching?.36:.13,.07);
+      }
+      dot(.21,sway,2.2,cap,.52,.18);dot(.2,sway,2.31,cap,.36,.1);
+      dot(.19,sway,2.29,ivory,.27,.05);dot(.45,sway,2.13,cap,.25,.07);
+      c.restore();return;
+    }
     for(const u of [-.78,.79])wheel(u,0,.33);
     line(trim,p(-.77,0,.36),p(.77,0,.36),.16);
     line(black,p(-.94,.28,.36),p(-.12,.28,.41),.14);
@@ -269,7 +346,7 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
     }
     if(parked)line(trim,p(-.2,0,.42),p(-.28,w,0));
     else{
-      const shoulder=motorcycle?.04:-.11;
+      const shoulder=(motorcycle?.04:-.11)+suspension;
       const helmet=player?helmetInk:seed%5===3?'#75352b':seed%5===1?'#c7c9bf':black;
       function limbs(s){
         line('#252939',p(-.25,s*.24,1),p(.25,s*.32,.84),.21);
@@ -440,15 +517,26 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
       shape(black,p(-l,v,.84),p(cap,v,.84),p(cap,v,h),p(back,v,h),p(-l,v,1.92));
       panel('#58463d',-1.18,.03,.92,1.95);
       panel('#373c40',.15,cap,.92,1.95);
-      if(motion&&seed%3){
+      if(!player&&motion&&seed%3){
         dot(-.73,v,1.33,seed%2?'#985849':'#527c79',.53,.68);
         dot(-.71,v,1.77,'#352834',.33,.36);dot(-.6,v,1.73,'#a26d50',.18,.2);
       }
-      dot(.58,v,1.34,'#b29d80',.46,.73);
-      dot(.63,v,1.78,'#99684c',.32,.36);
-      dot(.6,v,1.91,black,.36,.14);
-      line('#b08058',p(.65,v,1.58),p(.98,v,1.22),.11);
-      panel('#342f2e',-1.1,.04,.95,1.13);panel('#83583c',-1.09,-.04,1.08,1.17);
+      panel('#1a2329',.16,.71,.95,1.13);
+      // The front pane already carries the driver in a head-on view.
+      if(broadside||!approaching){
+        const driver=player&&look,shirt=driver?jacket(look,rider.outfit)[2]:'#b29d80';
+        const skin=driver?look.skin[3]:'#b08058',seatZ=1.35+suspension;
+        line(shirt,p(.48,v,1.08),p(.61,v,seatZ+.23),.42);
+        dot(.63,v,seatZ+.39,skin,.32,.35);
+        dot(.56,v,seatZ+.46,driver?look.hair[1]:black,.27,.21);
+        dot(.62,v,seatZ+.56,player?helmetInk:black,.39,.12);
+        line(shirt,p(.61,v,seatZ+.2),p(.75,v,seatZ-.01),.17);
+        line(skin,p(.75,v,seatZ-.01),p(1.02,v,1.26),.11);
+      }
+      dot(1.02,v,1.26,black,.12);
+      panel('#342f2e',-1.1,.04,.95,1.13);panel('#986142',-1.09,-.04,1.08,1.17);
+      panel('#784733',-1.18,-1.03,1.17,1.64);panel('#cf965c',-1.16,-1.03,1.61,1.66);
+      line('#c69050',p(-.94,v,1.89),p(-.28,v,1.89),.045);
       panel(black,-1.05,.94,.49,.83);
       panel('#988168',-.6,.13,.6,.67);
       panel(gold,-l,cap,.81,.94);panel('#26292e',back,cap,1.99,h);
@@ -456,11 +544,15 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
         panel(trim,u,u+.08,.91,2.12);
         panel('#d8c8a7',u,u+.04,.91,1.97);
       }
-      line('#686652',p(back,v,2),p(cap,v,2),.04);
+      panel('#ce7920',back,cap,h-.17,h-.04);
+      panel(gold,back,cap,h-.13,h-.05);
+      line('#ffe394',p(back,v,h-.06),p(cap,v,h-.06),.045);
       shape('#ca8c26',p(cap,v,.84),p(l,v*.78,.84),p(cap,v*.94,h));
       shape(body,p(.96,v,.35),p(l,v*.78,.56),p(l,v*.78,.89),p(.96,v,.89));
       line(gold,p(l,v*.78,.87),p(cap,v,.87),.1);
-      if(approaching)dot(1.32,v*1.14,1.55,trim,.17,.23);
+      line(black,p(1.12,v,1.27),p(1.24,v*1.22,1.56),.065);
+      dot(1.24,v*1.22,1.56,black,.2,.26);
+      dot(1.24,v*1.22,1.59,approaching?trim:glint,.14,.17);
     }else{
       const pane=(u,z)=>p(u,v*(1-.19*z),belt+(h-belt)*z);
       shape(sideInk,pane(tail,0),pane(nose,0),pane(cap,1),pane(back,1));
@@ -570,7 +662,9 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
       end('#626262',-.68,.68,1.17,1.79);
       end(window,-.61,.61,1.21,1.73);
       end(reflection,-.6,.6,1.47,1.71);
-      if(motion&&seed%3)dot(f,.27,1.4,black,.33,.37);
+      if(!player&&motion&&seed%3)dot(f,.27,1.4,black,.33,.37);
+      line(gold,p(back,-capW,h-.08),p(back,capW,h-.08),.11);
+      end(braking?'#ff4e28':'#942b25',-.25,.25,1.86,1.93);
       end('#9e8d70',-.71,.71,1.02,1.06);
       for(let j=0;j<3;j++)end(trim,-.49,.49,.53+j*.11,.59+j*.11);
     }else{
@@ -580,7 +674,7 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
       shape(black,pane(-edge*.95,.02),pane(edge*.95,.02),pane(capW*.94,.93),pane(-capW*.94,.93));
       shape(window,pane(-edge*.89,.09),pane(edge*.89,.09),pane(capW*.89,.85),pane(-capW*.89,.85));
       if(!broadside&&(auto||taxi||motion)&&!motion?.showcase){
-        seat(pane,auto?0:.42,player&&car,!front);
+        seat(pane,auto?0:.42,player&&(car||auto),!front);
         if(player&&car&&rider?.guest)seat(pane,-.4,true,!front,rider.guest,getAvatar(rider.guestAvatar));
         if(taxi&&rider!==null)seat(pane,-.4,true,!front);
       }
@@ -589,9 +683,11 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
       line(reflection,pane(-capW*.86,.79),pane(capW*.86,.79),.09);
       line(glint,pane(-capW*.86,.88),pane(capW*.86,.88));
       if(auto){
-        line(black,pane(-.58,.1),pane(.36,.53),.07);
-        line(black,pane(-.1,.12),pane(.58,.59),.05);
-        line('#101118',pane(-capW,.94),pane(capW,.94),.15);
+        const angle=rain?Math.sin((motion?.t||0)*5.2)*1.06:1.06;
+        const wiper=d=>pane(-.11+d*Math.sin(angle),.1+d*Math.cos(angle)*.72);
+        line(black,wiper(0),wiper(.67),.05);
+        line(black,wiper(.33),wiper(.82),.085);
+        line(gold,pane(-capW,.94),pane(capW,.94),.14);
         dot(f,0,.75,trim,.22,.13);
       }else if(front){
         end(black,-.63,.63,.62,.86);
@@ -644,6 +740,8 @@ export function paintTraffic(c,project,x,y,dx,dy,kind,id=0,night=0,rider,motion,
     for(const s of signs)line(trim,p(back+.1,s*capW*.86,h+.05),p(cap-.17,s*capW*.86,h+.05),.08);
   }else if(above&&auto){
     for(const u of [back+.31,-.87,.23,1])line('#45454a',p(u,-capW,h),p(u,capW,h),.05);
+    for(const s of signs)line('#66605a',p(back,s*capW,h),p(cap,s*capW,h),.045);
+    roof(gold,cap-.13,cap,capW,h+.01);
   }else if(above&&!bus){
     line('#ffffff86',p(back+.06,-capW*.92,h),p(cap-.06,-capW*.92,h));
   }

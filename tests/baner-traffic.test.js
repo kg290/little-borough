@@ -26,7 +26,7 @@ function render(kind,angle,{id=0,night=0,motion,depth=0,rain=false}={}){
 }
 
 test('all street vehicle models draw at every bearing in nearby and distant traffic',()=>{
-  for(const kind of ['car','auto','bus','taxi','scooter','parked']){
+  for(const kind of ['car','auto','bus','taxi','scooter','bike','parked']){
     for(let i=0;i<16;i++){
       for(const depth of [0,110]){
         const marks=render(kind,i*Math.PI/8,{depth,id:i,night:i%2,motion:{t:1,speed:4,braking:false,turn:.4,distance:7}});
@@ -67,6 +67,23 @@ test('wheel phase follows travelled distance, stops in queues and turn signals p
     const turning=t=>render(kind,0,{motion:{distance:3.4,speed:3,turn:1,t}});
     assert.notDeepEqual(turning(.05),turning(.44),kind);
   }
+});
+
+test('cycles have their own frame and pedals, with a stable pose at rest',()=>{
+  const side=Math.PI/2;
+  const cycle=(distance,t)=>render('bike',side,{motion:{distance,t}});
+  assert.notDeepEqual(cycle(0,0),render('car',side,{motion:{distance:0,t:0}}));
+  assert.notDeepEqual(cycle(0,0),cycle(2.4,0));
+  assert.deepEqual(cycle(2.4,0),cycle(2.4,1));
+  // Floating point noise at a side-on heading must not swap the rider layers.
+  const inks=angle=>render('bike',angle,{motion:{distance:2.4}}).filter(m=>typeof m==='string');
+  assert.deepEqual(inks(side-1e-10),inks(side+1e-10));
+});
+
+test('the auto wiper sweeps on a wet windshield and parks when dry',()=>{
+  const front=(rain,t)=>render('auto',Math.PI,{rain,motion:{t,distance:0}});
+  assert.notDeepEqual(front(true,0),front(true,.3));
+  assert.deepEqual(front(false,0),front(false,.3));
 });
 
 test('car traffic varies the silhouette even with identical paint',()=>{

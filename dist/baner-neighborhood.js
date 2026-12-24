@@ -1,7 +1,7 @@
 import {clamp,distance} from './baner-world.js';
 import {spriteDirection} from './baner-camera.js';
 import {drawPerson} from './baner-people.js';
-import {drawBicycle} from './bicycle.js';
+import {overviewVehicle,paintTraffic} from './baner-traffic.js';
 import {houseNumbers,paintStreetscape,stallArt} from './baner-streetscape.js';
 export {workBarriers} from './baner-streetscape.js';
 
@@ -68,21 +68,25 @@ function dog(c,p,t,walking,side){
   c.restore();
 }
 function actor(c,u,v,s,person,street){
-  const {fx,fy,moving,job,id}=person,cycling=job==='delivery'&&moving;
+  const {fx,fy,moving,job,id}=person;
   const [x,y]=street?spriteDirection(fx,fy):[fx,fy],side=x-y<0?-1:1;
   c.save();c.translate(Math.round(u),Math.round(v));
   c.fillStyle='#17283247';c.beginPath();c.ellipse(0,0,6,2,0,0,7);c.fill();
-  if(cycling)drawBicycle(c,()=>[0,0],{x:0,y:0,angle:Math.atan2(y,x)},true,person.step);
   if(job==='dog')dog(c,person,s.reduced?0:s.t,moving,side);
-  c.save();c.translate(0,cycling?-6:0);c.scale(.69,.69);
-  drawPerson(c,[0,0],{kind:'walker',id,fx:x,fy:y,step:person.step,moving,t:s.t,reduced:s.reduced,riding:cycling,
-    umbrella:s.rain&&!cycling&&!person.sheltered&&job!=='vendor'});
+  c.save();c.scale(.69,.69);
+  drawPerson(c,[0,0],{kind:'walker',id,fx:x,fy:y,step:person.step,moving,t:s.t,reduced:s.reduced,
+    umbrella:s.rain&&!person.sheltered&&job!=='vendor'});
   c.restore();
   if(job==='delivery'&&person.parcel){
     c.fillStyle='#662f26';c.fillRect(-side*7-4,-20,9,10);
     c.fillStyle='#e96237';c.fillRect(-side*7-3,-19,7,7);
     c.fillStyle='#ffe298';c.fillRect(-side*7-2,-17,5,2);
   }
+  greeting(c,s,person);
+  c.restore();
+}
+function greeting(c,s,person){
+  const {job,moving,id}=person;
   const chatter=job==='tea'&&!moving&&Math.floor((s.t+id%4)/3)%3===0&&!s.reduced;
   if(person===s.meetup?.person||person.greetUntil>s.t||person.alarm>s.t||chatter){
     const text=person.alarm>s.t?'!':person===s.meetup?.person?person.name:person.greetUntil>s.t?'Hey!':'···';
@@ -90,7 +94,6 @@ function actor(c,u,v,s,person,street){
     const top=s.rain?-43:-36;
     c.fillStyle='#153439';c.fillRect(-w,top,w*2,10);c.fillStyle='#fff0c9';c.textAlign='center';c.fillText(text,0,top+7);
   }
-  c.restore();
 }
 export function createNeighborhood(game,works){
   const {s,paths,option,close,message,save,body,el,sheet,byId}=game;
@@ -237,8 +240,17 @@ export function createNeighborhood(game,works){
     for(const stall of stalls)stallArt(c,p,state,add,visible,stall);
     for(const person of residents){
       if(person.hidden||!visible(person.x,person.y,54))continue;
-      const [u,v]=p(person.x,person.y);
-      add(person.x,person.y,()=>actor(c,u,v,state,person,!!cam));
+      const {x,y,fx,fy,job,moving,id}=person;
+      const [u,v,depth]=p(x,y);
+      if(job==='delivery'&&moving){
+        add(x,y,()=>{
+          paintTraffic(c,cam?p:overviewVehicle(p,x,y),x,y,fx,fy,'bike',id,state.night,null,
+            {distance:state.reduced?0:person.step/2.8,parcel:person.parcel},state.rain);
+          const k=cam?cam.focal/depth/10:1;
+          c.save();c.translate(Math.round(u),Math.round(v));c.scale(k,k);
+          greeting(c,state,person);c.restore();
+        },true);
+      }else add(x,y,()=>actor(c,u,v,state,person,!!cam));
     }
     s.network?.paint(c,p,state,add,visible,cam);
   }

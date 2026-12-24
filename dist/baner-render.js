@@ -1,6 +1,6 @@
 import {iso,unproject,bounds,district,indexWorld,nearby,facadeHeight} from './baner-world.js';
 import {animateBuilding,paintAtmosphere,stormLight,paintRailLights,wetMotion} from './baner-atmosphere.js';
-import {paintDrive} from './baner-driving.js';
+import {isRide,paintDrive} from './baner-driving.js';
 import {paintBus} from './baner-bus.js';
 import {drawGround} from './baner-roads.js';
 import {drawBuilding} from './baner-buildings.js';
@@ -298,8 +298,8 @@ export function cityRenderer(canvas,map){
     if(!ride?.near&&!ride?.occupied&&!s.selfie){
       add(p.x,p.y,()=>{
         if(s.bus?.coach)paintBus(c,playerPoint,s,false);
-        else if(s.drive)paintDrive(c,playerPoint,s,false);
-        else playerSprite(c,playerPoint,ride?{...s,mode:'walk'}:s,n);
+        else if(!ride&&isRide(s.mode))paintDrive(c,playerPoint,s,false);
+        else playerSprite(c,playerPoint,s);
       },true,1,rise?[p.x+6,p.y+6]:undefined);
     }
     rows=[];

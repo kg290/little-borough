@@ -2,10 +2,9 @@ import {drawPerson} from './baner-people.js';
 import {drawShelter} from './baner-shelters.js';
 import {wetMotion} from './baner-atmosphere.js';
 import {drawVehicle} from './baner-roads.js';
-import {paintTraffic} from './baner-traffic.js';
+import {overviewVehicle,paintTraffic} from './baner-traffic.js';
 import {frontDoor,dwellTime} from './baner-flow.js';
 import {spriteDirection} from './baner-camera.js';
-import {drawBicycle} from './bicycle.js';
 import {drawGreen} from './baner-green.js';
 import {clamp,distance} from './baner-world.js';
 import {forecourt} from './baner-forecourt.js';
@@ -91,19 +90,13 @@ export function pedestrian(c,x,y,options,scale=.68){
   c.save();c.translate(Math.round(x),Math.round(y));c.scale(scale,scale);
   drawPerson(c,[0,0],options);c.restore();
 }
-export function playerSprite(c,point,state,night){
-  const {player:p,mode}=state;
+export function playerSprite(c,point,state){
+  const p=state.player;
   const [x,y]=point(p.x,p.y);
   c.save();c.translate(Math.round(x),Math.round(y));
   c.fillStyle='#25363866';c.beginPath();c.ellipse(0,0,9,3,0,0,Math.PI*2);c.fill();
-  if(mode==='auto'){
-    c.scale(1.09,1.09);drawVehicle(c,()=>[0,0],0,0,p.fx,p.fy,'auto',1,night);
-  }else{
-    const riding=mode==='bike';
-    if(riding)drawBicycle(c,()=>[0,0],{x:0,y:0,angle:Math.atan2(p.fy,p.fx)},true,state.step);
-    pedestrian(c,0,riding?-6:0,{...p,moving:state.moving,step:state.step,riding,outfit:state.outfit,avatar:state.avatar,
-      reduced:state.reduced,t:state.t,sprinting:state.sprinting,umbrella:state.rain,tasting:state.tasting},riding?.86:.8);
-  }
+  pedestrian(c,0,0,{...p,moving:state.moving,step:state.step,outfit:state.outfit,avatar:state.avatar,
+    reduced:state.reduced,t:state.t,sprinting:state.sprinting,umbrella:state.rain,tasting:state.tasting},.8);
   c.restore();
 }
 export const customVerge=(x,y)=>shrineVerge(x,y)||blockVerge(x,y)||x>=-51&&x<49&&y>=-112&&y<78||
@@ -193,17 +186,8 @@ export function streets(c,roads,point,state,night,add,glow,visible,cab){
         else{
           c.globalAlpha*=motion.opacity;
           if(Math.abs(u-state.screen[0])<(kind==='bus'?48:20)&&v>state.screen[1]-5&&v<state.screen[1]+26)c.globalAlpha=.4;
-          if(kind==='bus'){
-            // Match the taller 10.2 px/m profile of overhead vehicle sprites.
-            const project=(a,b,z)=>[...trafficPoint(a,b,z*1.7),100+x+y-a-b];
-            paintTraffic(c,project,x,y,dx,dy,kind,id,night,null,motion,state.rain);
-            return;
-          }
-          drawVehicle(c,trafficPoint,x,y,dx,dy,kind,id,night);
-          if(night>.4){
-            c.globalCompositeOperation='screen';c.globalAlpha*=night;
-            glow(c,u+(dx-dy)*11,v+(dx+dy)*6,8,'#ffd38e95');
-          }
+          paintTraffic(c,overviewVehicle(trafficPoint,x,y),x,y,dx,dy,kind,id,night,null,
+            state.reduced?{...motion,t:0,distance:0}:motion,state.rain);
         }
       },true,1,rise?[x+6,y+6]:undefined);
     });

@@ -1,6 +1,6 @@
 import {bounds,nearby,clamp,district,indexWorld,metroHeight} from './baner-world.js';
 import {paintAtmosphere,wetMotion} from './baner-atmosphere.js';
-import {paintDrive} from './baner-driving.js';
+import {isRide,paintDrive} from './baner-driving.js';
 import {paintBus} from './baner-bus.js';
 import {camera,worldAxes,spriteDirection,turnStreet,viewTurn} from './baner-camera.js';
 import {railFrames,viaduct} from './baner-viaduct.js';
@@ -108,7 +108,8 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks,hidden){
     queue.push({depth:order,draw:()=>{
       c.globalAlpha*=visibility*(motion?.opacity??1);
       const at=base?(u,v,z=0)=>project(u,v,z+base):project;
-      paintTraffic(c,at,x,y,dx,dy,kind,id,motion?n:0,null,motion,s.rain);
+      paintTraffic(c,at,x,y,dx,dy,kind,id,motion?n:0,null,
+        motion&&s.reduced?{...motion,t:0,distance:0}:motion,s.rain);
     }});
   }
   add.vehicle=vehicle;
@@ -221,17 +222,14 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks,hidden){
   }
   queue.push({depth:playerDepth,player:true,draw:(c)=>{
     if(s.bus?.coach)paintBus(c,playerPoint,s,true);
-    else if(s.drive)paintDrive(c,playerPoint,s,true);
+    else if(!ride&&isRide(s.mode))paintDrive(c,playerPoint,s,true);
     else if(ride?.near||ride?.occupied){
       drawCab(c);
-    }else if(!ride&&s.mode==='auto'){
-      paintTraffic(c,playerPoint,p.x,p.y,p.fx,p.fy,'auto',1,n,null,
-        {speed:s.moving?18:0,braking:!s.moving,t,distance:s.step/1.9},s.rain);
     }else{
       const k=focal/distance/9.5;
       c.translate(px,py);c.scale(k,k);
       const [fx,fy]=spriteDirection(p.fx,p.fy);
-      playerSprite(c,()=>[0,0],{...s,mode:ride?'walk':s.mode,player:{...p,fx,fy}},n);
+      playerSprite(c,()=>[0,0],{...s,player:{...p,fx,fy}});
     }
   }});
 }

@@ -123,6 +123,23 @@ test('a turning driver and the following main-road vehicle do not reserve the sa
   }
 });
 
+test('auto and bicycle share projected ride animation across cameras without motor controls',()=>{
+  for(const mode of ['bike','auto'])for(const street of [false,true]){
+    const render=(step,t,reduced=false)=>{
+      const marks=[];
+      const c=new Proxy({},{get:(o,k)=>o[k]??((...args)=>marks.push([k,...args]))});
+      paintDrive(c,(x,y,z=0)=>[(x-y)*12,(x+y)*6-z*18,80-x-y],
+        {player:{x:0,y:0,fx:1,fy:0},mode,step,t,reduced,moving:true,avatar:'bloom'},street);
+      return marks;
+    };
+    assert.ok(!isMotor(mode));
+    assert.ok(render(0,0).length>50,mode);
+    assert.notDeepEqual(render(0,0),render(3,0),mode);
+    assert.deepEqual(render(3,0),render(3,2),mode);
+    assert.deepEqual(render(0,0,true),render(3,2,true),mode);
+  }
+});
+
 test('first person, street and overhead artwork use real gear, heading, steering and speed state',()=>{
   const sim=createDriving(map,paths);
   const visuals=[];

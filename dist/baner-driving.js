@@ -1,6 +1,6 @@
 import {westHalf} from './baner-amar.js';
-import {clamp,publicWay,segment} from './baner-world.js';
-import {paintTraffic} from './baner-traffic.js';
+import {clamp,publicWay,segment,travelSpeed} from './baner-world.js';
+import {overviewVehicle,paintTraffic} from './baner-traffic.js';
 export {congestion} from './baner-flow.js';
 export {drawDashboard} from './baner-dashboard.js';
 
@@ -12,6 +12,7 @@ const motors={
   scooter:{half:1.18,width:.49,accel:4.2,brake:8,top:15,reverse:1.6,radius:1.85,yaw:2.15,id:6}
 };
 export const isMotor=mode=>Object.hasOwn(motors,mode);
+export const isRide=mode=>mode==='bike'||mode==='auto'||isMotor(mode);
 const streetKinds=new Set(['primary','secondary','tertiary','trunk','primary_link','secondary_link',
   'tertiary_link','trunk_link','residential','living_street','service','unclassified']);
 const cell=n=>Math.floor(n/32);
@@ -179,13 +180,19 @@ export function createDriving({roads},paths,traffic,blocked){
   return {enter,step,leave};
 }
 
-export function paintDrive(c,point,s,street=false){
+export function paintDrive(c,point,s,street=false,rideDistance=(s.step||0)/1.9){
   const {player:p,mode,drive:v}=s;
+  const project=street?point:overviewVehicle(point,p.x,p.y);
+  if(mode==='auto'||mode==='bike'){
+    const motion={player:true,speed:s.moving?travelSpeed(mode):0,braking:!s.moving,
+      distance:s.reduced?0:rideDistance,t:s.reduced?0:s.t};
+    paintTraffic(c,project,p.x,p.y,p.fx,p.fy,mode,1,s.night,s,motion,s.rain);
+    return;
+  }
   if(!v||!isMotor(mode))return;
-  const project=street?point:(x,y,z)=>[...point(x,y,z*1.7),100+p.x+p.y-x-y];
   const owner=s.passenger?.driver;
-  const motion={speed:Math.abs(v.speed),distance:v.distance,turn:v.steer,braking:v.braking,paint:owner?.paint??s.carPaint,
-    reversing:v.speed<-.05,t:s.t,player:true};
+  const motion={speed:Math.abs(v.speed),distance:s.reduced?0:v.distance,turn:v.steer,braking:v.braking,paint:owner?.paint??s.carPaint,
+    reversing:v.speed<-.05,t:s.reduced?0:s.t,player:true};
   paintTraffic(c,project,p.x,p.y,p.fx,p.fy,mode==='car'?'car':'scooter',
     motors[mode].id,s.night,{outfit:owner?.outfit??s.outfit,avatar:owner?owner.avatar:s.avatar,
       guest:owner?s.outfit:s.guestOutfit,guestAvatar:owner?s.avatar:s.guestAvatar},motion,s.rain);
