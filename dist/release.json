@@ -1,5 +1,5 @@
 {
-  "build": "a8f7d6bc32c8efec",
+  "build": "7e09277c1dfed1e3",
   "modules": [
     "actors.js",
     "apartments.js",
@@ -24,6 +24,7 @@
     "baner-car-meet.js",
     "baner-carriage.js",
     "baner-carrom.js",
+    "baner-coffee.js",
     "baner-commercia.js",
     "baner-court.js",
     "baner-crosswind.js",
@@ -232,6 +233,7 @@
     "ui.js",
     "under-city.js",
     "upper-floors.js",
+    "vendor/uqr.js",
     "weather.js",
     "westbank.js",
     "window-seats.js",

@@ -129,18 +129,42 @@
     <div id="body"></div>
   </dialog>
   <dialog id="coffee" aria-labelledby="coffee-title" closedby="any">
-    <form method="dialog">
-      <header><h2 id="coffee-title">Buy me a coffee</h2><button aria-label="Close coffee window">×</button></header>
-    </form>
+    <header>
+      <h2 id="coffee-title">Buy me a coffee</h2>
+      <form method="dialog"><button aria-label="Close coffee window">×</button></form>
+    </header>
     <div class="coffee-body">
-      <img src="./art/upi-coffee.svg" width="225" height="225" loading="lazy" alt="Scan to support Little Borough via UPI">
-      <div class="coffee-pay">
-        <p>Choose any amount in your UPI app.</p>
-        <p>Pay to <strong id="coffee-name"></strong></p>
-        <input id="coffee-id" aria-label="UPI ID" readonly>
-        <a id="coffee-app" class="gold" href="upi://pay?pa=karnajeetgosavi@oksbi&amp;pn=Karnajeet&amp;cu=INR">Open UPI app ↗</a>
-        <button id="coffee-copy" type="button" aria-live="polite">Copy UPI ID</button>
+      <p class="coffee-intro">Thanks for keeping Little Borough online!</p>
+      <fieldset>
+        <legend>Pick one</legend>
+        <div class="coffee-choices">
+          <label><input type="radio" name="coffee" value="50"><b>₹50</b><span>A cup</span></label>
+          <label><input type="radio" name="coffee" value="150" checked><b>₹150</b><span>Two cups</span></label>
+          <label><input type="radio" name="coffee" value="350"><b>₹350</b><span>A week</span></label>
+          <label><input type="radio" name="coffee" value="900"><b>₹900</b><span>A month</span></label>
+        </div>
+        <label class="coffee-custom">
+          <span aria-hidden="true">₹</span>
+          <input id="coffee-custom" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Your own amount in rupees" aria-describedby="coffee-error" placeholder="Or your own amount">
+        </label>
+      </fieldset>
+      <div class="coffee-preview">
+        <output id="coffee-summary" aria-live="polite"></output>
+        <p>Scan with any UPI app to pay <strong id="coffee-name"></strong></p>
+        <canvas id="coffee-qr" role="img" aria-label="UPI payment QR code"></canvas>
+        <p id="coffee-error" role="alert" hidden></p>
       </div>
+      <h3 id="coffee-app-title"></h3>
+      <div class="coffee-apps" role="group" aria-labelledby="coffee-app-title">
+        <a data-app="google">Google Pay</a><a data-app="phonepe">PhonePe</a>
+        <a data-app="paytm">Paytm</a><a data-app="upi">Other UPI app</a>
+      </div>
+      <p id="coffee-help" role="status">Tap an app on your phone. If it doesn’t open, copy the UPI ID or save the QR and pay in the app.</p>
+      <div class="coffee-tools">
+        <button id="coffee-copy" type="button">Copy UPI ID</button>
+        <button id="coffee-save" type="button">Save QR</button>
+      </div>
+      <input id="coffee-id" aria-label="UPI ID" readonly>
     </div>
   </dialog>
   <script>

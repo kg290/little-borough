@@ -138,7 +138,7 @@ header{display:flex;align-items:center;justify-content:space-between;background:
 h2,h3,p{margin:0}
 h2{font:28px/1.15 Pixel,monospace}
 h3{font-size:18px}
-#close,#coffee header button{color:var(--cream);background:#ffffff0c;font:26px/1 sans-serif;border:1px solid #fff2cb55;width:44px}
+#close{color:var(--cream);background:#ffffff0c;font:26px/1 sans-serif;border:1px solid #fff2cb55;width:44px}
 #body{display:grid;gap:12px;padding:20px;max-height:calc(94dvh - 66px);overflow:auto}
 #body button,#body a,select{background:#efe7d3;border:1px solid #c1b698;min-height:46px}
 #body p{line-height:1.5}
@@ -484,34 +484,90 @@ select,input{min-height:44px;min-width:0;max-width:100%;padding:9px 12px;border-
   box-shadow:0 0 0 3px #111928,0 4px 0 3px #11192880
 }
 #buy-coffee .sprite{width:26px;height:26px}
-#coffee{width:min(536px,94vw);overflow:auto;overscroll-behavior:contain}
-#coffee header{gap:6px}
-#coffee h2{font-size:clamp(21px,6vw,28px)}
-.coffee-body{display:flex;align-items:center;justify-content:center;gap:22px;padding:20px}
-.coffee-body img{display:block;flex:none;border-radius:8px;box-shadow:0 0 0 1px #d8cfb6,0 3px #e7dfcb}
-.coffee-pay{flex:1;min-width:0;text-align:center}
-.coffee-pay p:first-child{text-wrap:balance;margin-bottom:14px}
-#coffee-name{font-size:17px}
-#coffee-id{display:block;border:0;color:#285955;background:none;width:100%;text-align:center;padding:3px 0;font-size:16px;user-select:all}
-#coffee-copy,#coffee-app{width:100%;margin-top:12px}
-#coffee-copy{background:#21544e;color:white}
-#coffee-app{display:none}
-@media(any-pointer:coarse){
-  #coffee-app{display:flex}
-  #coffee-copy{background:#efe7d3;border:1px solid #c1b698;color:var(--ink);margin-top:8px}
+#coffee{
+  --honey:#fac746;--roast:#2b1f19;--edge:#100a07;--paper:#fff7e8;--muted:#e1c8aa;
+  --qr:180px;--space:14px;--tap:50px;
+  width:min(458px,calc(100vw - 20px));max-height:calc(100dvh - max(28px,env(safe-area-inset-top) * 2,env(safe-area-inset-bottom) * 2));
+  background:var(--roast);color:var(--paper);border:2px solid var(--edge);border-radius:17px;
+  box-shadow:5px 5px 0 #0c0705b0,0 16px 60px #10090580;
+  font:400 15px/1.35 "Segoe UI",system-ui,sans-serif
 }
-@media(max-width:555px) and (min-height:451px),(max-width:469px){
-  #coffee{width:min(360px,94vw)}
-  .coffee-body{flex-direction:column;gap:16px;padding:18px}
-  .coffee-pay{width:100%}
-  .coffee-pay p:first-child{margin-bottom:8px}
+#coffee[open]{display:flex;flex-direction:column}
+#coffee::backdrop{background:#170f0acd;backdrop-filter:blur(3px)}
+#coffee header{padding:6px 10px 6px 19px;background:var(--honey);color:var(--roast);border-bottom:2px solid var(--edge);gap:6px}
+#coffee-title{display:flex;align-items:center;gap:12px;font:750 clamp(18px,5vw,22px)/1.2 "Segoe UI",system-ui,sans-serif;letter-spacing:-.025em}
+#coffee-title .sprite{width:28px;height:28px}
+#coffee :is(button,a),.coffee-choices label{
+  min-width:0;min-height:var(--tap);border:2px solid var(--edge);border-radius:12px;
+  padding:6px 4px;background:var(--roast);color:var(--paper);box-shadow:2px 3px 0 var(--edge);
+  font-size:clamp(15px,4vw,18px);font-weight:650;text-align:center
 }
-@media(max-height:615px) and (max-width:555px),(max-height:365px){
-  #coffee header{padding-block:5px}
-  .coffee-body{padding:9px 12px;gap:12px}
-  .coffee-body img{width:180px;height:180px}
-  .coffee-pay p:first-child{margin-bottom:6px}
-  #coffee-copy,#coffee-app{margin-top:8px}
+#coffee header button{width:44px;min-height:44px;font:26px/1 system-ui;padding:0;box-shadow:1px 2px 0 var(--edge)}
+#coffee :is(button,a):focus-visible,.coffee-choices label:has(:focus-visible),.coffee-custom:focus-within{outline:3px solid var(--paper);outline-offset:2px}
+#coffee header button:focus-visible{outline-color:#684317}
+.coffee-body{padding:var(--space) clamp(10px,4vw,18px) 9px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#957059 var(--roast)}
+.coffee-intro{text-align:center;color:#fce4c6;text-wrap:balance}
+#coffee fieldset{min-width:0;margin:12px 0 0;padding:0;border:0}
+#coffee legend,#coffee-app-title{padding:0;font-size:14px;letter-spacing:.045em;text-transform:uppercase;font-weight:750;color:var(--muted);margin:0 0 8px}
+.coffee-choices,.coffee-apps,.coffee-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.coffee-choices{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.coffee-choices label{position:relative;display:grid;align-content:center;line-height:1.22;min-height:calc(var(--tap) + 10px);gap:2px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.coffee-choices input{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.coffee-choices b{font-size:clamp(16px,4.8vw,21px);font-weight:750;font-variant-numeric:tabular-nums}
+.coffee-choices span{font-size:clamp(11px,3.2vw,14px);font-weight:600;opacity:.83}
+.coffee-choices label:has(:checked),#coffee a:not([data-app=upi]){background:var(--honey);color:var(--roast)}
+.coffee-custom{display:flex;align-items:center;gap:9px;padding:0 12px;margin-top:11px;border:2px solid var(--edge);border-radius:11px;font-size:19px;font-weight:750}
+#coffee-custom{width:100%;padding:0;border:0;background:none;outline:none;font-size:17px;font-weight:600;min-height:calc(var(--tap) - 4px);caret-color:var(--honey)}
+#coffee-custom::placeholder{color:#b9a99d;opacity:1}
+.coffee-custom:has([aria-invalid=true]){border-color:#ffb194}
+.coffee-preview{margin:var(--space) 0;padding-top:var(--space);border-top:2px dashed #523a2d;text-align:center}
+#coffee-summary{display:inline-block;padding:6px 15px;border-radius:24px;border:2px solid var(--edge);background:var(--paper);color:var(--roast);font-size:13px;font-weight:750;letter-spacing:.055em;text-transform:uppercase}
+.coffee-preview>p{margin:8px 0;font-size:14px;font-weight:600}
+#coffee-qr,#coffee-error{display:block;width:var(--qr);height:var(--qr);margin:0 auto;border-radius:10px;box-shadow:0 0 0 2px var(--edge),3px 5px 0 var(--edge)}
+#coffee-qr{image-rendering:pixelated}
+#coffee-error{display:grid;align-items:center;padding:10px;background:#3c2b21;color:#ffcfab}
+.coffee-preview:has(#coffee-qr[hidden])>p:first-of-type{visibility:hidden}
+#coffee-app-title{margin-top:calc(var(--space) + 4px)}
+#coffee a:not([href]){pointer-events:none;opacity:.45}
+#coffee-help{margin:10px 2px;min-height:2.7em;color:var(--muted);font-size:14px;text-align:center;text-wrap:balance}
+#coffee-id{display:block;width:100%;min-height:32px;margin:7px auto 0;padding:0;background:none;border:0;color:var(--muted);font-size:15px;text-align:center;user-select:all}
+@media(hover:hover){.coffee-choices label:hover{filter:brightness(1.17)}}
+@media(max-height:900px){
+  #coffee{--space:10px;--tap:44px}
+  #coffee header{padding-block:4px}
+  #coffee fieldset{margin-top:8px}
+  #coffee-help,.coffee-preview>p{margin-block:7px;font-size:13px}
+  #coffee-summary{padding-block:4px}
+  #coffee-id{margin-top:5px}
+}
+@media(max-height:814px){
+  #coffee{--qr:135px}
+}
+@media(max-height:540px) and (min-width:560px){
+  #coffee{width:min(680px,calc(100vw - 20px))}
+  .coffee-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-content:start}
+  .coffee-body>*{grid-column:1}
+  .coffee-preview{grid-area:1/2/4/3;margin:0;padding:0;border:0}
+  #coffee fieldset{grid-row:2}
+  #coffee-app-title{grid-row:3;margin-top:12px}
+  .coffee-apps{grid-row:4/6}
+  .coffee-tools{grid-column:2;grid-row:4;align-self:end}
+  #coffee-id{grid-column:2;grid-row:5;margin:0}
+  #coffee-help{grid-column:1/-1;grid-row:6;min-height:0}
+  .coffee-choices{gap:5px}
+  .coffee-choices label{padding-inline:0}
+  .coffee-choices b{font-size:16px}
+  .coffee-choices span{font-size:11px}
+  #coffee :is(a,button),.coffee-intro{font-size:14px}
+  #coffee legend,#coffee-app-title,#coffee-summary{font-size:12px}
+}
+@media(max-width:370px){
+  #coffee{font-size:14px}
+  #coffee header{padding-left:12px}
+  .coffee-choices{gap:5px}
+  .coffee-choices label{padding-inline:0}
+  #coffee legend,#coffee-app-title,#coffee-summary{font-size:12px}
+  #coffee-title{gap:7px}
 }
 @media(max-width:820px) and (orientation:portrait),(max-width:685px) and (min-height:541px),(max-width:469px){
   #profiles .arrival{padding-bottom:calc(76px + env(safe-area-inset-bottom))}

@@ -24,6 +24,7 @@ import {createStudio} from './baner-studio.js';
 import {restoreInteriors,streetExit} from './baner-interiors.js';
 import {createFriends} from './baner-friends.js';
 import {chooseProfile} from './baner-welcome.js';
+import {coffeeDialog} from './baner-coffee.js';
 import {profileStorage} from './baner-profiles.js';
 import {swatches} from './baner-car-meet.js';
 import {assignShopfronts} from './baner-buildings.js';
@@ -59,7 +60,9 @@ async function loadMap(file,productionName){
     }finally{clearTimeout(timer);}
   }
 }
+const openCoffee=coffeeDialog($('coffee'));
 $('buy-coffee').insertAdjacentHTML('afterbegin',icon('coffee'));
+$('coffee-title').insertAdjacentHTML('afterbegin',icon('coffee'));
 $('buy-coffee').onclick=openCoffee;
 const choosing=chooseProfile();
 const [map,terrain]=await Promise.all([
@@ -474,24 +477,6 @@ function passport(){
   foodDirectory('Restaurants',restaurants);
   foodDirectory('Street food',counters);
   for(const p of stops)option(p.name,p.subtitle,()=>openMap(p),s.visits.includes(p.id));
-}
-function openCoffee(){
-  const payee=new URL($('coffee-app').href).searchParams;
-  const id=$('coffee-id'),copy=$('coffee-copy');
-  $('coffee-name').textContent=payee.get('pn');
-  id.value=payee.get('pa');
-  id.onclick=()=>id.select();
-  copy.textContent='Copy UPI ID';
-  copy.onclick=async()=>{
-    try{
-      await navigator.clipboard.writeText(id.value);
-      copy.textContent='UPI ID copied';
-    }catch{
-      id.focus();id.select();
-      copy.textContent='Copy selected ID manually';
-    }
-  };
-  $('coffee').showModal();
 }
 function menu(){
   if(onRail(s)){trip();return;}
