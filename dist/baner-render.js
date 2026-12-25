@@ -154,7 +154,7 @@ export function cityRenderer(canvas,map){
   let ox,oy,w,h,fx,fy,rows=[],atlas;
   function tile(i,j){
     return ground(i+':'+j,()=>{
-      const u=i*CHUNK,v=j*CHUNK,view=box(u,v,CHUNK,CHUNK,28);
+      const u=i*CHUNK,v=j*CHUNK,view={...box(u,v,CHUNK,CHUNK,28),overview:true};
       const {roads,areas,buildings}=nearby(grid,view);
       const img=surface(CHUNK,CHUNK);
       const g=img.getContext('2d'),local=(x,y,z)=>iso(x,y,z,-u,-v);

@@ -18,7 +18,7 @@ const paths=createPaths({...map,barriers:perimeter});
 
 // Record the actual pavement polygons in a plan view. An apron painted
 // over the concrete makes a passing car appear to drive on the sidewalk.
-function paving(){
+function paving(overview=false){
   const polygons=[];
   let points;
   const c={canvas:{width:1280,height:1600},beginPath(){points=[];},
@@ -29,7 +29,7 @@ function paving(){
     },stroke(){},
     save(){},restore(){},transform(){},fillRect(){},setLineDash(){}};
   const project=(x,y)=>[8*(x+80),8*(y+120)];
-  forecourtGround(c,project,{left:-80,right:80,top:-120,bottom:80},map.roads);
+  forecourtGround(c,project,{left:-80,right:80,top:-120,bottom:80,overview},map.roads);
   return (u,v)=>{
     const [x,y]=project(u,v);
     return polygons.some(({points:poly,left,right,top,bottom})=>{
@@ -44,6 +44,17 @@ function paving(){
   };
 }
 const paved=paving();
+
+test('Overview moves the front kerb out of the carriageway without moving the side lane or street plan',()=>{
+  const street=amarLayout(map.roads).surface;
+  const overhead=paving(true);
+  assert.ok(paved(0,33.1));
+  assert.equal(overhead(0,33.1),false);
+  assert.ok(overhead(0,31.75));
+  for(const x of [-39.3,-35,-31,-29.1])assert.equal(overhead(x,-15),paved(x,-15));
+  assert.equal(amarLayout(map.roads).surface,street);
+  assert.equal(paving()(0,33.1),true);
+});
 
 test('Gate 3 apron ends at the kerb and both footways follow the bend by the office',()=>{
   assert.equal(paved(-28.5,-41.5),false,'driveway cuts across a traffic lane');

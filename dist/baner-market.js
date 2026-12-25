@@ -113,8 +113,8 @@ export function eastMarket(c,p,s,add,visible,panel,sprite){
     r(-1,-36,2,36,'#31343c');c.beginPath();c.arc(0,-36,8,0,7);c.fillStyle='#20243e';c.fill();
     c.fillStyle=cream;c.font='bold 3px Arial';c.textAlign='center';c.fillText('INTERIOR',0,-36,13);c.fillText('COMPANY',0,-33,11);
   });
-  for(const [x,y,k,id,kind] of [[52,48,1.9,14],[59,52,1.58,9],[79.9,66,3.45,26],[81.5,61,2.7,18],
-    [85,55,2.3,12],[95,65,2.4,7,'sparse'],[110,70,2.1,9,'sparse'],[108,65,2.6,11,'palm'],
+  for(const [x,y,k,id,kind] of [[52,48,1.74,14],[59,52,1.58,9],[79.9,66,2.25,26,'almond'],[81.5,61,1.81,18,'ashoka'],
+    [85,55,1.94,12,'neem'],[95,65,2.4,7,'sparse'],[110,70,2.1,9,'sparse'],[108,65,2.6,11,'palm'],
     [125,74,2.1,3],[131,77,2.5,11],[60,84,1.87,25],[66.5,97,1.48,28,'sparse'],[105,112,1.63,8]])plant(x,y,k,id,kind);
   for(const x of [112,113,114,120,122,124])plant(x,73+(x-112)*.24,1.5,x,'pot');
 }

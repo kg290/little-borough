@@ -70,7 +70,8 @@ function plantTile(grid,i,j){
     }
     if(!cover||roll>(density[cover]??.18)||!clear(x,y)||rows.some(a=>along(a.poly,x,y,5)))continue;
     const wild=['scrub','heath','grassland','lot','greenfield'].includes(cover);
-    const kind=form<(wild?.62:.22)?'bush':form>.87&&cover==='commercial'?'palm':'tree';
+    const kind=wild?(form<.62?'bush':form<.86?'sparse':'neem'):
+      form<.22?'bush':form>.87&&cover==='commercial'?'palm':'tree';
     plants.push([x,y,kind,Math.abs(seed),.76+roll*.48+form*.24]);
     if(wild&&form>.53){
       const a=x+3.4*form,b=y-2.6;

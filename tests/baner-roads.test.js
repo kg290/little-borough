@@ -71,6 +71,26 @@ test('Baner Road has an open median at junctions and no generic arrows or zebra 
   assert.ok(whole>50&&cross>0&&cross<whole);
 });
 
+test('Overview widens the two outer edges of Baner Road and leaves the median and side streets fixed',()=>{
+  function strokes(overview,name){
+    const c=pen(),out=[];
+    let y;
+    c.moveTo=(u,v)=>{y=v/8;};
+    c.stroke=()=>{if(c.lineWidth>=9*8)out.push([y-c.lineWidth/16,y+c.lineWidth/16].map(v=>+v.toFixed(2)));};
+    const pair=[-4.5,4.5].map((y,i)=>Object.freeze({
+      id:1+i,kind:'primary',name,width:9,lanes:2,oneway:true,surface:'concrete',
+      poly:i?[[50,y],[-50,y]]:[[-50,y],[50,y]]
+    }));
+    drawGround(c,{...view,overview},point,pair,[],0);
+    return out.slice(-2);
+  }
+  for(const name of ['Baner Road','Gopal Hari Deshmukh Marg']){
+    assert.deepEqual(strokes(false,name),[[-9,0],[0,9]]);
+    assert.deepEqual(strokes(true,name),[[-9.6,0],[0,9.6]]);
+  }
+  assert.deepEqual(strokes(true,'Side road'),strokes(false,'Side road'));
+});
+
 test('the Syngenta crossing spans both mapped concrete carriageways before the divider nose',()=>{
   const {roads}=JSON.parse(readFileSync(new URL('../dist/baner.json',import.meta.url)));
   const ways=[239844585,250162145,103404832].map(id=>roads.find(r=>r.id===id));
@@ -150,16 +170,33 @@ test('tree sprites fit the canvas, keep their roots fixed and darken at night',t
     }},seed,kind,night);
     return sprite;
   }
-  for(const kind of ['tree','palm','pot','bush']){
-    for(let seed=0;seed<(kind==='tree'?36:12);seed++){
+  const forms=['rain','banyan','neem','mango','almond','ashoka','gulmohar','bahava',
+    'sparse','blossom','coconut','royal','date','cycad'];
+  const mask=sprite=>Buffer.from(sprite.pixels.filter((_,i)=>i%4===3)).toString('base64');
+  for(const kind of [...forms,'tree','palm','pot','bush','scrub']){
+    const silhouettes=new Set();
+    for(let seed=0;seed<(forms.includes(kind)?8:12);seed++){
       const day=plant(seed,kind,0);
       assert.equal(plant(seed,kind,0),day);
       assert.ok(day.pixels.some(Boolean));
+      if(forms.includes(kind)){
+        const shape=mask(day);
+        silhouettes.add(shape);
+        assert.ok(shape===mask(plant(seed,kind,1)),kind+' moved at night');
+        assert.equal(day.pixels[((day.height-5)*day.width+day.width/2)*4+3],255,kind+' root');
+      }
       for(let i=0;i<day.pixels.length/4;i++){
-        if(day.pixels[i*4+3])assert.ok(i>=day.width&&i%day.width>0&&i%day.width<day.width-1);
+        if(day.pixels[i*4+3])assert.ok(i>=day.width&&i%day.width>0&&i%day.width<day.width-1&&
+          i<(day.height-1)*day.width,'clipped '+kind+' '+seed);
       }
     }
+    if(forms.includes(kind))assert.equal(silhouettes.size,8,kind);
     const light=a=>a.pixels.reduce((sum,ch,i)=>sum+(i%4===1?ch:0),0);
     assert.ok(light(plant(0,kind,1))<light(plant(0,kind,0)));
   }
+  // The road generator reserves every eighth id for palms. A second
+  // modulo in the artwork used to leave just three possible silhouettes.
+  const variants=(kind,step)=>new Set(Array.from({length:128},(_,i)=>mask(plant(i*step,kind,0))));
+  assert.ok(variants('palm',8).size>=20);
+  assert.ok(variants('tree',31).size>=40);
 });

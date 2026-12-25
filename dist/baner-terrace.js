@@ -1,4 +1,5 @@
 import {cache,glow,surface} from './baner-canvas.js';
+import {drawGreen} from './baner-green.js';
 import {pix,line,noise,poly,iso} from './district-props.js';
 import {altitude} from './baner-terrain.js';
 import {drawRailLights,stormLight} from './baner-sky.js';
@@ -191,11 +192,12 @@ function pavement(c,city,lens,col,dark,balcony){
     }
   }
   for(const [x,y,id] of city.trees){
-    const [u,v,d]=project(x,y,5);
-    if(d<12||u<0||u>w||v>h)continue;
-    const r=Math.min(7,lens.focal/d*1.6);
-    pix(c,u,v,r*1.9,r*1.5,col[5]);
-    pix(c,u+r*.3,v-r*.54,r*1.1,r*.66,id%2?'#6ea55d8c':'#40755b97');
+    const [u,v,d]=project(x,y);
+    if(d<12||u< -12||u>w+12||v>h+22)continue;
+    const k=Math.min(.24,lens.focal/d/13);
+    c.save();c.translate(Math.round(u),Math.round(v));c.scale(k,k);
+    drawGreen(c,id,'tree',dark?1:0);
+    c.restore();
   }
 }
 

@@ -1,6 +1,7 @@
 import {segment,metroHeight} from './baner-world.js';
 import {onDeck,bypassShade} from './baner-bypass.js';
 import {amarCrossing} from './baner-junction.js';
+import {overviewShoulder} from './baner-amar.js';
 import {paintSetbacks} from './baner-neighbour-paving.js';
 
 // Baner ground uses one world-aligned pattern space for every tile. Eight
@@ -257,7 +258,7 @@ const trail=k=>['footway','path','track','steps','cycleway','construction'].incl
 const baner=r=>r.name==='Gopal Hari Deshmukh Marg'||r.name==='Baner Road';
 const loose=r=>['dirt','ground','unpaved','clay'].includes(r.surface);
 
-function sidewalks(c,r){
+function sidewalks(c,r,shoulder){
   const {width:w,kind:k,poly:p}=r,big=arterial(k);
   if(trail(k)||loose(r)||r.sidewalk==='no'){
     if(!trail(k))stripe(c,p,w+1.2,material(c,'dust'));
@@ -273,21 +274,22 @@ function sidewalks(c,r){
     for(const s of [-1,1]){
       if(outside&&s!==outside)continue;
       stripe(c,p,.33,'#d9b293b8',[],s*(w/2+curb-.24));
-      stripe(c,p,.38,'#bba387',[],s*(w/2+.31));
-      stripe(c,p,.29,'#76675b',[],s*(w/2+.09));
-      stripe(c,p,.26,'#d2c3ab',[.98,.09],s*(w/2+.22));
+      const edge=w/2+(s<0?shoulder:0);
+      stripe(c,p,.38,'#bba387',[],s*(edge+.31));
+      stripe(c,p,.29,'#76675b',[],s*(edge+.09));
+      stripe(c,p,.26,'#d2c3ab',[.98,.09],s*(edge+.22));
     }
   }else if(!outside){
     stripe(c,p,w+.48,k==='trunk'?'#61584a':'#ac9980');
     if(k==='trunk')for(const s of [-1,1])stripe(c,p,.33,'#ddaa54',[1.05,1.05],s*(w/2+.15));
   }
-  stripe(c,p,w+.11,'#544f4a');
+  stripe(c,p,w+.11+shoulder,'#544f4a',[],-shoulder/2);
 }
-function surface(c,r,view){
+function surface(c,r,view,shoulder){
   const {width:w,kind:k,poly:p}=r;
   const key=loose(r)?'dust':r.surface==='concrete'?'concrete':r.surface==='paving_stones'?'pavers':
     r.surface==='asphalt'?'tar':trail(k)?k==='footway'?'pavers':'dust':arterial(k)?'tar':k==='service'?'lane':'asphalt';
-  stripe(c,p,w,material(c,key));
+  stripe(c,p,w+shoulder,material(c,key),[],-shoulder/2);
   if(k==='steps')stripe(c,p,w,'#f8eacd85',[.12,.32]);
   if(key!=='concrete'||w<3.5)return;
   // Saw cuts in poured panels, independent of painted lane lines.
@@ -296,19 +298,19 @@ function surface(c,r,view){
   stations(p,view,5.1,hash(r.id,5)*5,(x,y,dx,dy)=>{
     const shade=hash(x,y);
     local(c,x,y,dx,dy,rect=>{
-      rect(0,-w/2,.18,w,shade>.23?'#47474483':'#454445b8');
-      rect(.19,-w/2,.10,w,'#eee6ce70');
+      rect(0,-w/2-shoulder,.18,w+shoulder,shade>.23?'#47474483':'#454445b8');
+      rect(.19,-w/2-shoulder,.10,w+shoulder,'#eee6ce70');
       for(let i=0;i<panels;i++){
-        const v=w*(i/panels-.5);
-        rect(.28,v,4.82,w/panels,hash(x,i)<.5?'#4e4f520c':'#f6edd20c');
+        const extra=i===0?shoulder:0,v=w*(i/panels-.5)-extra;
+        rect(.28,v,4.82,w/panels+extra,hash(x,i)<.5?'#4e4f520c':'#f6edd20c');
         if(hash(y,i)<.32)rect(-.13,v+.2,.44,.24+shade*.73,'#48423c80');
       }
     });
   });
 }
 
-function wear(c,r,view){
-  const half=r.width/2;
+function wear(c,r,view,shoulder){
+  const half=r.width/2+shoulder;
   stations(r.poly,view,5.7,hash(r.id,7)*5,(x,y,dx,dy)=>{
     const a=hash(10*x,10*y),b=hash(y,x),side=r.oneway?-1:a>.5?1:-1;
     local(c,x,y,dx,dy,rect=>{
@@ -336,7 +338,7 @@ function wear(c,r,view){
 
 // Use the same upstream distances as traffic at the Amar signals. A small
 // amount of the worn white paint survives on either side of the junction.
-function amarApproach(c,r,view){
+function amarApproach(c,r,view,shoulder){
   if(view.left>42||view.right< -58||view.top>66||view.bottom< -1)return;
   const side=r.id===103404832;
   if(side){
@@ -350,7 +352,7 @@ function amarApproach(c,r,view){
   const i=r.poly.findIndex(([x])=>x===node);
   if(i<1)return;
   stations([r.poly[i],r.poly[i-1]],view,Infinity,10,(x,y,dx,dy)=>local(c,x,y,dx,dy,rect=>{
-    rect(-.17,-4.12,.33,8.16,'#ede6d1bb');
+    rect(-.17,-4.12,.33,8.16+shoulder,'#ede6d1bb');
     for(let j=0;j<8;j++)rect(-.12,j-3.89,.25,hash(j,x)*.36,'#726a638f');
   }));
   stations(r.poly,view,6.4,2,(x,y,dx,dy)=>{
@@ -362,7 +364,7 @@ function amarApproach(c,r,view){
   });
 }
 
-function markings(c,r,view,joins){
+function markings(c,r,view,joins,shoulder){
   const {width:w,kind:k,poly:p}=r,big=arterial(k);
   if(trail(k)||loose(r))return;
   const lanes=Math.max(1,Math.min(6,Number(r.lanes)||Math.round(w/3.5))),half=w/2;
@@ -372,10 +374,10 @@ function markings(c,r,view,joins){
       const v=w*((i+.5)/lanes-.5);
       for(const edge of [-.7,.7])stripe(c,p,.74,'#25282c0e',[],v+edge);
     }
-    wear(c,r,view);
+    wear(c,r,view,shoulder);
   }
   const sideStreet=r.id===103404832;
-  if(sideStreet||r.id===239844585||r.id===250162145)amarApproach(c,r,view);
+  if(sideStreet||r.id===239844585||r.id===250162145)amarApproach(c,r,view,shoulder);
   if((big||r.laneMarkings)&&r.laneMarkings!==false&&!baner(r)){
     // Only two running lanes fit between the stands. Keep the divider
     // but resume the outer dashes only past the wide end of the taper.
@@ -404,7 +406,7 @@ function markings(c,r,view,joins){
   if(w>=4)stations(p,view,26,6+hash(r.id,9)*13,(x,y,dx,dy)=>{
     const side=r.oneway?-1:hash(Math.floor(x),Math.floor(y))>.5?1:-1;
     local(c,x,y,dx,dy,rect=>{
-      const v=side*(half-.35);
+      const v=side*(half+shoulder-.35);
       rect(-.48,v-.25,.99,.5,'#3a4140');
       for(let i=0;i<5;i++)rect(-.4+i*.18,v-.21,.074,.42,'#7b8077');
       rect(-.5,v-.3,1,.08,'#c7b594');
@@ -449,7 +451,7 @@ function median(c,view,roads){
     const angle=Math.atan2(10.6,23.8);
     local(c,-31.8,29.2,Math.cos(angle),Math.sin(angle),rect=>{
       for(let i=0;i<20;i++){
-        const v=-8.7+i*.9;
+        const v=-8.7+i*.9+(view.overview?overviewShoulder*(2*i/19-1):0);
         const wear=hash(i,9);
         rect(-1.44,v,2.78,.36,'#eee9d69c');
         rect(-1.38+wear*1.7,v,.32+wear*.46,.36,'#7b78747a');
@@ -602,11 +604,14 @@ export function drawGround(c,view,point,roads,areas,night,overlay,buildings){
       joins.get(key).add(r);
     }
   }
+  // Both halves of the divided road run with traffic. Their outside kerb is
+  // always to the left. Keep the divider and the centre of each lane fixed.
+  const shoulder=r=>view.overview&&r.oneway&&baner(r)?overviewShoulder:0;
   for(const raised of [false,true]){
     const level=ways.filter(r=>r.kind!=='rail'&&!!r.bridge===raised);
-    for(const r of level)sidewalks(c,r);
-    for(const r of level)surface(c,r,view);
-    for(const r of level)markings(c,r,view,joins);
+    for(const r of level)sidewalks(c,r,shoulder(r));
+    for(const r of level)surface(c,r,view,shoulder(r));
+    for(const r of level)markings(c,r,view,joins,shoulder(r));
     median(c,view,level);
   }
   if(rails.length){

@@ -219,18 +219,21 @@ export function forecourt(c,p,s,add,visible,person){
   }
   function plant(x,y,seed,kind,k=1){
     const small=kind==='bush'||kind==='pot';
-    if(!small)add.treeShade?.(x,y,k*(kind==='palm'?.85:1.5));
+    const palm=kind==='palm'||kind==='date'||kind==='royal';
+    const spread=palm?.85:kind==='ashoka'?.56:kind==='cycad'?.48:1.25;
+    if(!small)add.treeShade?.(x,y,k*spread);
     // The chase camera can back into trees across the lane. Cull their
     // crowns when they are between the lens and the character.
     if(add.vehicle&&!small&&p(x,y)[2]<p(s.player.x,s.player.y)[2]-2)return;
     k*=small?.89:.85;
-    shade(x,y,small?11:24,small?4:10,small?3:18);
+    const radius=small?11:20*spread*k;
+    shade(x,y,radius,radius*.36,small?3:radius*.53);
     const sparse=kind==='sparse'||kind==='blossom';
     prop(x,y,(u,v)=>{
       c.translate(u,v);c.scale(sparse?k*.76:k,sparse?k*1.16:k);
-      if(!s.reduced&&kind==='palm')c.transform(1,0,.017*Math.sin(s.t*.9+x+y*.21),1,0,0);
+      if(!s.reduced&&palm)c.transform(1,0,.017*Math.sin(s.t*.9+x+y*.21),1,0,0);
       drawGreen(c,seed,kind,s.night);
-    },(small?12:30)*k,(small?9:76)*k);
+    },(small?12:35*spread)*k,(small?14:kind==='cycad'?38:92)*k);
   }
   function wall(a,b,count,h=2.35,finish){
     for(let i=0;i<count;i++){
@@ -308,15 +311,18 @@ export function forecourt(c,p,s,add,visible,person){
     if(i%3===1)plant(x,y+2.05,i,'cycad',.55);
     if(i%2===1)plant(x,y-1.6,i+2,'bush',1.2);
   }
-  plant(-9.8,22.5,1,'cycad',1.45);
-  for(const [x,y,k] of [[12,17,1.24],[9,21,1.13],[12,25,1.36],[23,24,1.64],[26,27,1.79],[30,31,1.61],[34,38,1.37]])plant(x,y,x+32,'palm',k);
+  plant(-9.8,22.5,1,'cycad',1.08);
+  // A formal palm row at the office, with shorter date palms by the gate.
+  for(const [i,[x,y,k]] of [[12,17,1.24],[9,21,1.13],[12,25,1.36],[23,24,1.64],[26,27,1.79],[30,31,1.61],[34,38,1.37]].entries())
+    plant(x,y,i,i<2?'date':'royal',k);
   for(const [x,y,id,k] of [[-74,32,4,2.1],[-54,39,9,2.4],[-50,46,14,1.65]])plant(x,y,id,'sparse',k);
-  for(const [x,y,seed,k] of [[1,61,32,1.6],[12,65,14,1.68],[37,74,15,1.75],[53,46,35,1.46],[41,47,16,1.21],[28.4,34.8,6,1.38]])plant(x,y,seed,'tree',k);
-  for(const y of [-56,-51,-31,-20,-10,1,7]){
-    plant(west(y)+2.45,y,Math.abs(y),y< -45?'blossom':'sparse',y< -45?1.64:1.6);
-  }
+  for(const [x,y,seed,k,kind] of [[1,61,32,1.6,'banyan'],[12,65,14,1.68,'neem'],[37,74,15,1.75,'rain'],
+    [53,46,35,1.46,'mango'],[41,47,16,1.21,'almond'],[28.4,34.8,6,1.38,'gulmohar']])plant(x,y,seed,kind,k);
+  for(const [y,kind,k] of [[-56,'blossom',1.52],[-51,'blossom',1.32],[-31,'sparse',1.6],
+    [-20,'sparse',1.46],[-10,'gulmohar',1.39],[1,'ashoka',1.42],[7,'neem',1.34]])
+    plant(west(y)+2.45,y,Math.abs(y),kind,k);
   for(let i=0;i<6;i++)plant(west(-60-i*8)+2,-60-i*8,12+i,'tree',1.6+i%2*.6);
-  for(const x of [-28,-25.5,-23])plant(x,front(x)-1.45,8,'tree',.51);
+  for(const [x,id,k] of [[-28,0,.61],[-25.5,1,.54],[-23,2,.57]])plant(x,front(x)-1.45,id,'ashoka',k);
   for(const [x,y] of [[-4,5],[-1,5.5],[11,7],[14,7.5],[-5,-42],[-5,-36]])plant(x,y,6,'pot',1.44);
   function vehicle(x,y,dx,dy,kind,id){
     if(add.vehicle)add.vehicle(x,y,dx,dy,kind,id);

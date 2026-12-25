@@ -3,6 +3,9 @@ import {rearPaving} from './baner-rear.js';
 // Local survey coordinates in metres east and south of Amar Paradigm.
 // The frontage follows the compound wall, the kerbs follow the road survey.
 export const front=x=>24+.39*x;
+// Extra visual clearance at the outside edge of each Baner Road carriageway.
+// The actual road survey is still used by traffic and the street camera.
+export const overviewShoulder=.6;
 // Leave a full scooter length and a clear aisle outside the wall. The
 // short southern return still meets the southwest corner of the compound.
 export const westSlope=y=>y< -54?.275:y>0?.225:.17;
@@ -56,7 +59,10 @@ export function amarGround(view,roads,brush){
   if(!front&&!rear)return;
   const layout=amarLayout(roads);
   if(!layout)return;
-  if(front)for(const [kind,points] of layout.surface.layers)brush[kind](...points);
+  if(front){
+    const layers=view.overview?(layout.overhead??=planSurface(layout,overviewShoulder).layers):layout.surface.layers;
+    for(const [kind,points] of layers)brush[kind](...points);
+  }
   if(rear)for(const [kind,points] of layout.surface.rear)brush[kind](...points);
 }
 
@@ -80,9 +86,8 @@ export function streetKerbs(c,cam,roads){
   c.restore();
 }
 
-// Compute the intersections and paving runs once per map. Both cameras
-// reuse these world coordinates when painting their own ground tiles.
-function planSurface({north,south,lane,half,mainWidth,oppositeWidth}){
+// Compute the intersections and paving runs once per camera and map.
+function planSurface({north,south,lane,half,mainWidth,oppositeWidth},shoulder=0){
   const layers=[],edges=[];
   const record=kind=>(...points)=>layers.push([kind,points]);
   const line=record('line'),slab=record('slab'),path=record('path');
@@ -194,8 +199,11 @@ function planSurface({north,south,lane,half,mainWidth,oppositeWidth}){
   }
   // Front footway with two inset parking bays. A continuous clear strip
   // follows the back of the bays and runs level across the driveway mouths.
-  const frontEdge=(x,d=0)=>north(x,mainWidth+d);
-  const farEdge=(x,d=0)=>south(x,oppositeWidth+d);
+  // Move the gutter and drains together. Taper to the existing back of the
+  // pavement so the parking bays, fence and shop entrances stay in place.
+  const offset=d=>d+shoulder*Math.min(1,Math.max(0,(2.1-d)/1.45));
+  const frontEdge=(x,d=0)=>north(x,mainWidth+offset(d));
+  const farEdge=(x,d=0)=>south(x,oppositeWidth+offset(d));
   const turns=[-34,-30.1,-26.35,-21.6,-14.45,-8.6,-1,3.5,5.9,12.1,13.65,16.4,20.7,21.85,28.25,29.3,34,37.2];
   const inset=x=>x>=5.9&&x<=12.1||x>=21.85&&x<=28.25;
   const guide=x=>.98+2.06*Math.max(0,Math.min(1,(x+1)/4.5,(34-x)/4.7));
