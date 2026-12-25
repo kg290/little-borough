@@ -59,6 +59,8 @@ async function loadMap(file,productionName){
     }finally{clearTimeout(timer);}
   }
 }
+$('buy-coffee').insertAdjacentHTML('afterbegin',icon('coffee'));
+$('buy-coffee').onclick=openCoffee;
 const choosing=chooseProfile();
 const [map,terrain]=await Promise.all([
   loadMap('./baner.json','./baner-map.json'),
@@ -473,6 +475,24 @@ function passport(){
   foodDirectory('Street food',counters);
   for(const p of stops)option(p.name,p.subtitle,()=>openMap(p),s.visits.includes(p.id));
 }
+function openCoffee(){
+  const payee=new URL($('coffee-app').href).searchParams;
+  const id=$('coffee-id'),copy=$('coffee-copy');
+  $('coffee-name').textContent=payee.get('pn');
+  id.value=payee.get('pa');
+  id.onclick=()=>id.select();
+  copy.textContent='Copy UPI ID';
+  copy.onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(id.value);
+      copy.textContent='UPI ID copied';
+    }catch{
+      id.focus();id.select();
+      copy.textContent='Copy selected ID manually';
+    }
+  };
+  $('coffee').showModal();
+}
 function menu(){
   if(onRail(s)){trip();return;}
   sheet('Little Borough · Pune');
@@ -489,6 +509,7 @@ function menu(){
   option('Time & weather',clock(s.time)+(s.rain?' · Rain':' · Clear'),weather,false,s.night>.5?'moon':'sun');
   option('Sound',s.sound?'On':'Off',()=>{s.sound=audio.enable(!s.sound);if(!s.sound)phone.stopMusic();save();menu();},s.sound,'music');
   option('Controls & credits','Movement, shortcuts and map sources',guide);
+  option('Buy me a coffee','Support Little Borough via UPI',openCoffee,false,'coffee').setAttribute('aria-haspopup','dialog');
   if(!run){
     const link=el('a','Little Borough Classic ↗',body,'primary');link.href='./classic.html';link.onclick=save;
     el('small','Classic keeps its own save, harbour, street runs and lo-fi rooms.');

@@ -121,11 +121,27 @@
       <section class="check-in">
         <div id="profile-panel"></div>
       </section>
+      <button id="buy-coffee" type="button" aria-haspopup="dialog">Buy me a coffee</button>
     </div>
   </dialog>
   <dialog id="sheet" aria-labelledby="title">
     <header><h2 id="title"></h2><button id="close" aria-label="Close">×</button></header>
     <div id="body"></div>
+  </dialog>
+  <dialog id="coffee" aria-labelledby="coffee-title" closedby="any">
+    <form method="dialog">
+      <header><h2 id="coffee-title">Buy me a coffee</h2><button aria-label="Close coffee window">×</button></header>
+    </form>
+    <div class="coffee-body">
+      <img src="./art/upi-coffee.svg" width="225" height="225" loading="lazy" alt="Scan to support Little Borough via UPI">
+      <div class="coffee-pay">
+        <p>Choose any amount in your UPI app.</p>
+        <p>Pay to <strong id="coffee-name"></strong></p>
+        <input id="coffee-id" aria-label="UPI ID" readonly>
+        <a id="coffee-app" class="gold" href="upi://pay?pa=karnajeetgosavi@oksbi&amp;pn=Karnajeet&amp;cu=INR">Open UPI app ↗</a>
+        <button id="coffee-copy" type="button" aria-live="polite">Copy UPI ID</button>
+      </div>
+    </div>
   </dialog>
   <script>
     setTimeout(()=>{const retry=document.querySelector('#loading button');if(retry&&!document.querySelector('#profiles[open]'))retry.hidden=false;},15000);

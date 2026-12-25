@@ -138,7 +138,7 @@ header{display:flex;align-items:center;justify-content:space-between;background:
 h2,h3,p{margin:0}
 h2{font:28px/1.15 Pixel,monospace}
 h3{font-size:18px}
-#close{color:var(--cream);background:#ffffff0c;font:26px/1 sans-serif;border:1px solid #fff2cb55;width:44px}
+#close,#coffee header button{color:var(--cream);background:#ffffff0c;font:26px/1 sans-serif;border:1px solid #fff2cb55;width:44px}
 #body{display:grid;gap:12px;padding:20px;max-height:calc(94dvh - 66px);overflow:auto}
 #body button,#body a,select{background:#efe7d3;border:1px solid #c1b698;min-height:46px}
 #body p{line-height:1.5}
@@ -441,6 +441,7 @@ select,input{min-height:44px;min-width:0;max-width:100%;padding:9px 12px;border-
 }
 #profiles::backdrop{background:#142635;backdrop-filter:none}
 .arrival{
+  position:relative;
   min-height:100%;padding:calc(36px + env(safe-area-inset-top)) max(6vw,env(safe-area-inset-right)) calc(36px + env(safe-area-inset-bottom)) max(6vw,env(safe-area-inset-left));
   display:grid;grid-template-columns:minmax(0,1fr) clamp(390px,32vw,470px);align-items:center;gap:3vw;
   background:linear-gradient(105deg,transparent 40%,#101c333c 92%),radial-gradient(ellipse 46% 52% at 33% 16%,#111831bc,transparent);
@@ -476,6 +477,46 @@ select,input{min-height:44px;min-width:0;max-width:100%;padding:9px 12px;border-
 .check-in::before{content:"";position:absolute;inset:-4px -4px -9px;background:#111928;z-index:-1}
 .check-in{filter:drop-shadow(0 14px 16px #0a152444)}
 #profile-panel{background:linear-gradient(145deg,#21434b,#182e39 85%);box-shadow:inset 0 0 0 3px #548083,inset 0 6px #7c9c91,inset 0 -7px #102934;padding:clamp(25px,2.4vw,36px)}
+/* The support button stays out of the profile form and the street controls. */
+#profiles #buy-coffee{
+  position:absolute;bottom:var(--base);left:var(--side);gap:10px;padding:8px 15px;
+  font-size:18px;color:var(--sun);background:#172f39;border:2px solid #668b86;
+  box-shadow:0 0 0 3px #111928,0 4px 0 3px #11192880
+}
+#buy-coffee .sprite{width:26px;height:26px}
+#coffee{width:min(536px,94vw);overflow:auto;overscroll-behavior:contain}
+#coffee header{gap:6px}
+#coffee h2{font-size:clamp(21px,6vw,28px)}
+.coffee-body{display:flex;align-items:center;justify-content:center;gap:22px;padding:20px}
+.coffee-body img{display:block;flex:none;border-radius:8px;box-shadow:0 0 0 1px #d8cfb6,0 3px #e7dfcb}
+.coffee-pay{flex:1;min-width:0;text-align:center}
+.coffee-pay p:first-child{text-wrap:balance;margin-bottom:14px}
+#coffee-name{font-size:17px}
+#coffee-id{display:block;border:0;color:#285955;background:none;width:100%;text-align:center;padding:3px 0;font-size:16px;user-select:all}
+#coffee-copy,#coffee-app{width:100%;margin-top:12px}
+#coffee-copy{background:#21544e;color:white}
+#coffee-app{display:none}
+@media(any-pointer:coarse){
+  #coffee-app{display:flex}
+  #coffee-copy{background:#efe7d3;border:1px solid #c1b698;color:var(--ink);margin-top:8px}
+}
+@media(max-width:555px) and (min-height:451px),(max-width:469px){
+  #coffee{width:min(360px,94vw)}
+  .coffee-body{flex-direction:column;gap:16px;padding:18px}
+  .coffee-pay{width:100%}
+  .coffee-pay p:first-child{margin-bottom:8px}
+}
+@media(max-height:615px) and (max-width:555px),(max-height:365px){
+  #coffee header{padding-block:5px}
+  .coffee-body{padding:9px 12px;gap:12px}
+  .coffee-body img{width:180px;height:180px}
+  .coffee-pay p:first-child{margin-bottom:6px}
+  #coffee-copy,#coffee-app{margin-top:8px}
+}
+@media(max-width:820px) and (orientation:portrait),(max-width:685px) and (min-height:541px),(max-width:469px){
+  #profiles .arrival{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  #profiles #buy-coffee{left:50%;transform:translateX(-50%);white-space:nowrap}
+}
 /* The three sprites stand directly on the top edge. */
 .newcomers{position:absolute;top:-104px;left:50%;transform:translateX(-50%);width:180px;height:104px}
 #profiles canvas{display:block;image-rendering:pixelated}
@@ -580,7 +621,7 @@ select,input{min-height:44px;min-width:0;max-width:100%;padding:9px 12px;border-
   .profile-tip,.keep-local{font-size:12px}
   #profiles .profile-next{font-size:20px}
 }
-@media(orientation:landscape) and (max-height:540px) and (min-width:550px){
+@media(orientation:landscape) and (max-height:540px) and (min-width:470px){
   .arrival{grid-template-columns:minmax(0,1fr) min(340px,53vw);grid-template-rows:auto;align-content:center;padding:9px max(3vw,env(safe-area-inset-right)) 9px max(3vw,env(safe-area-inset-left));gap:12px}
   .check-in,.check-in:has(.newcomers){margin-block:3px}
   #profiles .newcomers{display:none}
@@ -600,7 +641,12 @@ select,input{min-height:44px;min-width:0;max-width:100%;padding:9px 12px;border-
   #profiles .profile-next{min-height:44px;padding-block:8px}
   .saved-list .headshot{width:49px}
 }
-@media(orientation:landscape) and (max-height:345px) and (min-width:550px){
+@media(orientation:landscape) and (max-height:540px) and (min-width:470px) and (max-width:549px){
+  #profiles #buy-coffee{font-size:15px;gap:6px;padding-inline:8px}
+  #profiles .profile-next{font-size:19px}
+  .profile-tip,.keep-local{font-size:12px}
+}
+@media(orientation:landscape) and (max-height:345px) and (min-width:470px){
   .profile-heading{gap:6px}
   #profiles h2{font-size:23px}
   .profile-steps i{width:11px}

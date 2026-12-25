@@ -1,6 +1,7 @@
 // Icons use one 16px grid, both on the stage and in the menus.
 const ink='#302f26',white='#fff4d2',gold='#e7be68',orange='#aa6d3d',aqua='#8cc3ab',red='#bc6348',slate='#60736e';
 const sprites={
+  coffee:[[ink,'M1 5h12v1h2v1h1v5h-2v1h-2v1h2v1h-2v1H2v-1H0v-1h3v-1H2v-1H1z'],[gold,'M2 6h10v1h3v4h-1v1h-3v1H3v-1H2zM1 14h12v1H1z'],[ink,'M12 8h2v3h-2z'],[white,'M2 6h9v6H3v-1H2zM4 1h1v2H4v1H3V2h1zm4-1h1v2H8v2H7V2h1z'],[red,'M4 8h2v1h1V8h2v2H8v1H7v1H6v-1H5v-1H4z']],
   star:[[ink,'M7 0h2v2h1v2h1v1h5v3h-1v1h-1v1h-2v2h1v4h-3v-1H9v-1H7v1H6v1H3v-4h1v-2H2V9H1V8H0V5h5V4h1V2h1Z'],[orange,'M7 3h2v2h1v1h5v1h-2v2h-2v3h1v3h-1v-1H9v-1H7v1H5v1H4v-3h1V9H3V7H1V6h5V5h1Z'],[gold,'M7 3h2v3h4v2h-2v1h-1v3H9v-1H7v1H5V9H4V8H2V6h5Z'],[white,'M7 4h1v3H7v1H4V7h3z']],
   map:[[ink,'M0 3h2V2h2V1h2v1h3v1h2V2h2V1h3v12h-2v1h-2v1H9v-1H6v-1H4v1H2v1H0Z'],[white,'M1 4h2V3h2v9H3v1H1zM11 4h2V3h2v9h-2v1h-2z'],[gold,'M5 3h2v1h3v9H8v-1H5z'],[aqua,'M1 6h2V5h2v2H3v1H1zM10 9h3V8h2v2h-2v1h-3z'],[red,'M6 5h3v1h1v2H9v1H8v2H7V9H6V8H5V6h1z'],[white,'M7 6h1v1H7z']],
   flag:[[ink,'M2 1h12v8H5v6H2Z'],[white,'M3 2h10v6H4v6H3z'],[ink,'M5 2h2v2H5zm4 0h2v2H9zM7 4h2v2H7zm4 0h2v2h-2zM5 6h2v2H5zm4 0h2v2H9z'],[gold,'M2 0h3v2H2zm0 13h3v2H2z']],
