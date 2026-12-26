@@ -1,6 +1,7 @@
 import {rooms,drawRoomGround,roomLayers} from './rooms.js';
 import {canStand,moveActor,routeTo,findFeature,playPitch} from './world.js';
 import {drawPerson} from './baner-people.js';
+import {drawNames} from './baner-nameplates.js';
 import {drawRoomSurroundings} from './room-surroundings.js';
 import {paintedAt} from './occlusion.js';
 import {poly,pix,line} from './district-props.js';
@@ -16,7 +17,7 @@ import {activity} from './baner-activities.js';
 import {screeningRoom} from './baner-screening.js';
 
 // These are playable interpretations, using the existing game's compact floor plans.
-const visits={
+export const visits={
   office:[['alder','Reception'],['gazetteUpper','Workspace']],
   gallery:[['reading','Illustration gallery'],['readingUpper','Print archive']],
   cafe:[['cafe','Counter'],['cafeUpper','Dining room'],['cafeLoft','Terrace']],
@@ -53,14 +54,14 @@ function details(stop){
     desk:['Read the notice','Please take a seat in the waiting area.'],
     tea:['Open the tea tin','The sweet scent of cardamom fills the kitchen.'],
     ...(stop.id==='misal'?{
-      'espresso-steam':['Turn the idli steamer valve'],
+      'espresso-steam':['Turn the tea boiler valve'],
       cake:['Check the coffee filter','Hot filter coffee cools as it pours from a steel tumbler into a shallow dabara.'],
-      coffee:['Read the breakfast board','Soft idli and crisp medu vada with sambar and coconut chutney.'],
-      'luncheon-list':['Read the dosa menu','Masala dosa with turmeric potatoes, green chilli and curry leaves.'],
-      'window-work':['Look at the banana leaf','Small steel bowls of chutney and sambar sit beside a golden dosa.'],
+      coffee:['Read the breakfast board','Misal pav, vada pav, batata bhaji and hot chai.'],
+      'luncheon-list':['Read the misal menu','Misal pav, vada sample and a cold glass of masala taak.'],
+      'window-work':['Look at the banana leaf','A little extra tarri in a steel bowl, chopped onion, lime and two pieces of pav.'],
       'wall-seat':['Sit at the window table'],
       'stairs-up':['Climb to the dining room'],
-      'stairs-down':['Return to the tiffin counter']
+      'stairs-down':['Return to the misal counter']
     }:{})
   };
 }
@@ -128,10 +129,10 @@ function tiffinPlan(base){
 function tiffinSign(g,p,floor){
   const w=floor?65:76;
   g.save();g.translate(...p(.3,.15,41));g.transform(1,.5,0,1,0,0);
-  pix(g,0,-11,w,23,'#362322');pix(g,1,-10,w-2,20,'#dca95a');pix(g,2,-9,w-4,18,'#47302a');
+  pix(g,0,-11,w,23,'#362322');pix(g,1,-10,w-2,20,'#dca95a');pix(g,2,-9,w-4,18,'#a93722');
   g.textAlign='center';g.fillStyle='#fffaf0';g.font='bold 9px "Nirmala UI",sans-serif';
-  g.fillText('दक्षिण टिफिन्स',w/2,0,w-8);
-  g.font='bold 6px Arial,sans-serif';g.fillText('DAKSHIN TIFFINS',w/2,7,w-8);
+  g.fillText('निसर्ग मिसळ',w/2,0,w-8);
+  g.font='bold 6px Arial,sans-serif';g.fillText('NISARG MISAL',w/2,7,w-8);
   for(let i=4;i<w-4;i+=6){
     pix(g,i,12,2,2,'#296145');pix(g,i+1,13,1,3,'#6a9147');pix(g,i+3,11,2,2,'#e9982c');
   }
@@ -140,7 +141,7 @@ function tiffinSign(g,p,floor){
   g.translate(...p(9.82,.15,36));g.transform(1,.5,0,1,0,0);
   pix(g,0,-12,35,24,'#c89655');pix(g,1,-11,33,22,'#204b3d');
   g.fillStyle='#fff3c9';g.textAlign='center';g.font='bold 5px Arial,sans-serif';
-  for(const [i,dish] of ['IDLI','MEDU VADA','DOSA'].entries())g.fillText(dish,17,i*7-5,29);
+  for(const [i,dish] of ['MISAL PAV','VADA PAV','CHAI'].entries())g.fillText(dish,17,i*7-5,29);
 }
 
 function tiffinItem(g,p,item,steam,time){
@@ -167,21 +168,19 @@ function tiffinItem(g,p,item,steam,time){
     rect(u-r+2,v-h,2,h-1,'#e4e6d6');rect(u+1,v-h,r-2,h-1,'#74858a');
     rect(u-r-1,v-h,2*r+3,1,'#dbe2d7');rect(u-r+1,v-h-1,2*r-1,1,'#56656b');
   }
-  function plate(u,v,dosa){
+  function plate(u,v,misal){
     rect(u-10,v-2,21,5,'#284d2d');rect(u-9,v-4,19,7,'#639943');rect(u-8,v,18,1,'#a3bb56');
     for(const [off,color] of [[-6,'#bd5326'],[1,'#fff6cb']]){
       steel(u+off,v-2,3,3);rect(u+off-2,v-6,5,1,color);
     }
-    if(dosa){
-      rect(u-8,v,16,3,'#a45624');rect(u-8,v-1,15,3,'#f7b440');rect(u-7,v-1,12,1,'#ffe6a2');
-      rect(u+6,v,2,2,'#834128');rect(u-4,v,1,1,'#b9762c');
-    }else{
-      for(const off of [-7,-2,3]){
-        const vada=off===3;
-        rect(u+off,v,5,2,vada?'#b86622':'#d9c9a6');rect(u+off,v-1,5,2,vada?'#f4a12a':'#fffade');
-        rect(u+off+1,v-2,3,1,vada?'#ffca61':'#fffef3');
-        if(vada)rect(u+off+2,v-1,1,1,'#733820');
-      }
+    if(misal){
+      steel(u-4,v+3,5,4);rect(u-8,v-2,9,2,'#b53b1e');
+      for(const i of [-7,-5,-2])rect(u+i,v-3,2,2,i===-5?'#88a731':'#ffbe4b');
+    }
+    for(const off of misal?[2,6]:[-7,1]){
+      rect(u+off,v,4,3,'#d68c49');rect(u+off,v-1,4,2,'#ffe0a0');
+      rect(u+off+1,v-2,3,1,'#faac48');
+      if(!misal)rect(u+off-1,v,6,1,'#a75626');
     }
   }
   const at=f=>p(x+w*f,y+d*.5,z+1);
@@ -515,15 +514,9 @@ export function enterRoom(stop,street,map,context={}){
       step+=moved*4.5;left-=stride;moving=true;
     }
   }
-  function tap(x,y){
-    if(parking?.driving)return;
-    if(looking){
-      if(x>.38&&x<.62)looking=false;
-      else bearing=(bearing+(x>.5?1:7))%8;
-      return;
-    }
-    if(!view)return;
-    const {w,h,ox,oy}=view,u=x*w,v=y*h;
+  function featureAt(x,y){
+    if(!view||looking||parking?.driving)return;
+    const {w,h}=view,u=x*w,v=y*h;
     const hit=hits.findLast(e=>e.id&&paintedAt(e.image,u-e.left,v-e.top));
     let f=features.find(a=>a.id===hit?.id);
     if(!f&&scene.tiffin){
@@ -535,6 +528,18 @@ export function enterRoom(stop,street,map,context={}){
         }
       }
     }
+    return f;
+  }
+  function tap(x,y){
+    if(parking?.driving)return;
+    if(looking){
+      if(x>.38&&x<.62)looking=false;
+      else bearing=(bearing+(x>.5?1:7))%8;
+      return;
+    }
+    if(!view)return;
+    const {w,h,ox,oy}=view,u=x*w,v=y*h;
+    const f=featureAt(x,y);
     let goal=f?[f.x,f.y]:[(u-ox)/32+(v-oy)/16,(v-oy)/16-(u-ox)/32];
     if(!f&&scene.plan?.garage){
       // Solve y = flatY + rampHeight(y) / 16 for the sloped pointer target.
@@ -612,15 +617,7 @@ export function enterRoom(stop,street,map,context={}){
       const [x,y]=feet(peer);
       layers.push({depth:peer.x+peer.y+.02,draw:c=>drawPerson(c,[x,y],{...peer,id:undefined,kind:'player',outfit,t:state.t,reduced:state.reduced})});
       if(!state.photo&&!state.selfie&&state.network?.alias&&x>=0&&x<w){
-        const text=peer.name||state.network.alias(peer.id);
-        let top=Math.round(y-49);
-        let left=Math.round(x);
-        // A friend in front of the player should not cover the player's face.
-        if(Math.abs(self[0]-x)<40&&top<self[1]&&top+12>self[1]-37){
-          left=Math.round(self[0]+(self[0]>w-82?-46:46));
-        }
-        while(names.some(n=>Math.abs(n.left-left)<72&&Math.abs(n.top-top)<13))top-=13;
-        names.push({x:Math.round(x),left,top,text});
+        names.push({x,y,text:peer.name||state.network.alias(peer.id)});
       }
     }
     if(!state.selfie&&!parking?.driving)layers.push({depth:seat?.seatDepth??actor.x+actor.y+.03,draw:c=>drawPerson(c,self,{
@@ -644,25 +641,20 @@ export function enterRoom(stop,street,map,context={}){
       else if(amar)terraceLights(g,point,power('roof-lights'));
       roofWeather(g,state);
     }
-    if(names.length){
-      g.save();g.font='bold 7px sans-serif';g.textAlign='center';
-      for(const {x,left,top,text} of names){
-        const span=Math.ceil(g.measureText(text).width*.5)+4;
-        const u=Math.max(span,Math.min(w-span,left));
-        if(u!==x)line(g,[u,top+10],[x,top+15],'#acf0cb99');
-        pix(g,u-span,top,2*span,12,'#0d3036ee');
-        g.fillStyle='#acf0cb';g.fillText(text,u,top+9);
-      }
-      g.restore();
-    }
+    drawNames(g,names,self,w,h);
   }
   return {get name(){return title();},get prompt(){return prompt();},get floor(){return floor;},
+    get atExit(){return !parking?.driving&&!looking&&!seat&&current()?.action==='exit';},
     get outdoors(){return !!scene.areas[0].openAir;},
+    get parking(){return !!parking?.driving;},
+    canWalk:allowed,
+    correct(x,y){if(!seat&&!parking?.driving&&allowed(x,y)){actor.x=x;actor.y=y;}},
     get player(){if(parking?.driving)return parking.actor;
       return {x:seat?.seat[0]??actor.x,y:seat?.seat[1]??actor.y,fx:seat?.seatFacing?.[0]??actor.fx,
       fy:seat?.seatFacing?.[1]??actor.fy,step,moving,seated:!!seat};},
     get exitDoor(){return exitDoor;},entry,dispose:screening?.stop,
     floors:plans.length,destinations,tick,tap,draw,nextFloor,goTo,walkTo,takeStairs,
+    describe:(x,y)=>looking?(x>.38&&x<.62?'Back to terrace':x>.5?'Look right':'Look left'):actionLabel(featureAt(x,y)),
     guide:menu&&officeVisits[stop.id]?guide:null,
     interact(){const result=interact();if(office)save();return result;}};
 }

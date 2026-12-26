@@ -96,7 +96,7 @@ export function eastBlock(c,p,s,add,visible,panel,sprite){
     r(-1,-49,2,49,'#4d4945');r(-11,-52,22,13,'#f9f1dc');
     label(g,'TOY',0,-49,16,6,'#dd4d26');label(g,'HOUSE',0,-43,21,6,'#3488a1');
     r(-11,-37,22,12,'#fbedd2');r(-10,-28,20,2,'#c83f20');
-    label(g,'DAKSHIN',0,-34,20,5,'#412e2a');label(g,'TIFFINS',0,-30,19,4,'#5d3228');
+    label(g,'NISARG',0,-34,20,5,'#412e2a');label(g,'MISAL',0,-30,19,4,'#5d3228');
   },.83,.56);
   person(158.2,128.4,'server',4);person(160.5,127,'student',3,-1);
   panel(166.5,129.4,12,menu,.8,.55);

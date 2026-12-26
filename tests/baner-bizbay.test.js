@@ -24,7 +24,7 @@ test('east elevations retain the order and levels of west lane tenants by day an
     assert.ok(e.labels.get('GARGI INN').y<e.labels.get('MystyQ').y);
     assert.ok(e.labels.get('MystyQ').y<e.labels.get('Equitas').y);
     assert.equal(b.labels.has('Bank of Baroda'),false);
-    for(const [up,down] of [['ANURA','CSB Bank'],["mother's kitchen",'CANARA BANK'],['SMALL WONDER','La Chérie']]){
+    for(const [up,down] of [['ANURA','CSB Bank'],["MARATHI BANA",'CANARA BANK'],['SMALL WONDER','La Chérie']]){
       assert.ok(b.labels.get(up).y<b.labels.get(down).y);
       assert.ok(Math.abs(b.labels.get(up).x-b.labels.get(down).x)<8);
     }

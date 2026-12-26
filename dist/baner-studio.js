@@ -86,8 +86,7 @@ export function createStudio(game){
     }
   }
   function openFilm(back){
-    sheet('Film studio','handset app');
-    button('‹ Apps',back);
+    sheet('Film studio','handset app',back);
     el('h3','Pune on film');
     if(clip)button('Download last clip',()=>download(clip.blob,clip.name),body,'gold');
     if(game.getRoom()||s.metro||s.passenger||s.bus||game.racing()){

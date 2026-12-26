@@ -46,6 +46,13 @@ test('Park Grandeur runs north to south opposite the east return of Panchshil',(
   assert.equal(storeName(1013273698,4,.32,.32),'Panchshil Business Park West');
 });
 
+test('One West has an office lobby and two separate first-floor venues',()=>{
+  assert.equal(building(1389359453).height,13*3.25);
+  assert.equal(storeName(1389359453,0,.45,.95),'One West');
+  assert.equal(storeName(1389359453,0,.61,.86),'EatSure Food Court');
+  assert.equal(storeName(1389359453,0,.84,.86),'We Idliwale Barroom');
+});
+
 test('each new pin selects the right bay, clear of obstacles and connected on foot and by cab',()=>{
   const cab=createCabRoutes(map,paths),origin=stops.find(p=>p.id==='amar').approach;
   const occupied=northObstacles();

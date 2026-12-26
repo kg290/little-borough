@@ -1,10 +1,13 @@
-import {iso,unproject,bounds,district,indexWorld,nearby,facadeHeight} from './baner-world.js';
+import {iso,unproject,bounds,district,indexWorld,nearby,facadeHeight,exterior} from './baner-world.js';
 import {animateBuilding,paintAtmosphere,stormLight,paintRailLights,wetMotion} from './baner-atmosphere.js';
 import {isRide,paintDrive} from './baner-driving.js';
 import {paintBus} from './baner-bus.js';
 import {drawGround} from './baner-roads.js';
 import {drawBuilding} from './baner-buildings.js';
+import {storeName} from './baner-street-walls.js';
+import {onBoard} from './baner-core-boards.js';
 import {markGates} from './baner-carriage.js';
+import {drawNames} from './baner-nameplates.js';
 import {streets,playerSprite,busStops,gardens} from './baner-life.js';
 import {taxiFrame} from './baner-trip.js';
 import {paintCab} from './baner-taxi-art.js';
@@ -92,6 +95,19 @@ function compare(a,b){
   if(ay[1]<by[0])return -1;
   if(by[1]<ay[0])return 1;
   return a.y-b.y;
+}
+// Invert the shear used by paintFace. Only the frontmost directed edge
+// under this column can receive a tap. Roof taps stay with the building.
+export function overviewStorefront({b,poly,height},x,y){
+  const p=exterior(poly);
+  let edge,u,base=-Infinity;
+  for(let i=0;i<p.length;i++){
+    const [a,c]=p[i],[z,d]=p[(i+1)%p.length];
+    if(x<a||x>=z)continue;
+    const t=(x-a)/(z-a),ground=c+t*(d-c);
+    if(ground>base){edge=i;u=t;base=ground;}
+  }
+  if(y>=base-height&&y<base)return storeName(b.id,edge,u,1-(base-y)/height);
 }
 function occludes(d,[u,v]){
   if(u<d.left||u>d.right)return false;
@@ -224,11 +240,14 @@ export function cityRenderer(canvas,map){
       atlas=nearby(grid,box(-ox,-oy,w,h+550,20));
     }
     s.screen=[pu+ox,pv+oy];
+    const friends=(s.peers||[]).filter(q=>!q.room&&!q.passenger&&!q.offline&&!q.transit&&visible(q.x,q.y,40));
+    s.playerScreens=[s.screen,...friends.map(q=>point(q.x,q.y))];
     const layers=[],decks=[];
     function add(x,y,draw,world,fade=1,order){
       const [u,v]=iso(x,y);layers.push({y:order?iso(...order)[1]:v,left:u,right:u,fade,draw});
     }
     add.panel=(x,y,style,paint)=>add(x,y,()=>panel(x,y,style,paint),true);
+    add.sign=sign=>rows.push({sign});
     for(let i=Math.floor(-ox/CHUNK);i*CHUNK+ox<w;i++){
       for(let j=Math.floor(-oy/CHUNK);j*CHUNK+oy<h;j++){
         const img=tile(i,j),x=ox+i*CHUNK,y=oy+j*CHUNK;
@@ -243,7 +262,7 @@ export function cityRenderer(canvas,map){
     // Follow both ends of the vehicle past building corners. Testing the
     // centre column alone left the bonnet hidden at narrow entrances.
     const reach=s.bus?.coach?5.4:s.mode==='car'||s.taxi?2.25:s.drive?1.1:0;
-    const sight=[[pu,pv]];
+    const sight=[[pu,pv],...friends.map(q=>iso(q.x,q.y))];
     if(reach){
       for(const d of [-reach,reach])sight.push(iso(p.x+p.fx*d,p.y+p.fy*d,rise));
     }
@@ -254,8 +273,9 @@ export function cityRenderer(canvas,map){
       if(b.kind!=='train_station')shadow(c,d,b.height,s.time,s.night,s.rain);
       if(d.right+ox< -35||d.left+ox>w+35)continue;
       const display=show&&bays.some(bay=>occludes(d,bay));
-      const behind=display||sight.some(pt=>occludes(d,pt));
-      const focus=behind&&!display&&cutaways.has(b.id)?[pu,pv-9]:null;
+      const blocked=!display&&sight.find(pt=>occludes(d,pt));
+      const behind=display||!!blocked;
+      const focus=blocked&&cutaways.has(b.id)?[blocked[0],blocked[1]-9]:null;
       const opacity=display?.08:(behind&&!focus)?.16:1;
       layers.push({...d,b,opacity,focus,draw:()=>{
         c.globalAlpha=opacity;structure(b,d,n,s,focus);
@@ -278,7 +298,7 @@ export function cityRenderer(canvas,map){
     }
     if(s.route.length&&!s.photo){
       const pts=[s.screen,...s.route.map(([x,y])=>point(x,y))];
-      line(c,pts,'#234642ba',5);line(c,pts,'#ffcc62',2.5);
+      line(c,pts,'#302034c9',5);line(c,pts,'#ffcd6a',2.5);
       const [x,y]=pts.at(-1);
       c.strokeStyle='#ffe7a3';c.lineWidth=2;c.beginPath();c.ellipse(x,y,10,5,0,0,7);c.stroke();
     }
@@ -331,12 +351,13 @@ export function cityRenderer(canvas,map){
       rail.globalCompositeOperation='destination-out';
       // A full-width gap around a crossing reveals the road below, so a
       // waiting rider and the adjacent traffic don't appear to use the tracks.
-      const [x,y]=s.screen;
-      const radius=s.bus?.coach?121:s.drive?105:93;
-      const fade=rail.createRadialGradient(x,y-10,0,x,y-10,radius);
-      fade.addColorStop(0,'#000');fade.addColorStop(.39,'#000');
-      fade.addColorStop(.69,'#0009');fade.addColorStop(1,'#0000');
-      rail.fillStyle=fade;rail.fillRect(x-radius,y-10-radius,radius*2,radius*2);
+      for(const [x,y] of s.playerScreens){
+        const radius=s.bus?.coach?121:s.drive?105:93;
+        const fade=rail.createRadialGradient(x,y-10,0,x,y-10,radius);
+        fade.addColorStop(0,'#000');fade.addColorStop(.39,'#000');
+        fade.addColorStop(.69,'#0009');fade.addColorStop(1,'#0000');
+        rail.fillStyle=fade;rail.fillRect(x-radius,y-10-radius,radius*2,radius*2);
+      }
       rail.restore();
       c.drawImage(overpass,0,0);
       foreground.forEach(paint);
@@ -346,26 +367,41 @@ export function cityRenderer(canvas,map){
       const focus=ride?.near?ride.person||ride:ride?.occupied?ride:p;
       const [x,y]=playerPoint(focus.x,focus.y);
       const v=y-(s.mode==='walk'?38:43)+(s.reduced?0:Math.round(Math.sin(s.t*3)*1.5));
-      c.fillStyle='#263835';c.beginPath();c.moveTo(x-7,v);c.lineTo(x+7,v);c.lineTo(x,v+8);c.fill();
+      c.fillStyle='#2c2035';c.beginPath();c.moveTo(x-7,v);c.lineTo(x+7,v);c.lineTo(x,v+8);c.fill();
       c.fillStyle='#ffd169';c.beginPath();c.moveTo(x-5,v+1);c.lineTo(x+5,v+1);c.lineTo(x,v+6);c.fill();
       for(const stop of s.stops){
         const [u,v]=point(...stop.approach);
         if(Math.hypot(u-x,v-y)<36||u<0||u>w||v<0||v>h)continue;
-        c.fillStyle='#192f34';c.beginPath();c.ellipse(u,v,8,4,0,0,7);c.fill();
-        c.fillStyle=s.visits.includes(stop.id)?'#a7dac3':'#ffc95f';
+        c.fillStyle='#2c2035';c.beginPath();c.ellipse(u,v,8,4,0,0,7);c.fill();
+        c.fillStyle=s.visits.includes(stop.id)?'#e57b63':'#ffcd6a';
         c.beginPath();c.ellipse(u,v,6,3,0,0,7);c.fill();
       }
     }
     markGates(c,point,s);
+    if(!s.photo&&s.network?.labels?.length)drawNames(c,s.network.labels,s.screen,w,h);
   }
-  function buildingAt(x,y){
+  function hit(x,y){
     const u=x*w-ox,v=y*h-oy;
     for(let i=rows.length-1;i>=0;i--){
-      const d=rows[i];if(d.opacity<.5||u<d.left||u>d.right)continue;
+      const d=rows[i];
+      if(d.sign){
+        if(onBoard(d.sign,x*w,y*h))return d;
+        continue;
+      }
+      if(d.opacity<.5||u<d.left||u>d.right)continue;
       if(d.focus&&Math.hypot(u-d.focus[0],v-d.focus[1])<opening+feather*.46)continue;
       const [lo,hi]=span(d.poly,u);
-      if(v>=lo-d.height&&v<=hi)return d.b;
+      if(v>=lo-d.height&&v<=hi)return d;
     }
   }
-  return {draw,grid,screen,buildingAt,snap(){fx=null;}};
+  return {
+    draw,grid,screen,
+    signAt:(x,y)=>hit(x,y)?.sign?.id,
+    buildingAt:(x,y)=>hit(x,y)?.b,
+    storefront(x,y){
+      const row=hit(x,y);
+      if(row?.b)return overviewStorefront(row,x*w-ox,y*h-oy);
+    },
+    snap(){fx=null;}
+  };
 }

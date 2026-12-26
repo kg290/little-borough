@@ -213,14 +213,38 @@ export function emirusFacade(g,w,h,m,b,front){
   }
   label('YANA',126,267,18.5,6.5,red,'Georgia,serif');
   label('याना',126,273,15,3.4,red,'Georgia,serif');
-  function doors(x,y,a){
+  // The right-hand half of the light box is a sizzling platter pictogram.
+  r(139,260,20,14,'#331e20');
+  for(let i=0;i<3;i++){
+    r(142+i,269+i,14-2*i,1,lit?'#ff984f':'#d26036');
+    for(let j=0;j<6;j++)r(144+i*4+Math.sin(j*1.2+i),262+j,1.2,1,white);
+  }
+  r(145,272,8,.8,gold);r(141,268,16,1,white);
+  for(const x of [115,160])r(x,258,.6,18,'#bd8d5d');
+  function doors(x,y,a,trim,pane){
     r(x,y,a,314-y,deep);
     for(const u of [x+1,x+a/2+.5]){
-      r(u,y+1,a/2-1.5,312-y,lit?'#584233':'#39444b');
-      r(u,y+1,a/2-1.5,6,lit?'#916444':'#53656e');
+      const span=a/2-1.5;
+      r(u,y+1,span,312-y,lit?'#844128':pane);
+      r(u,y+1,span,5,lit?'#bc7946':'#53656e');
+      r(u+1,y+1,span-2,.7,lit?white:gold);
+      r(u,305,span,7,lit?'#62402c':'#3c302b');
+      r(u+.5,305,span-1,1,trim);
+      r(u+1,306,span-2,4,'#1b223055');
+      for(const f of [.2,.7])r(u+f*span,306,.7,5,trim);
       r(u+.5,y+1,1,310-y,'#adcfd844');
+      for(let k=0;k<4;k++)r(u+span-1.3-k,y+4+k,1,2,'#e8eac238');
+      r(u,312,span,1,trim);
     }
-    for(const u of [x+a/2-1.8,x+a/2+1])r(u,302,1,5,gold);
+    for(const u of [x+a/2-1.8,x+a/2+.9])r(u,302,.95,5,gold);
+    r(x-.6,313,a+1.2,.8,lit?'#c5ac84':'#b4a999');
+  }
+  function planter(x,y){
+    r(x-3.5,y-1,7,1,ink);r(x-2.5,y-4,5,4,'#97503a');r(x-3,y-5,6,1,'#dc8758');
+    for(let i=0;i<6;i++){
+      const u=x+Math.sin(i*1.2)*2.4,v=y-6-i*.75;
+      r(u-.8,v,2,2,'#30462e');r(u,v-1,1.5,2.6,i%2?'#6f9346':'#98a455');
+    }
   }
   // Irani Cafe. Pendant lights, a checkerboard dado and teal patio rail.
   r(0,282,88,31,'#173331');r(1,291,86,20,'#312524');
@@ -232,7 +256,7 @@ export function emirusFacade(g,w,h,m,b,front){
     for(let j=0;j<4;j++)r(x+1+j*2,299+j%2,1,3-j%2,j%2?'#9c5841':'#d6b68c');
     for(let j=0;j<5;j++)r(x+2*j,306+j%2*2,2,2,ivory);
   }
-  doors(35,293,17);
+  doors(35,293,17,'#a27c53','#415854');
   r(0,282,88,10,'#092422');r(0,282,88,.6,gold);r(0,291,88,.7,gold);
   label('इराणी कॅफे',20,287,36,7.2);
   const star=[1,2,7,5,3,5];
@@ -244,6 +268,12 @@ export function emirusFacade(g,w,h,m,b,front){
     r(x,y,3.5,.5,'#c9b188');r(x+.5,y,2.5,1,i%2?red:ivory);r(x+1,y+1,1.5,1,i%2?red:ivory);
   }
   for(const x of [0,53]){
+    // Marble-topped café tables, bentwood chairs and tiny chai glasses.
+    for(const t of [x+4,x+15,x+26]){
+      r(t+.6,303,2,6,'#81503a');r(t+6.7,303,2,6,'#9a5c39');
+      r(t+4,305,1,5,ink);r(t+1,304,7,1.25,ivory);
+      r(t+3,302,1.5,2,gold);r(t+5.6,302.8,1,1.2,white);
+    }
     r(x,309,35,5,'#185451');r(x,305,35,1,'#55a39b');
     for(let u=x;u<x+35;u+=3)r(u,306,1,7,'#317d75');
     r(x,312,35,1,'#398b7b');
@@ -251,7 +281,14 @@ export function emirusFacade(g,w,h,m,b,front){
   // Baokin's double sign, red lanterns and white edged light box.
   r(88,282,51,32,'#712129');r(89,283,49,8,white);
   r(90,284,47,6,red);label('BAOKIN',113.5,287,40,7.4);
-  r(90,292,47,21,deep);doors(106,297,15);
+  r(90,292,47,21,deep);doors(106,297,15,'#9b4b39','#4f332e');
+  for(const x of [100.6,122]){
+    r(x,293,4.4,19,'#702822');r(x+.4,293,3.6,18,'#431e20');
+    for(let i=0;i<4;i++){
+      const y=294+4.3*i;
+      r(x+.6,y,3.4,.6,gold);r(x+2,y,.62,2.3,gold);r(x+1.5,y+2,2.6,.7,gold);
+    }
+  }
   for(const x of [94,128]){
     r(x-3,292,9,20,lit?'#73402e':'#3c4851');
     r(x+1,292,.6,3,ink);r(x-1,295,5,6,red);r(x-2,296,7,4,red);
@@ -260,11 +297,17 @@ export function emirusFacade(g,w,h,m,b,front){
   }
   label('BAOKIN',113.5,295,25,5,red);
   r(139,282,30,32,'#22252a');
-  doors(143,293,22);r(140,285,28,6,'#b52925');
+  doors(143,293,22,'#af7954','#664438');r(140,285,28,6,'#b52925');
   label('SIZZLERS & WOK',154,288,26,4.8);
+  for(const x of [140.5,166.5]){
+    r(x,293,1.1,14,gold);
+    r(x-1,297,3,4,'#8a4c31');r(x-.5,297.5,2,2.5,lit?white:'#ecaf5b');
+  }
+  r(143,292,22,.64,lit?white:gold);
+  planter(141.8,314);planter(166.8,314);
   // C2 lobby in charcoal stone, then the champagne-coloured 1BHK arch.
   r(169,282,35,32,'#38393a');r(171,282,31,32,deep);
-  doors(178,293,17);label('C2',174,287,5,4,gold);
+  doors(178,293,17,'#607178','#455c63');label('C2',174,287,5,4,gold);
   label('EMIRUS',188,288,20,4.6,gold,'Georgia,serif');
   for(const x of [173,199]){
     r(x,293,1,19,'#8d744b');r(x-.5,298,2,4,lit?white:gold);
@@ -275,15 +318,22 @@ export function emirusFacade(g,w,h,m,b,front){
   }
   for(let i=0;i<12;i++){
     const a=Math.sqrt(144-(11.5-i)**2);
-    r(249-a,284+i,2*a,30-i,ink);r(250-a,285+i,2*a-2,29-i,deep);
+    r(249-a,284+i,2*a,30-i,'#654433');r(250-a,285+i,2*a-2,29-i,lit?'#aa734b':'#483429');
+    if(i%2===1)for(const x of [249.3-a,248.8+a])r(x,284+i,.86,.84,lit?white:gold);
   }
-  doors(240,294,18);
+  for(let i=0;i<11;i++){
+    const x=242+i*1.4,y=290-Math.sin(i*Math.PI/10)*4;
+    r(x,y,.7,294-y,i%2?'#79543c':gold);
+  }
+  r(239,293,20,.68,lit?white:'#bc9c63');
+  doors(240,294,18,'#ad8159','#493127');
   for(const x of [234,263]){
     r(x,295,1.5,6,'#685040');r(x+.25,296,1,4,lit?white:gold);
   }
   label('1',221,292,17,19,'#af1e20','Arial,sans-serif');
   label('BHK',221,303,24,10,ink,'Arial,sans-serif');
   label('SUPERBAR',221,309,25,3.5,ink);
+  planter(236,314);planter(263,314);
   r(0,314,273,1,'#716868');
   if(lit)for(const x of [5,28,60,80,93,133,154,186,215,231,266]){
     r(x-5,292,10,9,'#ffd48013');r(x-3,292,6,5,'#ffd48028');r(x-1,292,2,1,white);

@@ -24,6 +24,7 @@ import {laneWalls,laneGround} from './baner-sumati-lane.js';
 import {courtWalls,courtGround} from './baner-court.js';
 import {blockWalls,blockGround} from './baner-blocks.js';
 import {rearWalls,rearFixtures} from './baner-rear.js';
+import {counterFixtures,counterGround} from './baner-core-boards.js';
 
 import {amarGround,front,west,westSlope,parkingRows,scooterRows,autoRows} from './baner-amar.js';
 export {west};
@@ -53,7 +54,7 @@ function wallHull([[x,y],[u,v],kind]){
 export const neighbourhoodBarriers=[...orchidWalls,...laneFourWalls,...emirusWalls,...serenadeWalls,
   ...rajyogWalls,...westernWalls,...naiduWalls,...vinayakWalls,...courtEdges,...depotWalls,...veerbhadraWalls]
   .map(wallHull).concat(orchidFixtures,laneFourFixtures,depotFixtures,veerbhadraFixtures,
-  emirusFixtures,serenadeFixtures,rajyogFixtures,westernFixtures,naiduFixtures,vinayakFixtures,courtFixtures);
+  emirusFixtures,serenadeFixtures,rajyogFixtures,westernFixtures,naiduFixtures,vinayakFixtures,courtFixtures,counterFixtures);
 export const perimeter=[...walls,...westWalls,...eastWalls,...plazaWalls,...diningWalls,...laneWalls,
   ...courtWalls,...blockWalls,...rearWalls].map(wallHull).concat(rearFixtures,neighbourhoodBarriers);
 const frac=i=>{const v=Math.sin(i*124.71)*8917;return v-Math.floor(v);};
@@ -111,11 +112,12 @@ export function forecourtGround(c,p,view,roads){
   depotGround(view,brush);
   veerbhadraGround(view,brush);
   emirusGround(view,brush);
-  if(view.left>680||view.right< -325||view.top>255||view.bottom< -218)return;
+  counterGround(view,brush);
+  if(view.left>680||view.right< -325||view.top>255||view.bottom< -301)return;
   westGround(view,path,slab);
   eastGround(view,path,slab);
   plazaGround(view,path,slab);
-  diningGround(view,path,slab);
+  diningGround(view,brush,roads);
   laneGround(view,path,slab);
   courtGround(view,path,slab);
   serenadeGround(view,brush);
@@ -148,23 +150,56 @@ function sign(c,x,y,n){
 
 function booth(c,p,n,x,y,side){
   const at=(u,v,z)=>side?p(x+v,y+u,z):p(x+u,y+.39*u-v,z);
-  const faceAt=(u,a,v,b,z,t,ink)=>face(c,[at(u,a,z),at(v,b,z),at(v,b,t),at(u,a,t)],ink);
-  for(const [u,a,v,b] of [[0,0,2.9,0],[0,0,0,2.4],[2.9,0,2.9,2.4]]){
-    faceAt(u,a,v,b,0,2.68,n?'#474654':'#a7a9a7');
-    faceAt(u,a,v,b,1,2.48,n?'#c39c6c':'#293e47');
-    faceAt(u,a,v,b,1.9,2.35,n?'#f6d690':'#526774');
-    for(const f of [0,.52,1]){
-      const l=u+(v-u)*f,r=a+(b-a)*f;
-      stroke(c,at(l,r,1),at(l,r,2.45),'#30383a',1.25);
-    }
-  }
+  const walls=[[0,0],[2.9,0],[2.9,2.4],[0,2.4]];
   const lid=[[-.28,-.25],[3.15,-.25],[3.15,2.7],[-.28,2.7]];
-  face(c,lid.map(q=>at(...q,2.92)),n?'#787779':'#ebe2ce');
-  for(let i=0;i<4;i++)faceAt(...lid[i],...lid[(i+1)%4],2.49,2.92,n?'#888178':'#ded6c5');
-  const [u,v]=at(1.45,-.28,2.62),k=at(1,0,0)[1]-at(1,0,1)[1];
-  if(k>3){
-    c.textAlign='center';c.font='bold '+Math.max(3,Math.round(.37*k))+'px sans-serif';
-    c.fillStyle='#372729';c.fillText(side?'GATE · 3':'GATE · 2',u,v,2.28*k);
+  const frame=n?'#272936':'#354555',light=n?'#fff4b8':'#e8dab9';
+  for(let i=0;i<4;i++){
+    const [x1,y1]=walls[i],[x2,y2]=walls[(i+1)%4];
+    const pt=(t,z)=>at(x1+t*(x2-x1),y1+t*(y2-y1),z);
+    const w=pt(1,0)[0]-pt(0,0)[0];
+    // The local axes run clockwise in both projections. Only paint the
+    // two faces looking at the camera, including the back on the way out.
+    if(w<.5)continue;
+    const box=(a,b,z,h,ink)=>face(c,[pt(a,z),pt(b,z),pt(b,h),pt(a,h)],ink);
+    box(0,1,0,2.55,frame);
+    box(.03,.97,.15,.92,n?'#69646b':i%2?'#a19688':'#d8cbb7');
+    box(.04,.96,1.08,2.4,n?'#b47b51':'#31414b');
+    box(.04,.96,1.8,2.36,n?'#f7cb86':'#547381');
+    if(w<5)continue;
+    box(.13,.79,2.17,2.23,light);
+    box(.08,.31,1.1,2.39,'#c0d9e52b');
+    if(i%2){
+      // Side door, kick plate and a narrow silver pull.
+      box(.49,.96,.04,1.04,frame);
+      box(.54,.92,.12,1.06,n?'#86614d':'#31414b');
+      box(.58,.61,.84,1.27,light);
+    }else{
+      // Visitor ledger, monitor and a paper notice under the sliding pane.
+      box(.12,.36,1.13,1.53,'#202832');
+      box(.14,.34,1.18,1.47,n?'#83bdcb':'#416871');
+      box(.56,.9,1.08,1.16,'#b57544');
+      box(.6,.79,1.16,1.24,light);
+      box(.1,.32,.28,.78,light);
+      for(const z of [.39,.51,.64])box(.14,.29,z,z+.05,'#884f3b');
+    }
+    box(.47,.51,1.02,2.42,frame);
+    stroke(c,pt(0,1),pt(1,1),n?'#c5966c':'#908673');
+    stroke(c,pt(0,0),pt(0,2.48),frame);
+  }
+  // A narrow overhang leaves the numbers legible from the pavement.
+  face(c,lid.map(q=>at(...q,3.12)),n?'#756d67':'#ddd6c7');
+  for(let i=0;i<4;i++){
+    const a=lid[i],b=lid[(i+1)%4],left=at(...a,3.12),right=at(...b,3.12);
+    const w=right[0]-left[0];
+    if(w<.5)continue;
+    face(c,[left,right,at(...b,2.46),at(...a,2.46)],i%2?frame:'#183945');
+    stroke(c,left,right,light);
+    stroke(c,at(...a,2.49),at(...b,2.49),n?'#ffcd71':'#d09b49');
+    if(i%2||w<18)continue;
+    const middle=mix(a,b,.5),[u,v]=at(...middle,2.59),k=v-at(...middle,3.59)[1];
+    if(k<6)continue;
+    c.textAlign='center';c.font='bold '+Math.round(.48*k)+'px sans-serif';
+    c.fillStyle='#ffe6ac';c.fillText(side?'GATE · 3':'GATE · 2',u,v,w*.75);
   }
 }
 
@@ -199,6 +234,7 @@ function canopy(c,p,prop,n){
 export function forecourt(c,p,s,add,visible,person){
   if(!visible(0,21,585))return;
   const n=s.night>.45,[px,py]=s.screen;
+  const players=s.playerScreens||[s.screen];
   junction(c,p,s,add);
   for(const x of [-1,5,11])add.light?.(x,6+x*.16,5.5,'#ffe2a7',.62);
   add.light?.(-19,17,3.7,'#ffbf6e',.5);
@@ -208,7 +244,7 @@ export function forecourt(c,p,s,add,visible,person){
     if(!add.vehicle&&!visible(x,y,Math.max(width,height)+12))return;
     const [u,v]=p(x,y);
     add(x,y,()=>{
-      if(!add.vehicle&&Math.abs(px-u)<width+6&&v>py-10&&v<py+height)c.globalAlpha=.25;
+      if(!add.vehicle&&players.some(([x,y])=>Math.abs(x-u)<width+6&&v>y-10&&v<y+height))c.globalAlpha=.25;
       render(Math.round(u),Math.round(v));
     },world);
   }
@@ -236,6 +272,7 @@ export function forecourt(c,p,s,add,visible,person){
     },(small?12:35*spread)*k,(small?14:kind==='cycad'?38:92)*k);
   }
   function wall(a,b,count,h=2.35,finish){
+    const screen=h>2.5&&add.vehicle?[p(...a),p(...b)]:null;
     for(let i=0;i<count;i++){
       const [x,y]=mix(a,b,i/count),[l,r]=mix(a,b,(i+1)/count);
       const A=p(x,y),B=p(l,r),C=p(l,r,h),D=p(x,y,h);
@@ -243,11 +280,32 @@ export function forecourt(c,p,s,add,visible,person){
       if(!add.vehicle)face(c,[A,B,[B[0]+8,B[1]-2],[A[0]+8,A[1]-2]],'#24252e55');
       prop((x+l)/2,(y+r)/2,()=>{
         if(finish)return finish(c,p,x,y,l,r,i,h,n);
-        face(c,[A,B,C,D],n?'#565864':side?'#92938f':i%2?'#bdbeba':'#b7bab9');
-        stroke(c,A,D,'#6d65589c');
-        stroke(c,A,B,'#776f65',2);
-        for(const z of [h/3,h*2/3])stroke(c,p(x,y,z),p(l,r,z),'#554d4b66',.7);
-        stroke(c,D,C,n?'#958d79':'#dedacc',1.3);
+        const unit=(A[1]-D[1])/h;
+        if(add.vehicle&&A[1]>py&&D[1]<py+unit*.5){
+          // Reveal the walking surface behind the near wall only.
+          const [left,right]=screen||[A,B];
+          const gap=Math.max(0,Math.abs(px-(left[0]+right[0])*.5)-Math.abs(left[0]-right[0])*.5);
+          c.globalAlpha*=Math.min(1,.35+.29*gap/unit);
+        }
+        const stone=n?'#565864':side?'#99948d':i%2?'#c6baaa':'#bcb3a7';
+        const trim=n?'#262d3a':'#524f4a',lip=n?'#a0967d':'#e5dcc9';
+        face(c,[A,B,C,D],stone);
+        stroke(c,A,D,'#615b50ab');
+        stroke(c,A,B,trim,2);
+        stroke(c,D,C,lip,1.3);
+        if(unit<3)return;
+        const pt=(t,z)=>p(x+(l-x)*t,y+(r-y)*t,z);
+        const band=(u,v,z,t,color)=>face(c,[pt(u,z),pt(v,z),pt(v,t),pt(u,t)],color);
+        for(const z of [.5,h-.33])stroke(c,pt(0,z),pt(1,z),'#61575170',.7);
+        band(0,1,.08,.28,'#312e3849');
+        band(0,1,h-.22,h-.16,trim);
+        if(h>2.5){
+          band(0,1,.76,h-.36,trim);
+          for(let t=.06;t<1;t+=.135)band(t,t+.075,.76,h-.36,n?'#786355':'#a58a6c');
+        }else if(i%3===0){
+          band(.1,.25,h-.83,h-.44,trim);
+          band(.12,.23,h-.78,h-.57,n?'#ffda8e':'#efdcaf');
+        }
       },Math.abs(B[0]-A[0])/2,18,true);
     }
   }
@@ -266,7 +324,7 @@ export function forecourt(c,p,s,add,visible,person){
   for(const [x,y,side] of [[-21.1,front(-21.1),false],[west(-46),-46,true]]){
     if(add.vehicle){
       const cx=x+(side?1.2:1.45),cy=y+(side?1.45:-.63);
-      const [u,v,d]=p(cx,cy,2.92),unit=p(cx,cy,1)[1]-p(cx,cy,2)[1];
+      const [u,v,d]=p(cx,cy,3.12),unit=p(cx,cy,1)[1]-p(cx,cy,2)[1];
       if(d<p(s.player.x,s.player.y)[2]&&Math.abs(u-px)<unit*2.25&&v<py+unit*.55)continue;
     }
     prop(x,y,()=>booth(c,p,n,x,y,side),side?22:26,side?32:34,true);

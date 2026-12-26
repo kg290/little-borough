@@ -2,7 +2,8 @@
 // its physical edge in both the isometric and street projections.
 const landmarks=new Map([
   [359809155,kohinoor],[359935319,imperio],[359719207,marathe],
-  [359567649,orchid],[359567713,orchid],[1389359455,naidu]
+  [359567649,orchid],[359567713,orchid],[1389359455,naidu],
+  [358553556965,modiSquare],[359719218,mindseed]
 ]);
 const dark='#202936',shade='#221c314d',recess='#18202f75',shine='#e2fbff63';
 const light='#fff0be',gold='#f6bc57';
@@ -62,7 +63,8 @@ function roll(k){
 
 export function paintLandmark(g,w,h,m,b,profile){
   const paint=landmarks.get(b.id);
-  if(!paint||!profile||profile.shops?.length)return false;
+  if(!paint||!profile)return false;
+  if(profile.shops?.length&&(paint!==modiSquare||profile.shops.some(p=>!['Maratha Samrat','Ellipsa Fitness Studio'].includes(p.name))))return false;
   const {main,span,edge,seed,door=.5}=profile;
   const W=Math.max(4,Math.round(span*10)),floors=Math.max(1,Math.min(22,profile.floors));
   const top=8,floor=paint===orchid?30:paint===kohinoor?37:33;
@@ -156,6 +158,120 @@ export function paintLandmark(g,w,h,m,b,profile){
     main,name:profile.name||'',W,H,top,floor,G,edge,cx:W*door,seed:wallSeed});
   r(0,0,1,H,ivory);r(W-1,0,1,H,shade);
   return true;
+}
+
+// Modi Square. The restaurant occupies level 1 (OSM node 12307314917).
+// The entrance is on the south return, across the corner from the longer
+// dining-room windows on Lane 4. Leave the service walls unbranded.
+function modiSquare({r,label,tone,pane,doors,plant,ac,ivory,pale,stone,slate,night,W,H,G,edge,seed}){
+  const street=edge===3,entry=edge===0;
+  const garnet=tone(0x83291e),timber=tone(0x683d2e),brass=night?'#efb661':'#d59047';
+  const window=night?'#c77c41':'#5b5850',lamp=night?'#ffedb4':'#ffd496';
+  const n=street?5:3,bay=(W-6)/n;
+  r(0,0,W,H,tone(0xd1bfa0));r(0,1,W,2,ivory);r(0,3,W,2,shade);
+  r(0,G-2,W,4,slate);r(0,G+1,W,1,pale);
+  if(!street&&!entry){
+    for(let j=0;j<2;j++)for(let i=0;i<n;i++){
+      const x=3+bay*i,y=9+j*37;
+      pane(x,y,bay-4,17,seed+i,2,true);
+      r(x-2,y-2,bay,2,pale);r(x-1,y+17,bay-1,2,stone);
+      if((i+edge+j)%3===0)ac(x+3,y+20);
+    }
+    r(0,H-4,W,4,slate);return;
+  }
+  // Rosewood arches, scalloped lamp shades and set tables, behind glazing.
+  r(2,5,W-4,G-5,timber);
+  for(let i=0;i<n;i++){
+    const x=3+i*bay,c=x+bay/2;
+    r(x,13,bay-1,25,dark);r(x+1,14,bay-3,22,window);
+    for(const side of [-1,1]){
+      const edge=side<0?x:x+bay-1;
+      for(const k of [0,1,2,3])r(edge+(side<0?0:k-4),14+k,4-k,1,timber);
+      r(c+side*bay*.32-1,29,3,8,timber);
+    }
+    r(c-1,14,1,6,dark);r(c-3,19,5,2,brass);r(c-4,21,7,2,lamp);
+    if(night)r(c-6,23,11,7,'#ff984c47');
+    r(c-5,30,10,2,ivory);r(c-1,32,2,6,timber);
+    r(c-2,28,4,2,brass);r(x+2,15,2,20,shine);
+    r(x+bay-3,14,2,24,timber);r(x+bay-2,14,1,24,brass);
+    r(x,35,bay,3,garnet);
+    if(i%2===0)plant(x+4,39);
+  }
+  r(0,3,W,12,garnet);r(0,3,W,1,brass);r(0,14,W,1,brass);
+  if(street){
+    label('मराठा सम्राट',3,9,W*.4,8,lamp);
+    r(W*.44,6,1,6,brass);
+    label('Maratha Samrat',W*.46,9,W*.52,8,lamp);
+  }else label('मराठा सम्राट',3,9,W-6,10,lamp);
+  r(0,G,W,2,ivory);r(0,G+2,W,3,recess);
+  if(street){
+    // The open stilt bays have stop blocks and painted hazard stripes.
+    r(0,G+4,W,39,dark);r(0,H-4,W,4,stone);
+    for(let i=0;i<4;i++){
+      const x=2+i*(W-4)/4,a=(W-4)/4;
+      r(x,G+5,a-2,5,slate);r(x+11,G+10,10,1,lamp);
+      r(x+4,G+15,a-7,22,tone(0x4c4b49));r(x+6,H-8,a-10,3,stone);
+      r(x,G+4,5,38,pale);r(x,G+28,5,14,dark);
+      for(let j=0;j<2;j++)r(x,G+30+5*j,5,2,brass);
+      if(i===1||i===2){
+        // Two wheelers tucked under the upper floor.
+        for(const u of [x+10,x+22]){
+          r(u,H-11,9,2,dark);r(u+3,H-12,3,8,dark);
+          r(u+1,H-16,7,8,i===1?slate:garnet);r(u+1,H-18,7,3,dark);
+          r(u+3,H-20,3,2,brass);r(u-1,H-21,11,1,stone);
+          r(u+2,H-14,5,2,ivory);r(u+3,H-10,3,2,slate);
+        }
+      }
+    }
+    plant(W-10,H-1,true);
+  }else{
+    const mid=W*.41;
+    r(4,G+3,W-8,37,timber);r(6,G+5,W-12,34,dark);
+    doors(mid,24,brass);
+    // Stair treads rise toward the entrance, in cutaway behind the glass.
+    for(let j=0;j<10;j++){
+      const x=mid+12+j*2.5,y=H-5-j*2;
+      r(x,y,4,H-y,stone);r(x,y,4,1,ivory);r(x,y-9,3,1,brass);
+      if(j%3===0)r(x,y-9,1,9,slate);
+    }
+    r(3,G+2,W-6,10,timber);label('Modi Square',5,G+7,W-10,7,lamp);
+    plant(9,H-1,true);plant(W-6,H-2);
+  }
+  // Ellipsa shares the address. Its directory plaque doesn't assign it
+  // to a specific floor as only the restaurant level is mapped.
+  const x=street?W*.53:W*.63,y=street?G+3:G+13,a=street?W*.43:W*.31;
+  r(x,y,a,12,dark);r(x+.6,y+.6,a-1.2,10.8,tone(0x1b4645));
+  r(x,y+11,a,1,night?'#b1f4bf':'#88c3a3');
+  label('Ellipsa',x+1,y+4,a-2,street?7:5,ivory);
+  label('Fitness Studio',x+1,y+9,a-2,4,night?'#e9ffb9':'#b6dbb7');
+}
+
+// Mindseed on the Emirus cross street. A low roofline and an illustrated
+// entrance distinguish the preschool from the four-storey housing beside it.
+function mindseed({r,label,tone,pane,doors,plant,pale,stone,slate,main,W,H,G,seed}){
+  const teal=tone(0x235e67),honey=tone(0xedac36),red=tone(0xb64b38);
+  const colours=[teal,honey,red,tone(0x6e9d42),tone(0x4a89ab)];
+  const count=Math.round(W/24),step=(W-4)/count;
+  r(0,0,W,H,tone(0xf3d9aa));r(0,1,W,3,teal);r(0,4,W,1,shade);
+  for(let i=0;i<count;i++){
+    const x=2+i*step,c=colours[i%5];
+    r(x,10,step-1,26,c);pane(x+2,12,step-5,21,seed+i,2,true);
+    r(x,34,step-1,3,pale);r(x,37,step-1,2,shade);
+    if(!main)pane(x+2,G+10,step-5,16,seed+i,2,true);
+    for(let j=0;j<3;j++){
+      const y=H-9-(i*5+j*7)%6;
+      r(x+step*j/3,y,step/3-1,H-y,colours[(i*3+j)%5]);
+      r(x+step*j/3+1,y-1,step/3-3,1,colours[(i*3+j)%5]);
+    }
+  }
+  r(0,G-2,W,5,stone);r(0,G-2,W,1,pale);r(0,G+3,W,2,shade);
+  if(!main)return;
+  r(3,G+2,W-6,12,teal);label('mindseed',6,G+8,W-12,9,light);
+  doors(W/2,21,red);
+  for(const x of [6,W-17]){
+    r(x,H-27,12,11,honey);r(x+1,H-25,9,1,slate);r(x+1,H-22,6,1,red);
+    plant(x+6,H-2);
+  }
 }
 
 // Narrow hotel with grilled corner windows, a ribbed metal awning,

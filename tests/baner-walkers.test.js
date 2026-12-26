@@ -152,7 +152,7 @@ test('shoppers leave the kerb, face a public counter and return without blocking
       break;
     }
   });
-  for(const name of ['A Taste of Indore','Dakshin Tiffins','Achal Leela-Darshan','Icon Tower','Shrileela Plaza',
+  for(const name of ['A Taste of Indore','Nisarg Misal','Achal Leela-Darshan','Icon Tower','Shrileela Plaza',
     'Ranade Capital','Aria Tower','Tiara Spaces','Paan shop','Shree Capital'])assert.ok(finished.has(name),name);
 });
 

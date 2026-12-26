@@ -19,13 +19,14 @@ function paint(edge,night,scale=1,front=false){
 test('Avenue Imperia keeps its west directory and south showroom on separate elevations',()=>{
   for(const night of [0,.5,1])for(const scale of [.5,1]){
     const west=paint(2,night,scale),south=paint(3,night,scale);
-    assert.ok(west.get('NOVA IVF')[0]>.79);
-    assert.ok(west.get('NOVA IVF')[1]<west.get('Femcare')[1]);
+    assert.ok(west.get('VCN WORKSPACE')[0]>.79);
+    assert.ok(west.get('VCN WORKSPACE')[1]<west.get('Femcare')[1]);
     assert.ok(west.get('Femcare')[1]<west.get('FABINDIA')[1]);
     assert.ok(south.get('फॅबइंडिया')[0]<south.get('FABINDIA')[0]);
     assert.ok(south.get('FABINDIA')[1]>.76);
-    assert.equal(storeName(id,2,...west.get('NOVA IVF')),'Nova IVF');
+    assert.equal(storeName(id,2,...west.get('VCN WORKSPACE')),'VCN Coworking');
     assert.equal(storeName(id,2,...west.get('Femcare')),'Femcare Fertility');
+    assert.equal(storeName(id,2,...west.get('ORGANIC')),'Organic India Store');
     assert.equal(storeName(id,2,...west.get('FABINDIA')),'Fabindia');
     assert.equal(storeName(id,3,...south.get('FABINDIA')),'Fabindia');
     assert.equal(paint(0,night,scale).size+paint(1,night,scale).size,0);

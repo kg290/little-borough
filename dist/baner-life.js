@@ -112,12 +112,17 @@ export const customVerge=(x,y)=>shrineVerge(x,y)||blockVerge(x,y)||x>=-51&&x<49&
   x>=238&&x<=286&&y>=-5&&y<21||
   x> -156&&x< -115&&y> -182&&y< -130||x> -81&&x< -32&&y> -180&&y< -123||
   x>=49&&x<=67&&y>=-56&&y<=41||x>=49&&x<=85&&y>=-85&&y< -56||
-  x>=-32&&x<9&&y>=-217&&y< -112||
+  x>=-32&&x<9&&y>=-299&&y< -112||
   x>=9&&x<=72&&y>=-151&&y< -110||
   x>=580&&x<620&&y>231&&y<254||x>=620&&x<691&&y>211&&y<254||
   x>=-321&&x< -51&&Math.abs(y-37-.4*x)<=28||
   x>=-75&&x< -51&&y>16&&y<55||
   x>=49&&x<=130&&y>.44*x+22&&y<.44*x+63||
+  x>=161&&x<=168&&y>=51&&y<=62|| // Upsouth's walk-up entrance
+  // Leave the shop sight lines to their smaller entrance planting.
+  x>169&&x<179&&y>27&&y<31||x>160&&x<163&&y>79&&y<81||
+  x> -51&&x< -48&&y> -305&&y< -302||
+  x> -96&&x< -94&&y>106&&y<109|| // Bhagvati counter
   x>=123&&x<=268&&Math.abs(y-45-.403*x)<24||
   x>=265&&x<=375&&Math.abs(y-61-.35*x)<26||
   x>=280&&x<=311&&y>=-459&&y<=-334||x>=327&&x<=337&&y>=-410&&y<=-372;
@@ -139,11 +144,12 @@ export function updateTraffic({player,mode,traffic,t,reduced,time,drive,bus,walk
 }
 
 export function streets(c,roads,point,state,night,add,glow,visible,cab){
+  const players=state.playerScreens||[state.screen];
   const t=state.reduced?0:state.t;
   updateTraffic(state,cab);
   function streetlight(x,y){
     const [u,v]=point(x,y);
-    if(Math.abs(u+7-state.screen[0])<=18&&Math.abs(v-state.screen[1])<=55)return;
+    if(players.some(([x,y])=>Math.abs(u+7-x)<=18&&Math.abs(v-y)<=55))return;
     add(x,y,()=>{
       c.translate(Math.round(u),Math.round(v));
       lamp(c,night);
@@ -171,7 +177,7 @@ export function streets(c,roads,point,state,night,add,glow,visible,cab){
         if(kind==='tree'){
           const size=.86+random(id+54)*.57;
           c.scale(size,size);
-          if(Math.abs(u-state.screen[0])<35&&v>state.screen[1]-19&&v<state.screen[1]+100)c.globalAlpha=.32;
+          if(players.some(([x,y])=>Math.abs(u-x)<35&&v>y-19&&v<y+100))c.globalAlpha=.32;
           drawGreen(c,id,id%8===0?'palm':'tree',night);
         }else drawVehicle(c,()=>[0,0],0,0,1,0,'parked',id,0);
       });
@@ -185,7 +191,7 @@ export function streets(c,roads,point,state,night,add,glow,visible,cab){
         if(kind==='walk')pedestrian(c,u,v,walker(state,id,dx,dy,motion));
         else{
           c.globalAlpha*=motion.opacity;
-          if(Math.abs(u-state.screen[0])<(kind==='bus'?48:20)&&v>state.screen[1]-5&&v<state.screen[1]+26)c.globalAlpha=.4;
+          if(players.some(([x,y])=>Math.abs(u-x)<(kind==='bus'?48:20)&&v>y-5&&v<y+26))c.globalAlpha=.4;
           paintTraffic(c,overviewVehicle(trafficPoint,x,y),x,y,dx,dy,kind,id,night,null,
             state.reduced?{...motion,t:0,distance:0}:motion,state.rain);
         }
@@ -265,6 +271,7 @@ export function busStops(c,point,s,add,visible){
 
 // Planted verges at the office forecourt, the High Street promenade and the Mula.
 export function gardens(c,point,s,add,visible,buildings=[]){
+  const players=s.playerScreens||[s.screen];
   function plant(x,y,id,kind){
     if(!visible(x,y,110))return;
     const [u,v]=point(x,y);
@@ -274,7 +281,7 @@ export function gardens(c,point,s,add,visible,buildings=[]){
     }
     add(x,y,()=>{
       c.translate(Math.round(u),Math.round(v));
-      if(!add.vehicle&&Math.abs(u-s.screen[0])<29&&v>s.screen[1]-20&&v<s.screen[1]+82)c.globalAlpha=.26;
+      if(!add.vehicle&&players.some(([x,y])=>Math.abs(u-x)<29&&v>y-20&&v<y+82))c.globalAlpha=.26;
       drawGreen(c,id,kind,s.night);
     });
   }

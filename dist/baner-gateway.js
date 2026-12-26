@@ -36,12 +36,31 @@ export function gatewayFacade(g,w,h,m,b,front){
       r(x+2,282,2,1,night?'#ffecbb':'#ddd5b9');
       if(i===7||i===8){
         r(x,284,13,34,'#21282c');r(x+1,286,11,31,'#4d5654');
+        r(x+1,286,11,2,night?'#f6e09b':'#7caaad');
+        r(x+1,296,11,1,'#eee5d5');r(x+1,313,11,3,steel);
         r(x+(i===7?10:2),298,1,10,white);
       }else if(i%4===3){
-        r(x+1,289,12,27,white);r(x+2,290,10,16,'#b9c6c1');r(x+5,307,4,1,steel);
+        r(x+1,289,12,27,white);r(x+2,290,10,16,'#b9c6c1');
+        r(x+2,306,10,1,steel);r(x+3,298,1,7,'#455156');
+        r(x+5,296,4,3,'#384350');r(x+6,297,2,1,'#3bccac');
+        r(x+2,315,10,2,'#273531');
+      }else if(i===1||i===6||i===12){
+        // Lit racks and a pair of tethered phones on the lower plinth.
+        for(let j=0;j<3;j++){
+          const y=291+j*6;
+          r(x+1,y,12,1,'#eddebd');
+          for(let k=0;k<3;k++)r(x+2+k*3.6,y+1,2.6,4,(j+i+k)%2?'#e6ded4':'#71938f');
+        }
+        r(x+1,311,12,6,white);r(x+1,311,12,1,'#61b6ab');
+        for(const a of [x+3,x+8]){
+          r(a,307,3,4,'#192b31');r(a+.5,307.5,2,3,'#74b5d0');
+        }
       }else{
-        r(x+1,292,12,10,'#111621');r(x+2,293,10,7,i%2?'#45708c':'#933b52');
-        r(x+4,294,6,1,'#faeca7');r(x+1,305,12,8,'#c3bdb2');
+        r(x+1,292,12,10,'#111621');r(x+2,293,10,7,i%2?'#45708c':'#a64054');
+        r(x+4,294,2,2,'#faeca7');r(x+2,298,10,2,i%2?'#62c1ab':'#f49160');
+        r(x+6,302,2,2,ink);r(x+4,304,6,1,ink);
+        r(x+1,305,12,11,'#c3bdb2');r(x+2,307,10,2,steel);
+        r(x+1,311,12,1,'#757374');r(x+6,311,1,5,steel);
       }
       r(x+3,286,3,28,'#98b6c42b');r(x,318,14,2,'#918471');
     }
@@ -49,6 +68,11 @@ export function gatewayFacade(g,w,h,m,b,front){
     shade();
     text('क्रोमा',54,270,78,13,'#f5f5e9');text('Croma',146,270,83,17,'#f5f5e9');
     r(165,263,9,1.5,'#3bccac');
+    if(night){
+      r(2,280,W-4,36,'rgba(254,206,128,'+night*.2+')');
+      for(let x=5;x<W-9;x+=14.55)r(x,283,6,1.6,'#ffe1ab');
+      r(105,286,26,2,'#a9ebd8');
+    }
   }
   function terraces(side){
     r(0,0,W,H,'#56575b');
@@ -84,15 +108,32 @@ export function gatewayFacade(g,w,h,m,b,front){
         rail(x,d-11,W/2);r(x,d-1,W/2,4,white);r(x,d+3,W/2,6,'#79746f');
       }
     }
-    if(!side)return shop();
+    if(!side){
+      shop();
+      r(113,31,76,14,'#162937');r(114,32,74,12,'#f5f2e9');
+      r(115,32,24,12,'#843856');
+      text('MOC',127,38,21,8,white);text('CANCER CARE',163,38,45,6,'#293950');
+      r(17,197,62,13,'#1d325d');r(17,209,62,1,'#c04e56');
+      text('TATA AIA',48,203,51,9,'#f4f7ff');
+      return;
+    }
+    // The office directory sits on the lane entrance, beside the Croma
+    // frontage. The promenade and basement access share this wall.
     r(0,262,W,58,white);
     for(let i=0;i<3;i++){
-      r(5+i*23,270,14,50,'#495963');r(5+i*23,270,14,4,'#303840');
-      r(19+i*23,262,3,58,'#bbb8af');
+      const x=4+i*23;
+      r(x,276,20,44,ink);r(x+1,277,18,39,night?'#b38b61':'#495963');
+      r(x+2,279,15,2,'#ead5ae');r(x+2,291,3,16,'#8bacb3');
+      r(x+9,282,1,34,ink);r(x+8,297,3,8,white);
+      r(x+20,262,3,58,'#bbb8af');
+      r(x,315,20,2,sand);r(x,317,20,3,steel);
     }
     r(81,292,44,28,'#a4a59d');r(83,294,39,26,'#30343b');
     r(82,296,16,15,steel);r(100,296,19,15,'#576a70');
     shade();text('PRIDE',94,271,35,6,ink);text('GATEWAY',94,278,56,8,'#b53831');
+    r(3,263,67,13,'#19282a');r(57,263,13,13,'#ad6f3b');
+    text('THE BOARDROOM',30,269.5,51,7,'#ffe4be');text('9F',63,269.5,10,8,white);
+    if(night)for(let i=0;i<3;i++)r(6+i*23,279,15,2,'#ffda87');
   }
   function spine(){
     r(0,0,W,H,'#777779');

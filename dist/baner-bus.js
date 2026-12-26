@@ -239,6 +239,7 @@ export function createBusService(map,paths,traffic){
     const book=el('div','',body,'rail-book'),selected=el('div','',book);
     const info=el('strong','',selected),eta=el('small','',selected);
     const ride=button('Walk & ride',()=>{
+      ui.beforeBoard?.();
       if(!start(s,from,to,rate)){message('Move closer to an accessible bus stop.');return;}
       close();refresh();save();
     },book,'gold');

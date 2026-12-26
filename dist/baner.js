@@ -5,7 +5,8 @@ import {createSoundscape} from './audio.js';
 import {createBanerSound} from './baner-sound.js';
 import {icon} from './play-art.js';
 import {drawTools,paintClock} from './baner-hud.js';
-import {makeStops,placesForMap,nearestDining,prepareDiningBlock,streetName,areaName,metres,distance,routeLength,rides,clamp,travelSpeed,gameLength,mapLength,entryAt} from './baner-world.js';
+import {bindSurface,bindTabKeys,pointLabels,routeBearing} from './baner-navigation.js';
+import {makeStops,placesForMap,nearestDining,prepareDiningBlock,streetName,areaName,metres,distance,routeLength,travelTime,rides,clamp,travelSpeed,gameLength,mapLength,entryAt} from './baner-world.js';
 import {drawDish} from './baner-dishes.js';
 import {createPaths} from './baner-path.js';
 import {perimeter} from './baner-forecourt.js';
@@ -20,10 +21,12 @@ import {advanceWeather} from './baner-weather.js';
 import {createNeighborhood,workBarriers,vendingBays} from './baner-neighborhood.js';
 import {prepareShelters} from './baner-shelters.js';
 import {createPhone} from './baner-phone.js';
+import {guideEntry} from './baner-guide-entry.js';
 import {createStudio} from './baner-studio.js';
 import {restoreInteriors,streetExit} from './baner-interiors.js';
 import {createFriends} from './baner-friends.js';
 import {chooseProfile} from './baner-welcome.js';
+import {portrait} from './baner-portrait.js';
 import {coffeeDialog} from './baner-coffee.js';
 import {profileStorage} from './baner-profiles.js';
 import {swatches} from './baner-car-meet.js';
@@ -65,6 +68,7 @@ $('buy-coffee').insertAdjacentHTML('afterbegin',icon('coffee'));
 $('coffee-title').insertAdjacentHTML('afterbegin',icon('coffee'));
 $('buy-coffee').onclick=openCoffee;
 const choosing=chooseProfile();
+if($('browse-guide'))drawTools($('browse-guide'));
 const [map,terrain]=await Promise.all([
   loadMap('./baner.json','./baner-map.json'),
   loadMap('./baner-terrain.json')
@@ -114,6 +118,7 @@ for(const pin of pins){
 }
 const counters=places.filter(p=>p.food),restaurants=places.filter(p=>p.menu);
 const dining=[...restaurants,...counters];
+const guideApp=guideEntry(map,places,paths);
 const profile=await choosing;
 const storage=profileStorage(profile,'little-borough.baner.v1');
 let saved;
@@ -144,10 +149,12 @@ const s={
 };
 let city=s.overview?overview:street;
 const pos=()=>[s.player.x,s.player.y];
-const keys=new Set();
+const keys=new Set(),taps=new Set();
 let stick=[0,0],sprint=false,room=null,active=null,run=null,toastTimer,locationName='',lastFrame=0,lastUpdate=-1,lastSave=0;
-const planMetro=railPlanner(s,service,paths,pins,{sheet,body,el,button,start:startMetro,map:openMap,cab:(a,b)=>atlas.cab(a,b)});
-const rail={pins,plan:openMetro,nearest:service.nearest,poly:service.journey(0,pins.length-1,0).poly};
+const planMetro=railPlanner(s,service,paths,pins,{sheet,body,el,button,start:startMetro,
+  map:(pin,back)=>child('metro',back,()=>openMap(pin))(),cab:(a,b)=>atlas.cab(a,b)});
+const rail={pins,plan:station=>child('map',()=>openMap(pins[station.index]),()=>openMetro(station))(),
+  nearest:service.nearest,poly:service.journey(0,pins.length-1,0).poly};
 const atlas=createAtlas(map,s,places,paths,travel,close,overview.grid,rail);
 const byId=id=>stops.find(p=>p.id===id);
 const duration=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')+'.'+Math.floor(t*10)%10;
@@ -155,18 +162,57 @@ const message=(str,ms=2300)=>{
   clearTimeout(toastTimer);$('toast').textContent=str;$('toast').hidden=false;
   toastTimer=setTimeout(()=>$('toast').hidden=true,ms);
 };
-let teardown;
-const ui={sheet,body,el,button,option,close,refresh,message,save,clock,onClose:fn=>{teardown=fn;}};
-const game={...ui,s,profile,map,places,paths,pos,atlas,canvas,dialog,keys,audio,location:()=>locationName,
+let teardown,parentView,resetInput;
+const ui={sheet,body,el,button,option,close,refresh,message,save,clock,child,onClose:fn=>{teardown=fn;}};
+const game={...ui,s,profile,map,places,paths,pos,atlas,canvas,dialog,keys,audio,guide:guideApp,location:()=>locationName,
   openMap,weather,travel,photo,getRide,trip,openMetro,interact,congestion,release,
-  getRoom:()=>room,racing:()=>!!run,park,put,cancelRoute,cameraView,byId};
+  doorAt:key=>key&&active?.key===key&&!room&&!s.tasting&&!['junction','outlook','sports','metro'].includes(active.kind)
+    ?()=>{close();enter(active);}:null,
+  getRoom:()=>room,racing:()=>!!run,park,put,cancelRoute,cameraView,byId,
+  startOnline,stopOnline,restoreOnline};
 s.neighborhood=createNeighborhood(game,works);
 s.shelters.push(...prepareShelters(traffic.serviceStops,overview.grid,paths));
 const studio=createStudio(game);
 const friends=createFriends(game,studio);
 const phone=createPhone(game,studio,friends);
+game.pins=phone;
 let originalBearing=0;
+let solo;
+function startOnline(actor){
+  save();
+  solo={pos:savedGate(s)||s.bus?.savedPos||pos(),mode:s.drive||s.bus?'walk':s.mode};
+  if(room)outdoor();
+  park();cancelRoute();s.bus=null;s.mode='walk';release();
+  restoreOnline(actor);
+}
+function restoreOnline(actor){
+  if(actor.room!==s.roomId){
+    // On an interrupted doorway finish in a known valid scene.
+    if(room)outdoor();
+    if(actor.room){
+      const stop=byId(actor.room);
+      if(stop)enter(stop).then(()=>{if(room&&s.roomId===actor.room)restoreOnline(actor);});
+      return;
+    }
+  }
+  if(room){
+    if(room.floor!==actor.floor)room.goTo(actor.floor);
+    room.correct(actor.x,actor.y);
+  }else{
+    put([actor.x,actor.y]);
+    Object.assign(s.player,{fx:actor.fx,fy:actor.fy});
+  }
+  refresh();
+}
+function stopOnline(){
+  if(!solo)return;
+  if(room)outdoor();
+  park();cancelRoute();release();s.bus=null;
+  put(solo.pos);s.mode=solo.mode;solo=null;
+  refresh();
+}
 function save(){
+  if(solo)return;
   try{
     const {outfit,best,visits,tasted,clockRuns,sound,dynamicWeather,regulars}=s;
     const {rain,zoom,time}=studio.savedWeather()??s;
@@ -176,25 +222,55 @@ function save(){
   }catch{if(!s.storageWarning){s.storageWarning=true;message('This browser could not save progress.');}}
 }
 function release(){
-  keys.clear();stick=[0,0];sprint=false;$('pad').firstElementChild.style.transform='';
+  resetInput?.();
+  keys.clear();taps.clear();stick=[0,0];sprint=false;$('pad').firstElementChild.style.transform='';
+  friends.neutral();
 }
 function close(){
-  teardown?.();teardown=null;
+  teardown?.();teardown=parentView=null;
   if(dialog.open)dialog.close();
   release();canvas.focus({preventScroll:true});lastUpdate=-1;
 }
-function sheet(title,type=''){
+function backTo(parent){
+  parentView=parent;
+  const back=$('back');
+  back.hidden=!parent;
+  back.title=parent?'Back to '+parent.label:'Back';
+  back.setAttribute('aria-label',back.title);
+  back.onclick=parent?.show||null;
+}
+// Rebuild the parent from current game state. Keep the original selection
+// and scroll position when returning to a menu with a long list of options.
+function child(label,parent,show){
+  return ()=>{
+    const scrollPane=()=>body.querySelector('.menu-page')||body;
+    const previous=parentView,offset=scrollPane().scrollTop,first=body.firstChild;
+    const index=Array.from(body.querySelectorAll('button')).indexOf(document.activeElement);
+    show();
+    if(!dialog.open||body.firstChild===first)return;
+    backTo({label,show(){
+      parent();backTo(previous);scrollPane().scrollTop=offset;
+      body.querySelectorAll('button')[index]?.focus({preventScroll:true});
+    }});
+  };
+}
+function sheet(title,type='',back,label='Apps'){
+  const repeat=dialog.open&&$('title').textContent===title&&dialog.className===type;
+  const scroll=repeat?body.scrollTop:0;
   teardown?.();teardown=null;
-  if(dialog.open)dialog.close();
   release();$('tip').hidden=true;$('toast').hidden=true;body.replaceChildren();
-  dialog.className=type;$('title').textContent=title;dialog.showModal();
+  backTo(repeat?parentView:back?{label,show:back}:null);
+  dialog.className=type;$('title').title=$('title').textContent=title;
+  if(!dialog.open)dialog.showModal();
+  else $('close').focus({preventScroll:true});
   body.scrollTop=0;
+  if(scroll)queueMicrotask(()=>{if($('title').textContent===title)body.scrollTop=scroll;});
 }
 function el(name,text,parent=body,cls=''){
   const item=document.createElement(name);item.className=cls;item.textContent=text;parent.append(item);return item;
 }
-function option(label,detail,fn,selected=false,art){
-  const btn=el('button','',body,'option'+(selected?' selected':''));
+function option(label,detail,fn,selected=false,art,parent=body){
+  const btn=el('button','',parent,'option'+(selected?' selected':''));
   if(art)btn.innerHTML=icon(art);
   const wrap=el('span','',btn);el('strong',label,wrap);el('small',detail,wrap);
   el('em',selected?'✓':'›',btn);btn.onclick=fn;return btn;
@@ -233,6 +309,41 @@ function refreshRail(){
   const progress=(s.railTime-m.journey.departure)/(m.journey.stopTimes[m.end]-m.journey.departure);
   $('rail-progress').firstElementChild.style.width=clamp(progress*100,0,100)+'%';
 }
+let previousDestination,initialMetres;
+function legInfo(dest){
+  const left=s.route.length?routeLength(pos(),s.route):distance(pos(),dest.approach);
+  if(dest!==previousDestination){previousDestination=dest;initialMetres=Math.max(1,left);}
+  const done=Math.round(100*clamp(1-left/initialMetres,0,1));
+  const time=travelTime(s.mode,s.sprinting?left/1.55:left);
+  const status=run?'LEG '+run.index+' / '+(run.course.ids.length-1)+'  ·  '+duration(run.elapsed):
+    s.taxi?.waiting?'AT RED LIGHT':s.taxi?.phase==='pickup'?'PICKUP IN '+pickupTime()+'s':
+    s.taxi?taxiLabels[s.taxi.phase]:s.metro?'TO METRO · '+time:s.drive?'GPS · STEER TO PIN':modes[s.mode].toUpperCase()+' · '+time;
+  return {left,done,status};
+}
+function routeStatus(){
+  const dest=s.destination;
+  $('route-strip').hidden=$('trip').hidden=!dest;
+  if(!dest){previousDestination=null;return;}
+  $('stop-route').hidden=!!(run||s.bus||s.taxi||s.metro||s.passenger);
+  const bearing=routeBearing(s);
+  $('trip').title=dest.name+' · Trip options (Esc)';
+  const heading=$('heading');
+  heading.toggleAttribute('hidden',bearing==null);
+  heading.nextElementSibling.hidden=bearing!=null;
+  if(bearing!=null)heading.style.transform='rotate('+bearing+'deg)';
+  if(s.bus){
+    const [journey,target,length]=buses.status(s);
+    $('journey').textContent=journey;$('target').textContent=target;$('length').textContent=length;
+    $('progress').hidden=true;
+    return;
+  }
+  const {left,done,status}=legInfo(dest);
+  $('progress').hidden=false;
+  $('progress').style.setProperty('--done',done+'%');
+  $('journey').textContent=status;
+  $('target').textContent=dest.name;
+  $('length').textContent=metres(left);
+}
 function refresh(){
   $('rail').hidden=!onRail(s);
   if(onRail(s)){refreshRail();return;}
@@ -251,11 +362,29 @@ function refresh(){
     $('conditions').textContent=label;$('clock').title=label+' · Time and weather (T)';
   }
   $('world').dataset.scene=room?'inside':'baner';
-  $('bar').querySelector('nav').hidden=!!room;
+  const transit=!!(s.bus||s.metro||s.taxi||s.passenger);
+  $('bar').querySelector('nav').hidden=!!(room||run);
+  $('trails').hidden=$('metro').hidden=transit;
+  $('phone').hidden=!!run;
+  hud.classList.toggle('racing',!!run);
   $('radar').hidden=$('zoom').hidden=!!room;
   $('turn-left').hidden=$('turn-right').hidden=s.overview||s.dashboard;
   $('plus').hidden=$('minus').hidden=s.dashboard;
+  $('reset-view').textContent=Number(s.zoom.toFixed(2))+'×';
+  if(s.dashboard||room)lens(false);
   $('floors').hidden=!room||room.floors<2;$('leave').hidden=!room;
+  if(room){
+    const door=room.atExit;
+    $('leave').lastElementChild.textContent=door?room.prompt:'Go outside';
+    $('leave').querySelector('kbd').hidden=!door;
+    $('leave').classList.toggle('at-door',door);
+    if(room.floors>1){
+      const next=room.destinations[(room.floor+1)%room.floors];
+      const short=next.match(/^([0-9]+|B|R|G) · /)?.[1];
+      $('floors').title='Lift to '+next;
+      $('floors').lastElementChild.textContent=short?'Lift → '+short:'Lift ↑';
+    }
+  }
   const home=!!room?.menu;
   $('directory').hidden=!floor&&!home;
   $('directory').lastElementChild.textContent=home?'Home':'Floors';
@@ -269,18 +398,8 @@ function refresh(){
   if(s.drive)$('speed').textContent=(s.drive.speed<-.15?'R':s.drive.braking?'B':'D')+'  '+Math.round(Math.abs(s.drive.speed)*3.6)+' km/h';
   hud.classList.toggle('driving',!!s.drive);
   hud.classList.toggle('dash',s.dashboard);
-  $('trip').hidden=!s.destination;
   $('meter').hidden=!run;
-  if(s.bus){
-    const [journey,target,length]=buses.status(s);
-    $('journey').textContent=journey;$('target').textContent=target;$('length').textContent=length;
-  }else if(s.destination){
-    $('journey').textContent=run?'LEG '+run.index+' / '+(run.course.ids.length-1)+'  ·  '+duration(run.elapsed):
-      s.taxi?.waiting?'AT RED LIGHT':s.taxi?.phase==='pickup'?'PICKUP IN '+pickupTime()+'s':
-      s.taxi?taxiLabels[s.taxi.phase]:s.metro?'TO METRO':s.drive?'GPS · STEER TO PIN':'ON THE WAY';
-    $('target').textContent=s.destination.name;
-    $('length').textContent=metres(s.route.length?routeLength(pos(),s.route):distance(pos(),s.destination.approach));
-  }
+  routeStatus();
   const prev=active;
   active=s.taxi||s.bus||s.drive?null:stops.find(a=>(a.entrances||[a.approach]).some(([u,v])=>Math.hypot(u-x,v-y)<10));
   if(active&&!s.visits.includes(active.id)){
@@ -288,16 +407,23 @@ function refresh(){
     if(prev!==active&&s.visits.length>1){audio.play('pickup');message(active.name+' · '+s.visits.length+' / '+stops.length);}
   }
   const counter=nearbyCounter(),station=atGate(),local=s.neighborhood.near(s);
-  const action=run?'Boost':room?room.prompt:s.passenger?'Leave car':s.drive?'Park':s.bus||s.taxi?'':station?'Metro · '+station.short:
+  const place=room||active||counter||local||s.taxi||s.bus||s.drive?null:guideApp.near([x,y]);
+  const action=run?'Boost':room?room.prompt:s.passenger?'Leave car':s.drive?'Park':transit||s.destination?'':station?'Metro · '+station.short:
     s.tasting?'':local?.label?local.label:counter?.menu?'Menu · '+counter.name:counter?.food[0]||
     (active?(['junction','outlook','sports','metro'].includes(active.kind)?'Explore ':'Enter ')+active.name+
       (active.id==='amar'&&entryAt(active,[x,y]).side==='rear'?' · Rear entrance':''):
-    buses.near(x,y)?'Bus stop':'');
-  $('action').hidden=!action;$('action').querySelector('span').textContent=action;
-  $('ride-name').textContent=s.bus?'Bus':s.taxi?'Taxi':s.mode==='walk'?'Ride':modes[s.mode];
-  $('pad').hidden=$('sprint').hidden=!!(s.taxi||s.bus||s.passenger);
+    buses.near(x,y)?'Bus stop':place?'Info · '+place.name:'');
+  $('action').hidden=!action||!!room?.atExit;$('action').querySelector('span').textContent=action;
+  $('action').title=action||'';
+  const rideTool=$('ride').querySelector('[data-tool]');
+  const tool=s.bus?'bus':s.taxi?'taxi':s.metro?'metro':s.mode==='walk'?'auto':s.mode;
+  if(rideTool.dataset.tool!==tool){rideTool.dataset.tool=tool;drawTools($('ride'));}
+  $('ride-name').textContent=transit?'Trip':'Ride';
+  $('ride').title=transit?'Trip options (B)':s.mode==='walk'?'Rides and buses (B)':modes[s.mode]+' · Change ride (B)';
+  $('ride').classList.toggle('engaged',transit||s.mode!=='walk');
+  $('pad').hidden=$('sprint').hidden=!!(run||s.taxi||s.bus||s.passenger);
   $('sprint').textContent=run?'Boost':s.drive?'Brake':room||s.mode==='walk'?'Run':'Boost';
-  $('tip').hidden=s.t>6||valid||dialog.open||!!s.destination||room!==null||s.moving||!!s.drive;
+  $('tip').hidden=!!action||s.t>6||valid||dialog.open||!!s.destination||room!==null||s.moving||!!s.drive;
   if(!room)atlas.mini();
   $('plus').disabled=s.zoom>=1.6;$('minus').disabled=s.zoom<=.65;
 }
@@ -309,7 +435,7 @@ function pickupTime(){
   const route=s.route.slice(0,Math.max(0,s.route.length-s.taxi.driveAt));
   return Math.max(1,Math.ceil(gameLength(routeLength(pos(),route))/travelSpeed('walk')));
 }
-function cancelRoute(){s.route=[];s.destination=null;s.taxi=null;s.metro=null;s.navAt=0;}
+function cancelRoute(){s.route=[];s.destination=null;s.taxi=null;s.metro=null;s.navAt=0;previousDestination=null;}
 function outdoor(door){
   const exit=streetExit(byId(s.roomId),room?.entry,door);
   room?.dispose?.();
@@ -343,16 +469,18 @@ function travel(stop,plan=null,preview=null){
   if(plan){
     s.destination=stop;boardRoute(s,plan);audio.play('go');
   }else if(route.length){s.route=route;s.destination=stop;}
+  else if(!run){message('Already here · '+stop.name);guideApp.arrived(stop);}
   refresh();return true;
 }
 function openMap(initial,options={}){
-  if(run||onRail(s)||s.passenger||s.bus){trip();return;}
+  if(onRail(s)){trip();return;}
   sheet(options.cab?'Book a cab':'Baner & Balewadi','atlas');
-  atlas.open(body,initial,{favorite:phone.favorite,...options});
+  const locked=!!(run||s.taxi||s.bus||s.passenger||s.metro);
+  atlas.open(body,initial,{favorite:phone.favorite,guide:guideApp,onClose:ui.onClose,
+    currentTrip:locked?trip:null,doorAt:game.doorAt,...options});
 }
 function openMetro(station){
   if(run||s.taxi||s.metro||s.bus||s.passenger){trip();return;}
-  if(s.drive)park();
   planMetro(station);
 }
 function boardMetro(from,to){
@@ -365,6 +493,7 @@ function boardMetro(from,to){
 }
 function startMetro(from,to,cab){
   if(!to||to===from)return;
+  if(s.drive)park();
   if(distance(pos(),from.approach)<gateRange){boardMetro(from,to);return;}
   if(travel(pins[from.index],cab)){
     s.metro={phase:'access',from,to};
@@ -411,32 +540,41 @@ function motor(mode){
 }
 function busPlanner(stop){
   if(s.taxi||s.metro||s.bus||run||s.passenger){trip();return;}
-  if(room)outdoor();
-  park();cancelRoute();buses.open(s,ui,stop);
+  buses.open(s,{...ui,beforeBoard(){
+    if(room)outdoor();
+    park();cancelRoute();
+  }},stop);
 }
 function getRide(){
-  if(s.taxi||s.metro||s.bus||s.passenger){trip();return;}
-  if(run||room)return;
-  sheet('Choose your ride');
-  if(s.drive){
-    option(s.dashboard?'Street camera':'Dashboard camera','Look along the direction you steer',()=>{
-      cameraView(s.dashboard?'street':'dashboard');close();save();refresh();
-    },false,'camera');
+  if(s.taxi||s.metro||s.bus||run||s.passenger){trip();return;}
+  if(room){message('Go outside to choose a ride.');return;}
+  sheet('Choose your ride','rides');
+  const grid=el('div','',body,'ride-grid');
+  const back=fn=>child('rides',getRide,fn);
+  function choice(type,name,detail,fn){
+    const b=button('',fn,grid,'ride-choice');
+    b.title=detail;b.setAttribute('aria-label',name);
+    if(s.mode===type)b.setAttribute('aria-pressed','true');
+    el('span','',b).dataset.tool=type;
+    el('strong',name,b);el('small',detail,b);
+  }
+  for(const [mode,desc] of [['walk','On foot'],['bike','Pedal'],['auto','Rickshaw']]){
+    choice(mode,modes[mode],desc,()=>{
+      park();s.mode=mode;save();close();refresh();audio.play('bell');
+    });
   }
   for(const [mode,name,desc] of [
-    ['car','Car','Drive or reverse · A friend can ride with you'],
-    ['scooter','Scooter','Nimble turns on side streets'],
-    ['motorcycle','Motorcycle','A faster ride along the main roads']
-  ])option(name,desc,()=>motor(mode),s.mode===mode);
-  option('Public bus','Choose a stop and ride across the district',()=>busPlanner());
-  const options=[['walk','Walk through lanes and enter buildings'],['bike','Ride across the neighbourhood'],['auto','Take a black-and-yellow auto across town']];
-  for(const [mode,desc] of options)option(modes[mode],desc,()=>{
-    park();
-    s.mode=mode;save();close();refresh();audio.play('bell');
-  },s.mode===mode);
-  option('Metro','Pink Line · 7 stations',()=>openMetro());
+    ['car','Car','2 seats'],['scooter','Scooter','City ride'],['motorcycle','Motorcycle','Fast ride']
+  ])choice(mode,name,desc,()=>motor(mode));
+  choice('taxi','Taxi','Call a cab',back(()=>openMap(null,{cab:true,traffic:true})));
+  choice('bus','Public bus','PMPML',back(()=>busPlanner()));
+  choice('metro','Metro','Pink Line',back(()=>openMetro()));
+  drawTools(grid);
+  if(s.drive)option(s.dashboard?'Street camera':'Dashboard camera','Switch view · V',()=>{
+    cameraView(s.dashboard?'street':'dashboard');close();save();refresh();
+  },false,'camera');
   swatches(game,save);
-  el('p','Set a destination on the map or steer with the arrow keys.',body,'detail');
+  el('p','Pick a destination on the map or steer with the arrows or touch pad.',body,'detail');
 }
 function weather(){
   sheet('Time & weather');
@@ -457,14 +595,15 @@ function tastedCount(group){
 }
 function foodDirectory(label,group){
   const count=tastedCount(group);
-  option(label+' · '+count+' / '+group.length,'Find a place to eat on the map',()=>{
+  const listing=()=>{
     sheet(label);
     const here=pos();
     for(const p of group.slice().sort((a,b)=>distance(a.approach,here)-distance(b.approach,here))){
       const item=p.menu?p.menu.map(([name])=>name).join(' · '):p.food[0];
-      option(p.name,item+' · '+metres(distance(here,p.approach)),()=>openMap(p),s.tasted.includes(p.id));
+      option(p.name,item+' · '+metres(distance(here,p.approach)),child(label,listing,()=>openMap(p)),s.tasted.includes(p.id));
     }
-  },count===group.length);
+  };
+  option(label+' · '+count+' / '+group.length,'Find a place to eat on the map',child('passport',passport,listing),count===group.length);
 }
 function passport(){
   sheet('Baner passport');
@@ -476,28 +615,83 @@ function passport(){
   }
   foodDirectory('Restaurants',restaurants);
   foodDirectory('Street food',counters);
-  for(const p of stops)option(p.name,p.subtitle,()=>openMap(p),s.visits.includes(p.id));
+  for(const p of stops)option(p.name,p.subtitle,child('passport',passport,()=>openMap(p)),s.visits.includes(p.id));
 }
 function menu(){
   if(onRail(s)){trip();return;}
-  sheet('Little Borough · Pune');
-  if(run)option('Current run',run.course.name,trip,false,'flag');
-  if(s.taxi)option('Taxi ride',s.destination.name,trip,false,'map');
-  if(!room)option(s.dashboard?'Overview':s.overview?'Street view':s.drive?'Dashboard':'Overview','Switch camera · V',switchView,false,'camera');
-  if(room?.floors>1||room?.menu)option(room.menu?'Explore home':'Floor directory',room.name,directory);
-  if(!run)option('Phone','Apps, messages and friends · P',phone.open);
-  if(!run){
-    option('Switch profile',profile.name,()=>{save();location.reload();});
-    option('City map','Search the district or choose any street',()=>openMap(),false,'map');
-    option('Baner passport',s.visits.length+' / '+stops.length+' stamps · Outfits',passport,false,'bag');
+  gameMenu('Explore');
+}
+
+function gameMenu(section){
+  sheet('Little Borough · Pune','game-menu');
+  const tabs=el('div','',body,'menu-tabs'),panel=el('div','',body,'menu-page');
+  tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Game menu');
+  const side=matchMedia('(max-height:520px) and (orientation:landscape)');
+  const orient=()=>tabs.setAttribute('aria-orientation',side.matches?'vertical':'horizontal');
+  orient();side.addEventListener('change',orient);
+  ui.onClose(()=>side.removeEventListener('change',orient));
+  bindTabKeys(tabs);
+  panel.id='menu-page';panel.setAttribute('role','tabpanel');
+  panel.setAttribute('aria-labelledby','tab-'+section);
+  panel.classList.toggle('explore',section==='Explore');
+  const sections=run?['Explore','Settings']:['Explore','Settings','Profile'];
+  for(const name of sections){
+    const tab=button(name,()=>switchPage(name),tabs);
+    tab.id='tab-'+name;tab.setAttribute('role','tab');
+    tab.setAttribute('aria-controls',panel.id);tab.setAttribute('aria-selected',String(name===section));
+    tab.tabIndex=name===section?0:-1;
   }
-  option('Time & weather',clock(s.time)+(s.rain?' · Rain':' · Clear'),weather,false,s.night>.5?'moon':'sun');
-  option('Sound',s.sound?'On':'Off',()=>{s.sound=audio.enable(!s.sound);if(!s.sound)phone.stopMusic();save();menu();},s.sound,'music');
-  option('Controls & credits','Movement, shortcuts and map sources',guide);
-  option('Buy me a coffee','Support Little Borough via UPI',openCoffee,false,'coffee').setAttribute('aria-haspopup','dialog');
-  if(!run){
-    const link=el('a','Little Borough Classic ↗',body,'primary');link.href='./classic.html';link.onclick=save;
-    el('small','Classic keeps its own save, harbour, street runs and lo-fi rooms.');
+  function switchPage(name){
+    if(name!==section)gameMenu(name);
+    $('tab-'+name).focus({preventScroll:true});
+  }
+  const fromMenu=fn=>child('menu',()=>gameMenu(section),fn);
+  const item=(label,detail,fn,art,selected=false)=>option(label,detail,fn,selected,art,panel);
+  if(section==='Explore'){
+    if(run)item('Current run',run.course.name,fromMenu(trip),'flag');
+    else{
+      if(s.destination)item('Current trip',s.destination.name,fromMenu(trip),'flag');
+      if(room?.floors>1||room?.menu)item(room.menu?'Explore home':'Floor directory',room.name,fromMenu(directory),'city');
+      item('City map','Find a route',fromMenu(()=>openMap()),'map');
+      const discover=item('Baner guide','Places & menus',()=>guideApp.open());
+      el('i','',discover).dataset.tool='guide';
+      if(!room&&!s.taxi&&!s.bus&&!s.passenger&&!s.metro){
+        const ride=item('Rides','Bikes, cars & bus',fromMenu(getRide));
+        el('i','',ride).dataset.tool='auto';
+        const metro=item('Metro','Pink Line',fromMenu(()=>openMetro()));
+        el('i','',metro).dataset.tool='metro';
+      }
+      const phoneItem=item('Phone','Apps, messages & friends',fromMenu(phone.open));
+      phoneItem.prepend($('phone').firstElementChild.cloneNode(true));
+      item('Baner passport',s.visits.length+' / '+stops.length+' stamps',fromMenu(passport),'bag');
+      drawTools(panel);
+    }
+    button('Resume game',close,panel,'gold');
+  }else if(section==='Settings'){
+    if(!room)item(s.dashboard?'Overview':s.overview?'Street view':s.drive?'Dashboard':'Overview','Switch camera · V',switchView,'camera');
+    item('Time & weather',clock(s.time)+(s.rain?' · Rain':' · Clear'),fromMenu(weather),s.night>.5?'moon':'sun');
+    const minimal=hud.classList.contains('minimal');
+    const visibility=item(minimal?'Show controls':'Hide controls','Toolbar and camera · U',()=>{fold();close();});
+    const eye=$('fold').firstElementChild.cloneNode(true);
+    eye.classList.add('sprite');
+    if(!minimal)eye.lastElementChild.remove();
+    visibility.prepend(eye);
+    const sound=item('Sound',s.sound?'On':'Off',()=>{
+      s.sound=audio.enable(!s.sound);if(!s.sound)phone.stopMusic();save();
+      gameMenu(section);$('sound-switch').focus();
+    },'music',s.sound);
+    sound.id='sound-switch';sound.setAttribute('aria-pressed',String(s.sound));
+    item('Controls & credits','Keys, gestures and map sources',fromMenu(guide),'map');
+  }else{
+    const player=el('div','',panel,'menu-player'),pic=el('canvas','',player);
+    pic.width=82;pic.height=93;pic.setAttribute('aria-hidden','true');
+    pic.getContext('2d').drawImage(portrait(s.outfit,profile.avatar),0,0);
+    const info=el('div','',player);
+    el('strong',profile.name,info);el('small',s.visits.length+' of '+stops.length+' places visited',info);
+    item('Switch profile','Choose another player',()=>{save();location.reload();},'star');
+    item('Buy me a coffee','Support Little Borough via UPI',openCoffee,'coffee').setAttribute('aria-haspopup','dialog');
+    const link=el('a','Little Borough Classic ↗',panel,'primary');link.href='./classic.html';link.onclick=save;
+    el('small','Classic has its own save.',panel);
   }
 }
 function cameraView(view){
@@ -513,7 +707,7 @@ function switchView(){
   cameraView(s.dashboard?'overview':s.overview?'street':s.drive?'dashboard':'overview');
   if(dialog.open)close();
   save();refresh();
-  message(s.dashboard?'Dashboard':s.overview?'Overview':s.drive?'Street view · V for dashboard':'Street view');
+  message(s.dashboard?'Dashboard':s.overview?'Overview':s.drive&&matchMedia('(pointer:fine)').matches?'Street view · V for dashboard':'Street view');
 }
 function guide(){
   sheet('How to play');
@@ -522,15 +716,15 @@ function guide(){
     ['Phone','P opens your phone. Save places, call a cab, take a selfie, meet friends or record a film.'],
     ['Drive','B opens rides. W accelerates, S brakes then reverses, A and D steer. Space brakes. E parks. H sounds the horn. V cycles through cameras.'],
     ['Buses','Stand by a bus stop and press E, or choose Public bus in Rides. Tap the journey card to get off.'],
-    ['Camera','Start in Overview. Use the menu or press V to switch views. In Street view, use the curved arrows or [ and ] to look left and right.'],
+    ['Camera','V switches views. In Street view, open the magnifier to rotate or zoom. Use [ and ] to turn, and 0 to reset zoom and rotation. U hides or shows the controls.'],
     ['Explore','Tap a building to find it on the map. Search by name or BNR number. Press E to enter. Inside, F or Floors opens the directory. At Amar choose B for parking and R for the terrace.'],
     ['Around Amar','Find Gate 3 on the map and follow West lane past Biz Bay to the coffee kiosk. Walk east to the rear office entrance. Cross the marked lane to Crosswinds Society (BNR 0248).'],
     ['At home','Open the door to Flat 5B with E. Press F or Home to find an object or arrange furniture. Walk to the picture frame to hang a Gallery photo.'],
     ['Inside the offices','Floors → Explore this floor walks you to a fixture. Use E there. Try a solo carrom game on 4 or the camera drone on 7. Edit a Film clip in B-102 at Biz Bay and show it on Amar floor 6.'],
     ['Film','Open Film on the phone. Drag to fly or track your character. K sets a camera position, Enter plays or pauses the path and R records a clip.'],
     ['Rain and nightlife','Use T to set the time or enable the monsoon forecast. Try the night food trucks under Restaurants and check Messages to plan a meetup.'],
-    ['Eating out','Choose Restaurants on the map or Street food in your passport. Walk up to the entrance, press E or tap the prompt and pick a dish.'],
-    ['Navigate','Press M to search or drop a pin. Route uses your current transport. Choose Take taxi and your character will walk to the car, ride along public streets and walk the last stretch. Tap the trip or press Esc to get out early.'],
+    ['Eating out','Choose Food on the map or Street food in your passport. Walk up to the entrance, press E or tap the prompt and pick a dish.'],
+    ['Navigate','Use M to search, drop a pin or find saved places. Fit shows your whole route. Tap the destination for trip options or the square to stop guidance. Choose Take taxi to ride along public streets.'],
     ['Pink Line','Press L or tap Metro. Choose a stop and travel to the boarding gate by your current ride or taxi. The train boards automatically. Use V to change windows, Esc for stops or an early exit. Reloading puts you at the last station.'],
     ['Shortcuts','B changes ride · R starts a run · C takes photos · T changes the time · Esc opens the menu.'],
     ['About this world','Explore Baner from Amar Paradigm to Baner Gaon, the hill and the Ramnadi crossing. Streets and footprints follow open map data. Some heights come from mapped floors, others from satellite estimates or artwork. Shop tenants, interiors and traffic can differ from today.']
@@ -550,14 +744,28 @@ function guide(){
   const terms=el('a','Copernicus WorldDEM-30 licence',body,'credit');
   terms.href=terrain.licence;terms.target='_blank';terms.rel='noopener';
 }
+function fold(){
+  const minimal=hud.classList.toggle('minimal'),button=$('fold');
+  const label=minimal?'Show controls':'Hide controls';
+  button.setAttribute('aria-pressed',String(minimal));
+  button.setAttribute('aria-label',label);button.title=label+' (U)';
+  lens(false);
+}
+function lens(open){
+  $('lens-tools').setAttribute('aria-expanded',String(open));
+}
+function resetCamera(){
+  if(room||s.dashboard||onRail(s))return;
+  s.zoom=1;setBearing(0);city.snap();city.draw(s,0);refresh();save();
+}
 function zoom(factor){
-  if(room||onRail(s))return;
+  if(room||s.dashboard||onRail(s))return;
   if(s.lens){studio.zoom(factor);return;}
   s.zoom=clamp(Math.round(s.zoom*factor*100)/100,.65,1.6);lastUpdate=-1;
 }
 function turn(step){
   if(room||s.overview||s.dashboard)return;
-  turnStreet(step);city.draw(s,0);atlas.mini();
+  turnStreet(step);city.draw(s,0);atlas.mini();routeStatus();
 }
 function photo(value){studio.photo(value);}
 function snap(){studio.snap(true);}
@@ -575,6 +783,8 @@ function taste(place,kind){
 function order(place){
   sheet(place.name,'dining');
   el('small',s.regulars['order:'+place.id]?'Welcome back! The usual today?':place.subtitle);
+  const details=guideApp.spot(place);
+  if(details)button(details.menuUrl?'Real menu & details':'View in Baner guide',()=>guideApp.open({id:details.id}),body,'gold');
   for(const [name,kind] of place.menu){
     const meal=option(name,'Taste here',()=>{close();taste(place,kind);});
     const art=document.createElement('canvas');
@@ -585,7 +795,7 @@ function order(place){
   if(place===active)button('Go inside',()=>{close();enter(place);});
 }
 function interact(){
-  if(s.taxi||s.metro||s.bus){trip();return;}
+  if(s.taxi||s.metro||s.bus||s.destination&&!s.drive&&!run){trip();return;}
   if(run){boost();return;}
   if(s.drive){park();save();refresh();audio.play('door');return;}
   if(room){
@@ -608,6 +818,10 @@ function interact(){
   if(active){enter(active);return;}
   const stop=buses.near(...pos());
   if(stop)busPlanner(stop);
+  else{
+    const spot=guideApp.near(pos());
+    if(spot)guideApp.open({spot});
+  }
 }
 function roomMenu(title,items){
   sheet(title);
@@ -624,14 +838,20 @@ function directory(){
   if(room?.menu){room.menu();return;}
   if(!room||room.floors<2)return;
   sheet('Choose a floor','directory');
-  if(room.guide)option('Explore this floor',room.entry?.label&&room.floor===0?'Arrived at '+room.entry.label+' · Walk to a door, stairs or fixture':room.name,room.guide);
+  if(room.guide)option('Explore this floor',room.entry?.label&&room.floor===0?'Arrived at '+room.entry.label+' · Walk to a door, stairs or fixture':room.name,child('floors',directory,room.guide));
   const grid=el('div','',body,'floor-list');
   room.destinations.forEach((name,i)=>{
-    const b=button(name,()=>{
+    const level=name.match(/^([0-9]+|B|R|G) · (.+)$/);
+    const b=button('',()=>{
       const label=room.goTo(i);close();message(label||name);audio.play('lift-arrive');refresh();
     },grid,i===room.floor?'selected':'');
+    if(level)el('span',level[1],b,'level');
+    el('span',level?.[2]||name,b);
+    b.setAttribute('aria-label',name);
     b.setAttribute('aria-current',i===room.floor?'true':'false');
   });
+  const stop=byId(s.roomId);
+  if(guideApp.spot(stop))button('View in Baner guide',()=>guideApp.open({spot:stop}));
 }
 let enterRoom;
 async function enter(stop){
@@ -717,14 +937,22 @@ function trip(){
   if(s.bus){buses.trip(s,ui);return;}
   if(s.metro){railTrip();return;}
   if(!s.destination)return;
-  sheet(run?run.course.name:s.destination.name);
-  el('p',metres(routeLength(pos(),s.route))+' remaining'+(run?' · '+duration(run.elapsed):''));
+  sheet(run?run.course.name:s.destination.name,'journey-panel');
+  const {left,done,status}=legInfo(s.destination);
+  const row=el('div','',body,'trip-summary');
+  el('span','',row).dataset.tool=run?'flag':s.taxi?'taxi':s.mode;
+  drawTools(row);
+  const info=el('div','',row);
+  el('small',status,info);
+  el('strong',metres(left)+' remaining',info);
+  const bar=el('div','',row,'trip-distance');
+  el('i','',bar).style.width=done+'%';
   button('Resume',close,body,'gold');
-  if(!run)button('View on map',()=>openMap(s.destination));
+  if(!run)button('View on map',child('trip',trip,()=>openMap(s.destination)));
   button(run?'End run':s.taxi?'End taxi ride':'Stop route',()=>{
     if(run){end(false);return;}
     cancelRoute();close();save();refresh();
-  });
+  },body,'cancel-trip');
 }
 function arrive(){
   if(s.metro?.phase==='access'){boardMetro(s.metro.from,s.metro.to);return;}
@@ -736,7 +964,7 @@ function arrive(){
     if(!next)end(true);
     else if(travel(byId(next)))audio.play('bell');
     else end(false);
-  }else if(arrived){message(arrived.name);audio.play('bell');}
+  }else if(arrived){message(arrived.name);audio.play('bell');guideApp.arrived(arrived);}
 }
 
 function followRoad(){
@@ -766,10 +994,11 @@ function advance(dt,realDt=dt){
     if(s.drive)driving.step(s,dt,0,0,true);
     s.moving=false;return;
   }
-  const held=(a,b)=>Number(keys.has(a)||keys.has(b));
+  const held=(a,b)=>Number(keys.has(a)||keys.has(b)||taps.has(a)||taps.has(b));
   const direction=room||s.overview?screenDirection:streetDirection;
   const horizontal=clamp(held('d','arrowright')-held('a','arrowleft')+stick[0],-1,1);
   const vertical=clamp(held('s','arrowdown')-held('w','arrowup')+stick[1],-1,1);
+  taps.clear();
   const [x,y]=direction(horizontal,vertical);
   const fast=sprint||keys.has('shift');
   s.sprinting=!!(fast&&!s.taxi&&!run);
@@ -805,7 +1034,9 @@ function advance(dt,realDt=dt){
   const p=s.player;
   const speed=travelSpeed(s.mode);
   let left=dt*speed*(run?run.until>run.elapsed?1.95:1:fast?1.55:1),moved=0;
-  while(left>0&&(manual||s.route.length)){
+  // A frame can have a fraction of a millimetre left after a full stride.
+  // End that frame before the collision threshold can cancel a clear route.
+  while(left>gameLength(.0001)&&(manual||s.route.length)){
     let dx=x,dy=y,len=1;
     if(!manual){
       dx=s.route[0][0]-p.x;dy=s.route[0][1]-p.y;len=Math.hypot(dx,dy);
@@ -836,8 +1067,9 @@ function frame(now){
   const realDt=Math.max(0,Math.min(.1,(now-lastFrame)/1000));lastFrame=now;
   const dt=studio.delta(realDt);
   friends.tick(now,realDt);
-  if(!dialog.open&&!document.hidden){
-    advance(dt,realDt);
+  if(!dialog.open&&!guideApp.active&&!document.hidden){
+    if(friends.realtime)friends.advance(realDt,advance);
+    else advance(dt,realDt);
     studio.track(realDt);
     if(s.dashboard)setBearing(drivingBearing(s.player.fx,s.player.fy));
     if(onRail(s)){street.windowView(s);drawCarriage(canvas,s);}
@@ -850,28 +1082,45 @@ function frame(now){
   }
   if(room?.balconyOpen!==undefined)s.windowGain=room.balconyOpen?.55:.045;
   else s.windowGain=undefined;
-  audio.street((!room||s.windowGain!==undefined)&&!dialog.open&&!document.hidden?s:null,overview.grid);
+  audio.street((!room||s.windowGain!==undefined)&&!dialog.open&&!guideApp.active&&!document.hidden?s:null,overview.grid);
   requestAnimationFrame(frame);
+}
+// Use exactly the same depth and sign tests for a pointer label and a tap.
+function pickStreet(x,y){
+  const mark=s.gateHits?.find(({a,b})=>Math.hypot(x*canvas.width-a,y*canvas.height-b)<14);
+  if(mark)return {name:mark.station.name,open:()=>openMetro(mark.station)};
+  const id=city.signAt?.(x,y);
+  if(id)return {name:guideApp.spot({id})?.name||'View place',open:()=>guideApp.open({id})};
+  const b=city.buildingAt(x,y);
+  if(!b)return;
+  const station=pins.find(p=>p.key===b.id);
+  if(station)return {name:station.name,open:()=>openMetro(station.station)};
+  const name=city.storefront?.(x,y);
+  const stop=stops.find(p=>p.key===b.id||b.landmark===p.id);
+  const tenant=name&&places.find(p=>p.name===name&&(p.key===b.id||b.shops?.some(shop=>shop.id===p.key)||guideApp.spot(p)?.key===b.id));
+  const spot=tenant||stop||places.find(p=>p.key===b.id&&p.approach)||{
+    name:b.name||b.shops?.[0]?.name||'Building',
+    subtitle:b.kind==='yes'?'Baner':b.kind.replaceAll('_',' '),pos:[b.x,b.y],key:b.id
+  };
+  const nearby=Math.hypot(b.x-17.9,b.y+40.6)<800;
+  const label=name||spot.name;
+  if(spot===stop&&active===stop&&(!nearby?(!name||name===stop.name):!s.overview&&!name)){
+    return {name:$('action').title||label,open:interact};
+  }
+  if(nearby)return {name:label,open:()=>guideApp.open({building:spot,spot:{...spot,key:b.id,name:label}})};
+  if(spot.menu&&nearbyCounter()===spot)return {name:label,open:interact};
+  return {name:label,open:()=>openMap(spot)};
+}
+function pointAt(x,y){
+  if(s.photo||s.taxi||s.metro||s.bus||s.passenger||run)return;
+  return room?room.describe?.(x,y):pickStreet(x,y)?.name;
 }
 function tap(x,y){
   if(s.taxi||s.metro||s.bus||s.passenger){trip();return;}
   if(room){room.tap(x,y);return;}
   if(run){boost();return;}
-  const mark=s.gateHits?.find(({a,b})=>Math.hypot(x*canvas.width-a,y*canvas.height-b)<14);
-  if(mark){openMetro(mark.station);return;}
-  const b=city.buildingAt(x,y);
-  if(b){
-    const station=pins.find(p=>p.key===b.id);
-    if(station){openMetro(station.station);return;}
-    const stop=stops.find(p=>p.key===b.id||b.landmark===p.id);
-    const name=city.storefront?.(x,y);
-    const tenant=name&&places.find(p=>p.name===name&&(p.key===b.id||b.shops.some(shop=>shop.id===p.key)));
-    const [east,south]=s.overview?city.screen(x,y):[b.x,b.y];
-    const spot=tenant||stop||places.find(p=>p.key===b.id&&p.approach)||{name:b.name||b.shops?.[0]?.name||'Building',subtitle:b.kind==='yes'?'Baner':b.kind.replaceAll('_',' '),pos:[east,south]};
-    if((spot===stop&&active===stop)||(spot.menu&&nearbyCounter()===spot))interact();
-    else openMap(spot);
-    return;
-  }
+  const picked=pickStreet(x,y);
+  if(picked){picked.open();return;}
   const goal=city.screen(x,y);
   if(!goal)return;
   if(!paths.region.contains(...goal)){message('Edge of the Baner district');return;}
@@ -895,7 +1144,33 @@ function setControls(){
   if(matchMedia('(pointer:coarse)').matches)$('tip').textContent='Tap the ground to walk';
   document.addEventListener('pointerdown',()=>audio.enable(s.sound),{once:true});
   document.addEventListener('keydown',()=>audio.enable(s.sound),{once:true});
-  $('district').onclick=$('map').onclick=()=>openMap();
+  $('district').onclick=$('radar').onclick=$('map').onclick=()=>openMap();
+  $('fold').onclick=fold;
+  $('stop-route').onclick=()=>{
+    if(s.taxi||s.bus||s.metro||s.passenger||run)return;
+    cancelRoute();save();refresh();message('Route stopped',1100);canvas.focus({preventScroll:true});
+  };
+  const lensButton=$('lens-tools');
+  lensButton.onclick=()=>lens(lensButton.getAttribute('aria-expanded')!=='true');
+  $('reset-view').onclick=resetCamera;
+  document.addEventListener('pointerdown',e=>{
+    if(!$('zoom').contains(e.target)&&lensButton.getAttribute('aria-expanded')==='true'){
+      lens(false);
+      if(e.target===canvas)e.stopPropagation();
+    }
+    $('point-label').hidden=true;
+  },true);
+  const radar=$('radar').querySelector('canvas');
+  new ResizeObserver(()=>{
+    const w=radar.clientWidth,h=radar.clientHeight;
+    if(w&&h&&(radar.width!==2*w||radar.height!==2*h)){
+      radar.width=2*w;radar.height=2*h;atlas.mini();
+    }
+  }).observe(radar);
+  // Keep the keyboard brake on the game after a mouse switches cameras.
+  hud.addEventListener('click',e=>{
+    if(e.detail>0&&!dialog.open&&!guideApp.active&&!s.photo)canvas.focus({preventScroll:true});
+  });
   $('ride').onclick=getRide;$('trails').onclick=challenges;$('trip').onclick=trip;
   $('rail-phone').append($('phone').firstElementChild.cloneNode(true));
   $('phone').onclick=$('rail-phone').onclick=phone.open;
@@ -909,11 +1184,15 @@ function setControls(){
   $('rail-status').onclick=$('rail-trip').onclick=trip;
   $('rail-photo').onclick=()=>photo(true);
   $('photo').onclick=()=>photo(true);$('return').onclick=()=>photo(false);$('snap').onclick=snap;
-  $('action').onclick=interact;$('leave').onclick=()=>outdoor();
+  $('action').onclick=interact;$('leave').onclick=()=>room?.atExit?interact():outdoor();
   $('floors').onclick=()=>{message(room.nextFloor());audio.play('lift-arrive');refresh();};
   $('clock').onclick=weather;$('menu').onclick=menu;$('close').onclick=close;
-  dialog.oncancel=e=>{e.preventDefault();close();};
-  dialog.onclick=e=>{if(e.target===dialog&&e.target.getBoundingClientRect().top>e.clientY)close();};
+  dialog.oncancel=e=>{e.preventDefault();if(parentView)parentView.show();else close();};
+  dialog.onclick=e=>{
+    if(e.target!==dialog)return;
+    const {top,left,right,bottom}=dialog.getBoundingClientRect();
+    if(e.clientX<left||e.clientX>right||e.clientY<top||e.clientY>bottom)close();
+  };
   $('plus').onclick=()=>zoom(1.15);$('minus').onclick=()=>zoom(1/1.15);
   $('turn-left').onclick=()=>turn(-1);$('turn-right').onclick=()=>turn(1);
   const pad=$('pad');
@@ -922,21 +1201,39 @@ function setControls(){
     const len=Math.max(25,Math.hypot(x,y));stick=[x/len,y/len];
     pad.firstElementChild.style.transform='translate('+stick[0]*25+'px,'+stick[1]*25+'px)';
   }
-  pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);direction(e);};
-  pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))direction(e);};
-  pad.onlostpointercapture=()=>{stick=[0,0];pad.firstElementChild.style.transform='';};
-  $('sprint').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);if(run)boost();else sprint=true;};
-  $('sprint').onlostpointercapture=()=>sprint=false;
-  let down;
-  canvas.onpointerdown=e=>{down=[e.clientX,e.clientY];canvas.focus({preventScroll:true});};
-  canvas.onpointercancel=()=>down=null;
-  canvas.onpointerup=e=>{
-    if(!down||distance(down,[e.clientX,e.clientY])>9||s.photo)return;
-    down=null;tap(e.clientX/canvas.clientWidth,e.clientY/canvas.clientHeight);
+  const fast=$('sprint');
+  let steering,accelerator;
+  const neutral=()=>{steering=null;stick=[0,0];pad.firstElementChild.style.transform='';};
+  const hold=pressed=>{sprint=pressed;fast.classList.toggle('pressing',pressed);};
+  pad.onpointerdown=e=>{
+    if(e.button!==0||steering!=null)return;
+    steering=e.pointerId;pad.setPointerCapture(steering);direction(e);
   };
-  canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.1:.91);};
+  pad.onpointermove=e=>{if(steering===e.pointerId)direction(e);};
+  pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(steering===e.pointerId)neutral();};
+  fast.onpointerdown=e=>{
+    if(e.button!==0||accelerator!=null)return;
+    accelerator=e.pointerId;fast.setPointerCapture(accelerator);hold(true);
+  };
+  fast.onpointerup=fast.onpointercancel=fast.onlostpointercapture=e=>{
+    if(accelerator===e.pointerId){accelerator=null;hold(false);}
+  };
+  fast.onkeydown=e=>{
+    if(e.key===' '||e.key==='Enter'){e.preventDefault();hold(true);}
+  };
+  fast.onkeyup=e=>{if(e.key===' '||e.key==='Enter')hold(false);};
+  fast.onblur=()=>{if(accelerator==null)hold(false);};
+  fast.onclick=e=>{if(e.detail===0)hold(!sprint);};
+  const clearPoint=pointLabels(canvas,$('point-label'),pointAt);
+  const cancelTap=bindSurface(canvas,{
+    slop:9,start:()=>canvas.focus({preventScroll:true}),zoom:inside=>zoom(inside?1.1:.91),
+    tap:(x,y,r)=>{if(!s.photo&&!dialog.open&&!guideApp.active)tap(x/r.width,y/r.height);}
+  });
+  resetInput=()=>{
+    cancelTap();clearPoint();neutral();accelerator=null;hold(false);lens(false);
+  };
   window.addEventListener('keydown',e=>{
-    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    if(guideApp.active||e.ctrlKey||e.metaKey||e.altKey)return;
     const k=e.key.toLowerCase();
     if(dialog.open){
       if(k==='p'&&!e.repeat&&!['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)&&dialog.classList.contains('handset')){e.preventDefault();close();}
@@ -946,7 +1243,7 @@ function setControls(){
       studio.key(e,k);
       return;
     }
-    if(k===' '&&e.target.tagName==='BUTTON'&&!run&&!s.drive)return;
+    if(e.defaultPrevented||k===' '&&e.target.tagName==='BUTTON')return;
     if(onRail(s)){
       if(e.repeat)return;
       if(['escape','m','l','b','r','e'].includes(k)){e.preventDefault();trip();}
@@ -956,14 +1253,17 @@ function setControls(){
       return;
     }
     if(['arrowleft','arrowright','arrowup','arrowdown','w','a','s','d','shift',' '].includes(k)){e.preventDefault();keys.add(k);}
+    if(!e.repeat&&friends.realtime&&['arrowleft','arrowright','arrowup','arrowdown','w','a','s','d'].includes(k))taps.add(k);
     if(e.repeat)return;
     if(k==='escape'){
       // The same key would otherwise immediately cancel the newly opened dialog.
       e.preventDefault();
-      if(run||s.destination)trip();else menu();
+      if(lensButton.getAttribute('aria-expanded')==='true')lens(false);
+      else if(run||s.destination)trip();else menu();
     }
     else if(k==='['||k===']')turn(k==='['?-1:1);
     else if(k==='m')openMap();
+    else if(k==='g'&&!run)guideApp.open();
     else if(k==='l'&&!room)openMetro();
     else if(k==='v'&&!room)switchView();
     else if(k==='e'||(k===' '&&!s.drive))interact();
@@ -973,7 +1273,9 @@ function setControls(){
     else if(k==='b')getRide();
     else if(k==='r'&&!room)challenges();
     else if(k==='c'&&!run)photo(true);
-    else if(k==='t'&&!run)weather();
+    else if(k==='t')weather();
+    else if(k==='u')fold();
+    else if(k==='0')resetCamera();
     else if(k==='+'||k==='=')zoom(1.15);
     else if(k==='-')zoom(1/1.15);
   });
@@ -984,6 +1286,8 @@ function setControls(){
 }
 setControls();advance(0);refresh();city.draw(s,0);$('loading').remove();
 canvas.focus({preventScroll:true});requestAnimationFrame(frame);
+guideApp.connect(game);
+if(friends.invited)friends.open();
 // Local movement is ready immediately. A route request can finish any
 // outstanding network preparation synchronously, even on browsers without idle callbacks.
 if(window.requestIdleCallback){

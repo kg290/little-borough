@@ -119,10 +119,10 @@ test('the surveyed offices, neighbouring businesses and vendors have accessible 
   assert.deepEqual(byName('Syngenta India').approach,amar.approach);
   assert.deepEqual(byName('FlytBase Labs').approach,amar.entrances[2]);
   assert.deepEqual(byName('A Taste of Indore').food,['Try poha','poha']);
-  assert.equal(stops.find(p=>p.id==='misal').name,'Dakshin Tiffins');
-  assert.ok(!places.some(p=>/Nisarg Misal|^Taste of Indore$/i.test(p.name)));
+  assert.equal(stops.find(p=>p.id==='misal').name,'Nisarg Misal');
+  assert.ok(!places.some(p=>/Dakshin Tiffins|^Taste of Indore$/i.test(p.name)));
   const row=places.filter(p=>p.key===1462856918).sort((a,b)=>a.approach[0]-b.approach[0]);
-  assert.deepEqual(row.map(p=>p.name),['Dakshin Tiffins','Toy House','7A Detailing','Hotel Sasarwadi Mutton Khanawal','Parihar Cycles']);
+  assert.deepEqual(row.map(p=>p.name),['Nisarg Misal','Toy House','7A Detailing','Hotel Sasarwadi Mutton Khanawal','Parihar Cycles']);
   for(const p of row)assert.ok(paths.canWalk(...p.approach),p.name);
   for(const [name,key] of [['Workflo by OYO',359567489],['iSprout',1462856902],['Bluestone',1462856919]]){
     assert.equal(byName(name).key,key);

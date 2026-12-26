@@ -3,13 +3,14 @@ import {forecast,advanceWeather,conditions} from './baner-weather.js';
 import {createPlayer,stations,playlists} from './baner-radio.js';
 import {metres,distance} from './baner-world.js';
 import {profileStorage} from './baner-profiles.js';
+import {samePin,savedPin} from './baner-navigation.js';
 import {liveries} from './baner-traffic.js';
 
 function loadPins(paths,pinKey){
   try{
     const list=JSON.parse(localStorage.getItem(pinKey));
     return list.filter(p=>typeof p?.name==='string'&&p.name.length<180&&Array.isArray(p.approach)&&
-      p.approach.length===2&&p.approach.every(Number.isFinite)&&paths.canWalk(...p.approach)).slice(0,60);
+      p.approach.length===2&&p.approach.every(Number.isFinite)&&paths.canWalk(...p.approach));
   }catch{return [];}
 }
 export function createPhone(game,studio,friends){
@@ -20,12 +21,11 @@ export function createPhone(game,studio,friends){
   const appList={
     Maps:maps,Cab:cab,Camera:()=>{close();studio.photo(true);},Gallery:()=>studio.gallery(open),
     Music:music,Weather:forecastApp,Messages:messages,Friends:()=>friends.open(open),
-    Film:()=>studio.openFilm(open)
+    Film:()=>studio.openFilm(open),
+    Discover:()=>game.guide.open(),Food:()=>game.guide.open({group:'Food'}),Plan:()=>game.guide.open({page:'plan'})
   };
-  function app(title){
-    sheet(title,'handset app');
-    const row=el('div','',body,'phone-back');
-    button('‹ Apps',open,row);el('b',clock(s.time),row);
+  function app(title,back=open,label='Apps'){
+    sheet(title,'handset app',back,label);
   }
   function open(){
     if(game.racing()){game.trip();return;}
@@ -37,34 +37,42 @@ export function createPhone(game,studio,friends){
     el('span',at.sky.replace(' skies','')+' · '+at.temperature+'°',top);
     const grid=el('div','',body,'apps');
     for(const [name,fn] of Object.entries(appList)){
-      const b=button('',fn,grid);b.dataset.app=name;b.innerHTML=appIcon(name);el('span',name,b);
+      const b=button('',game.child('apps',open,fn),grid);b.dataset.app=name;b.innerHTML=appIcon(name);el('span',name,b);
       if((name==='Music'&&player.active)||(name==='Friends'&&friends.connected)||name==='Messages'&&s.meetup)b.classList.add('live');
     }
     if(player.active)button('♫  '+player.station.title+'   ·   Now playing',music,body,'playing');
   }
-  function favorite(spot){
-    const saved=s.savedPlaces,index=saved.findIndex(p=>distance(p.approach,spot.approach)<1);
-    if(index>=0)saved.splice(index,1);
-    else{
-      const approach=spot.approach.slice(),name=spot.name==='Dropped pin'?'Pin '+Math.round(approach[0])+' / '+Math.round(approach[1]):spot.name;
-      saved.unshift({approach,name,pos:approach,subtitle:'Saved place',id:'favorite:'+approach.join('/')});
-      saved.length=Math.min(saved.length,60);
+  function savePins(){
+    try{localStorage.setItem(pinKey,JSON.stringify(s.savedPlaces));return true;}
+    catch{game.message('Saved for this session only.');return false;}
+  }
+  function importFavorites(places){
+    for(const place of places){
+      const index=s.savedPlaces.findIndex(pin=>samePin(pin,place));
+      if(index<0)s.savedPlaces.push(savedPin(place));
+      else if(!s.savedPlaces[index].guideId)s.savedPlaces[index]=savedPin(place);
     }
-    try{localStorage.setItem(pinKey,JSON.stringify(saved));}
-    catch{game.message('Saved for this session only.');}
+    return savePins();
+  }
+  function favorite(spot){
+    const saved=s.savedPlaces,index=saved.findIndex(p=>samePin(p,spot));
+    if(index>=0)saved.splice(index,1);
+    else saved.unshift(savedPin(spot));
+    return savePins();
   }
   function destinations(cab){
     if(s.savedPlaces.length)el('small','SAVED PLACES',body,'kicker');
     for(const place of s.savedPlaces){
       const row=el('div','',body,'pin-row');
-      button(place.name+' · '+metres(distance(pos(),place.approach)),()=>openMap(place,{cab,traffic:true}),row);
+      button(place.name+' · '+metres(distance(pos(),place.approach)),game.child(cab?'Cab':'Maps',cab?appList.Cab:maps,()=>openMap(place,{cab,traffic:true})),row);
       const remove=button('×',()=>{favorite(place);cab?appList.Cab():maps();},row);
       remove.setAttribute('aria-label','Remove '+place.name);
     }
   }
-  function onboard(){
-    if(!s.bus&&!s.metro&&!s.passenger&&!s.taxi)return false;
-    option('Current trip',s.destination?.name||'Riding together',game.trip,false,'map');
+  const travelling=()=>!!(s.bus||s.metro||s.passenger||s.taxi);
+  function onboard(parent){
+    if(!travelling())return false;
+    option('Current trip',s.destination?.name||'Riding together',game.child(parent,appList[parent],game.trip),false,'map');
     return true;
   }
   function maps(){
@@ -81,25 +89,26 @@ export function createPhone(game,studio,friends){
         close();room.goTo(9);room.walkTo('meter');
       });
     }
-    if(onboard())return;
-    button('Open street map',()=>openMap(null,{traffic:true}),body,'gold');
-    const pinned=s.savedPlaces.some(p=>distance(p.approach,pos())<1);
-    button(pinned?'Remove current pin':'Save current location',()=>{favorite({name:location(),approach:pos()});maps();});
+    if(onboard('Maps'))return;
+    button('Open street map',game.child('Maps',maps,()=>openMap(null,{traffic:true})),body,'gold');
+    const here={name:location(),approach:pos()};
+    const pinned=s.savedPlaces.some(p=>samePin(p,here));
+    button(pinned?'Remove current pin':'Save current location',()=>{favorite(here);maps();});
     if(s.diversions?.length){
       const nearest=s.diversions.reduce((a,b)=>distance(pos(),a.a)<distance(pos(),b.a)?a:b);
-      option('Road works · '+nearest.road,'Alternating traffic · View ahead',()=>{
+      option('Road works · '+nearest.road,'Alternating traffic · View ahead',game.child('Maps',maps,()=>{
         const approach=paths.nearest(...nearest.a);
         if(approach)openMap({name:nearest.road,subtitle:'Temporary signals',id:'works',approach,pos:approach},{traffic:true});
-      });
+      }));
     }
     destinations(false);
   }
   function cab(){
     app('Cab');
-    if(onboard())return;
+    if(onboard('Cab'))return;
     el('small','PICKUP',body,'kicker');el('h3',location());
     el('p','Choose a destination to see your pickup time. Your cab meets you at the nearest reachable lane.');
-    button('Where to?',()=>openMap(null,{cab:true,traffic:true}),body,'gold');
+    button('Where to?',game.child('Cab',cab,()=>openMap(null,{cab:true,traffic:true})),body,'gold');
     destinations(true);
   }
   function forecastApp(){
@@ -115,7 +124,7 @@ export function createPhone(game,studio,friends){
     button(s.dynamicWeather?'Keep this weather':'Follow forecast',()=>{
       s.dynamicWeather=!s.dynamicWeather;advanceWeather(s,0);save();forecastApp();
     },body,'gold');
-    button('Time and weather controls',weather);
+    button('Time and weather controls',game.child('Weather',forecastApp,weather));
   }
   function music(){
     player.watch(()=>{});
@@ -152,7 +161,7 @@ export function createPhone(game,studio,friends){
     if(s.meetup){
       el('small','MEETING PLANNED',body,'kicker');
       const {person,place}=s.meetup;
-      option(person.name,place.name+' · '+metres(distance(pos(),place.approach)),()=>travel(place));
+      option(person.name,place.name+' · '+metres(distance(pos(),place.approach)),()=>travelling()?conversation(person):travel(place));
       button('Cancel plans',()=>{s.neighborhood.cancelMeet();messages();});
     }
     for(const person of s.neighborhood.contacts()){
@@ -160,7 +169,7 @@ export function createPhone(game,studio,friends){
     }
   }
   function conversation(person){
-    app(person.name);
+    app(person.name,messages,'Messages');
     const thread=el('div','',body,'thread');
     const add=(text,mine=false)=>el('p',text,thread,mine?'out':'in');
     add(person.greeting);
@@ -168,9 +177,9 @@ export function createPhone(game,studio,friends){
     if(pending){
       add('See you at '+pending.place.name+'?',true);
       add(person.arrived?'I’m here. Look for my name by the entrance.':'On my way. Meet you outside!');
-      button('Navigate to '+pending.place.name,()=>travel(pending.place),body,'gold');
+      if(!travelling())button('Navigate to '+pending.place.name,()=>travel(pending.place),body,'gold');
     }
-    if(s.bus||s.metro||s.taxi||s.passenger){
+    if(travelling()){
       el('small','Finish your ride to arrange a meetup.');return;
     }
     el('small','REPLY',body,'kicker');
@@ -180,8 +189,7 @@ export function createPhone(game,studio,friends){
         else add('Can’t get there right now. Try another place?');
       });
     }
-    button('‹ Conversations',messages);
   }
   document.addEventListener('visibilitychange',()=>player.pause(document.hidden));
-  return {open,favorite,stopMusic:player.stop};
+  return {open,favorite,importFavorites,stopMusic:player.stop};
 }

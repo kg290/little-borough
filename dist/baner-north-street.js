@@ -6,6 +6,8 @@ export function northVerge(x,y){
   return x>119&&x<347&&y>-678&&y<-461||
     x>282&&x<344&&y>-325&&y<-253||
     x>327&&x<352&&y>-466&&y<-444||
+    x>345&&x<455&&y>-447&&y<-425||
+    x>473&&x<508&&y>-84&&y<0||
     x>-122&&x<-70&&y>-801&&y<-665;
 }
 
@@ -33,7 +35,7 @@ export const northWalls=[...railings,...granite.map(([a,b])=>[a,b,'granite'])];
 
 export function northGround(view,path,slab){
   const overlaps=(l,t,r,b)=>view.left<=r&&view.right>=l&&view.top<=b&&view.bottom>=t;
-  if(!overlaps(-143,-817,366,-237))return;
+  if(!overlaps(-143,-817,532,48))return;
   // Lay the short side of each plaza from kerb to facade. Two different
   // bands distinguish public paving from a ramp or a private parking bay.
   function court(a,b,c,d,tint,band='#9b86685c'){
@@ -44,6 +46,27 @@ export function northGround(view,path,slab){
     const at=(p,q,f)=>[p[0]+(q[0]-p[0])*f/width,p[1]+(q[1]-p[1])*f/width];
     for(const [z,h,color] of [[0,1.28,band],[0,.19,'#d6c2a4'],[1.28,.12,'#716759']])
       slab(at(a,d,z),at(b,c,z),at(b,c,z+h),at(a,d,z+h),color);
+  }
+  // V18's long return has separate parking and a clear walkway between
+  // the two service drives. Keep the upper-storey entrance unobstructed.
+  if(overlaps(345,-448,455,-421)){
+    court([346,-431],[454,-432.7],[454,-447],[345.8,-446.6],'#b29e89','#916d58');
+    court([345,-427.6],[399,-428.6],[398,-425.3],[344,-424.2],'#bca78b');
+    slab([398,-435],[450,-435.7],[450,-430],[398,-429],'#75814e');
+    for(const x of [353,372,389,408,436]){
+      slab([x,-440],[x+8,-440],[x+8,-435.6],[x,-435.6],'#857e72');
+      for(const i of [0,2.7,5.4,7.9])
+        slab([x+i,-440],[x+i+.12,-440],[x+i+.12,-435.6],[x+i,-435.6],'#f4e7c3');
+    }
+  }
+  if(overlaps(472,-88,532,47)){
+    court([474,-83],[474,-57],[505,-57],[505,-85],'#a99883');
+    court([474,-57],[496,0],[507,0],[505,-57],'#b7a791','#a17659');
+    court([496,0],[515,46],[528,47],[507,0],'#af9e87');
+    slab([482,-74],[487,-74],[487,-61],[482,-61],'#788857');
+    slab([492,-52],[497,-52],[497,-28],[492,-28],'#827a70');
+    for(let y=-52;y<=-28;y+=3)
+      slab([492,y],[497,y],[497,y+.14],[492,y+.14],'#f4e7ca');
   }
   if(overlaps(135,-518,286,-441)){
     court([142,-480],[200,-481],[201,-449],[154,-447],'#988f7f');
@@ -87,6 +110,13 @@ export function northGround(view,path,slab){
 }
 
 const parked=[
+  [354.3,-438,.05,.99,23,'car'],[357.1,-438,-.11,1,81,'car'],
+  [374,-437.8,-.2,.98,21],[375.4,-437.8,-.18,.98,31],[376.9,-437.8,-.1,1,33],
+  [390.4,-437.8,0,1,28,'car'],[394.9,-437.8,.15,1,71,'auto'],
+  [409.3,-437.8,-.12,.98,55,'car'],[414.7,-437.8,.11,1,33,'car'],
+  [494.5,-50.5,-1,.06,19,'car'],[494.5,-44.5,.97,-.06,60,'car'],
+  [494.5,-41.5,-.95,.13,11,'car'],[494.5,-35.5,-.99,-.02,43,'car'],
+  [494.6,-32,-1,.11,56],[494.6,-30.5,-.94,.1,41],
   ...Array.from({length:7},(_,i)=>[322+i*.48,-290+i*1.52,-.83,.55,19+i]),
   ...Array.from({length:4},(_,i)=>[169+i*3.55,-478.4,.07,-1,31+i,'auto']),
   [216,-493.6,.99,.03,9,'auto'],[229,-494,.99,.03,6,'auto'],
@@ -97,6 +127,7 @@ const parked=[
   [-105.9,-767,-.99,-.12,61],[-105,-753,-.96,-.25,63]
 ];
 const walkers=[
+  [361.4,-441,9],[363,-441.3,4],[396.6,-440.6,2],[499,-21,3],[499.7,-22.9,8],[500,-59,5],
   [329.5,-266.2,2],[330.3,-271.4,5],[320.1,-299,4],[307.3,-284.5,6],
   [151.7,-468.4,9],[184.6,-478.6,8],[160.6,-465.3,4],[190,-459,8],
   [170,-492,5],[200.1,-499.8,2],[242,-495.1,3],[257.3,-510.3,6],[278,-541,5],[292,-569.8,9],
@@ -233,7 +264,7 @@ function roadsideStall(g){
 }
 
 export function northBlock(c,p,s,add,visible,panel,sprite){
-  if(!visible(238,-296,576)&&!visible(221,-474,648)&&!visible(311,-591,560)&&!visible(-94,-729,481))return;
+  if(!visible(238,-296,576)&&!visible(221,-474,648)&&!visible(311,-591,560)&&!visible(-94,-729,481)&&!visible(498,-36,240))return;
   const {plant,person,park,street,depth}=blockProps(c,p,s,add,visible,sprite);
   const clear=(x,y)=>!street||p(x,y)[2]>=depth-1.34;
   for(const pos of parked)park(...pos);
@@ -250,6 +281,8 @@ export function northBlock(c,p,s,add,visible,panel,sprite){
     }
   }
   for(const [x,y,n,dx,dy] of [[155,-468,7,1.52,-.02],[289,-310,7,1.6,.03],
+    [347,-440.8,4,1.39,0],[378,-441,5,1.39,0],[401,-441,5,1.4,0],
+    [500.3,-75,8,0,1.34],[501,-38,5,0,1.42],[502,-16,4,0,1.44],
     [322.4,-643,4,.08,1.72],[323.1,-637,3,.08,1.6],[323.4,-617,3,.03,1.23],
     [-110,-797,5,.22,1.33],[-85.3,-716.8,5,.12,1.4]]){
     for(let i=0;i<n;i++)plant(x+i*dx,y+i*dy,12+i,.93+.1*Math.sin(i),x>320?'pot':'bush');
@@ -266,6 +299,8 @@ export function northBlock(c,p,s,add,visible,panel,sprite){
     label(g,'बाणेर पोलीस स्टेशन',0,-10,24,4,'#b24736');r(-8,-8,16,1,'#877a63');
   },.31,.95);
   put(207.8,-496.1,16,g=>roundel(g,'TOSCANO','#244333','#efdcb2'),.68,.72);
+  put(386,-440.2,20,g=>roundel(g,'V18','#292932','#f3d8a3'),1,0);
+  put(501.5,-25,18,g=>roundel(g,'SI NONNA’S','#a3452e','#fff0cd'));
   put(237,-497.3,16,g=>roundel(g,'TACO BELL','#ede6d4','#713569'),.76,.65);
   put(288,-552,16,g=>roundel(g,'BURGER KING','#eee2c8','#b83022'),.51,.85);
   for(let i=0;i<9;i++)put(293+i*.16,-633+i*6.67,68,g=>officeGate(g,i),.024,1);

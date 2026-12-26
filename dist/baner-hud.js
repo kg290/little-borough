@@ -6,6 +6,166 @@ const palette={
   P:'#f15794',p:'#993562',L:'#95eddf',V:'#43aebe',v:'#207387',G:'#79b66a',g:'#397464'
 };
 const tools={
+  meal:[
+    '       X   X  X',
+    '      X   X    X',
+    '       X   X  X',
+    '    ##############',
+    '  ##OYYRWWYGYRYCOO##',
+    ' #TYWYGGWWWGYOOYWTT#',
+    '######################',
+    '#WWWWWWWWWWWWWWWWWWCC#',
+    ' ####################',
+    ' #RWRRRRRRRRRRRRRRrr#',
+    '  #RWRRRRRRRRRRRRrr#',
+    '  #RRRRRRRRRRRRRrrr#',
+    '   #RRRRRRRRRRrrrr#',
+    '    ##rrrrrrrrrr##',
+    '      ##########',
+    '      #WWWWWWCC#',
+    '      ##########'
+  ],
+  walk:[
+    '          ######',
+    '        ##RRRRrr###',
+    '       #rRRR########',
+    '       ##XXXCCC#',
+    '       #XX#CC#WC#',
+    '        #XTCCCCC#',
+    '        ##TTTTT#',
+    '      ##vv#LLv##',
+    '     #CC#vLVVVC#',
+    '     #CC#vVVVv#C#',
+    '      ##vVVvv#TCC#',
+    '       #XXXXX####',
+    '       #AADDDX#',
+    '      #AD##XDD#',
+    '     #AX#  #XD#',
+    '    #rR#   #RRr##',
+    '    #WW#   #WWWW#',
+    '     ##     ####'
+  ],
+  bike:[
+    '              ######',
+    '             #LLv##X#',
+    '    #####    #V#  ##',
+    '   #XXDX#   #LV#',
+    '    ##V######VV#',
+    '     #VRRRRRRVV#',
+    '    ##V#r# #RV#V##',
+    '  ##BB#Vr###r##VBB##',
+    ' #WX#V##V##r##V#V#XA#',
+    ' #X#V#  #Vr##V# #V#X#',
+    '#XX#V####WW#XX# #V#XX#',
+    '#XX#VVVVVA##XX#  ##XX#',
+    ' #XX# ## #  #XX## #X#',
+    ' #AX###X#   #AX####X#',
+    '  ##XXX#     ##XXX##',
+    '    ###        ###'
+  ],
+  scooter:[
+    '              ####',
+    '             #RRRW#',
+    '          ####rrWW#',
+    '         #DX#R#rr#',
+    '   #######  #RRC#',
+    '  #DAXXXX#   #rR#',
+    '  #RRrrr#   #rRR#',
+    ' #RWWWVR#   #rRR##',
+    '#rRRRRRr#  #rR#RRR##',
+    '#r#####r####R##rrRRR#',
+    '##XAAAX#DDDD# #XAAAX#',
+    ' #XBWBX###### #XBWBX#',
+    ' #XAAAX#      #XAAAX#',
+    '  #XXX#        #XXX#',
+    '   ###          ###'
+  ],
+  motorcycle:[
+    '           ##  ##',
+    '           #A##LL#',
+    '  ##     ###DX#VL#',
+    ' #RR#####VLLL#WWC#',
+    ' #rrXXX#LLLVV##WC#',
+    '  ##AA##VVvvD#X###',
+    '   #XX####XADX#A#',
+    '  ##vVv#AA#XDX#VA###',
+    ' #XX###XBBXDX#X#BAAX#',
+    '#XAAAX#XADX# #XAA#X##',
+    '#AXBAXXABBX# #XBBAX#',
+    '#XXXXXX####  #XAAAX#',
+    ' #XXX#        #XXX#',
+    '  ###          ###'
+  ],
+  car:[
+    '      #########',
+    '    ##WWRRRRRrr##',
+    '   #r#LVL#LLLLVv#',
+    '  #R#LVVV#LVVVVv##',
+    '  #R#Vvvv#VvvvVVv#',
+    ' #R#######DDDDDDD##',
+    '#RWWRRRRRRRRRRRWWW#',
+    '#rRRRRRr#BBBBBBBBB##',
+    '#r####RR######DDDWW#',
+    '##XAAX#rW#XDDDDXD##R#',
+    ' #XBBX#rr#AXXWXXADDr#',
+    ' #XAA#XrX#BB#####XX##',
+    '  ### ####AX#   #XX#',
+    '          ##     ##'
+  ],
+  taxi:[
+    '        #####',
+    '       #YYYYY#',
+    '      #########',
+    '    ##WWWWWWWWB##',
+    '   #B#LVL#LLLLVv#',
+    '  #W#LVVV#LVVVVv##',
+    '  #W#Vvvv#VvvvVVv#',
+    ' #W#######DDDDDDD##',
+    '#WC#Y#Y#Y#WWWWWWWW#',
+    '#Y#Y#Y#Y#BBBBBBBBB##',
+    '#B####WW######DDDWW#',
+    '##XAAX#BW#XDDDDXD##B#',
+    ' #XBBX#BB#AXXYXXADDB#',
+    ' #XAA#XAX#BB#####XX##',
+    '  ### ####AX#   #XX#',
+    '          ##     ##'
+  ],
+  bus:[
+    '      ###########',
+    '    ##WWWBBBWWWWW##',
+    '  ##WWB##YYYOOYYXY#',
+    ' ##L#L#v###########',
+    '#W#V#V#D#LVLLLVLLV#',
+    '#W#V#V#D#VLWLVLVVV#',
+    '#B#v#v#D#VLVVLVVVv#',
+    '#B#####D#vvvvvvvvv#',
+    '#RRRrRRR###########',
+    '#rrrRRRRRWWWWWWWWR#',
+    '#W#X#WB##RRRRRRRrR#',
+    '#B#A#B#X#W######WW#',
+    ' ##X###A#RR#YY#RRr#',
+    '  ##  #X#XXXXXXXXX#',
+    '      #X# ##    ##',
+    '       #'
+  ],
+  guide:[
+    '   ################',
+    '   #WWWWWWWWWWCCCC#',
+    '  #RRWWWRRRRWWWRRRR#',
+    '  #RRWWWrrrrCCCrrrr#',
+    ' #RRWWWWRRRRWWWWRRRR#',
+    ' #rrCCCCrrrrCCCCrrrr#',
+    '  ##r##O####O##r###r',
+    '  #W#LLVVVVV#WWWW##',
+    '  #W#LLVVVVV#GCYL##',
+    '  #W#LVVvVvV#WWWW##',
+    '  #C#########CCOC##',
+    '  #CWCCCCCCC#CCOC##',
+    '  #OOOOOOOOO#CCOC##',
+    ' ###################',
+    ' #BBBBBBBBBBBBBBBBA#',
+    ' ###################'
+  ],
   map:[
     '             ####',
     '            #RWRr#',
@@ -112,7 +272,10 @@ const tools={
 };
 export function drawTools(nav){
   for(const el of nav.querySelectorAll('[data-tool]')){
+    const previous=el.firstElementChild;
+    if(previous?.dataset.art===el.dataset.tool)continue;
     const pixels=tools[el.dataset.tool],canvas=document.createElement('canvas');
+    canvas.dataset.art=el.dataset.tool;
     canvas.width=24;canvas.height=20;canvas.setAttribute('aria-hidden','true');
     const c=canvas.getContext('2d'),top=Math.ceil((20-pixels.length)/2);
     pixels.forEach((row,y)=>{
@@ -120,7 +283,7 @@ export function drawTools(nav){
         c.fillStyle=palette[row[x]];c.fillRect(x+1,y+top,1,1);
       }
     });
-    el.append(canvas);
+    el.replaceChildren(canvas);
   }
 }
 

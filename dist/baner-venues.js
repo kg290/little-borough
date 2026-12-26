@@ -9,7 +9,7 @@ const read=(label,text,edge)=>({action:'inspect',label,text,edge});
 export const servingAt=(hour=12)=>hour>=7||hour<1;
 const menus={
   highstreet:['High Street','#aa4339','Grilled paneer, green chutney and a tall glass of cold coffee.'],
-  misal:['Dakshin','#1b7366','A crisp dosa with little steel bowls of sambar and coconut chutney.'],
+  misal:['Nisarg','#ad482b','Misal topped with crunchy farsan, onion and coriander, served with warm pav.'],
   coffee:['Roast bar','#28647c','A hand-poured coffee and warm orange cake.'],
   chai:['Agastya','#a34b25','Buttered pav and a skillet of bhaji topped with fresh coriander.'],
   dot:['Dot Com','#534c78','A bowl of kanda poha with lime soda and a sprig of mint.'],

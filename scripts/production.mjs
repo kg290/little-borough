@@ -74,8 +74,9 @@ export async function production(directory) {
   // module. Rooms load only when the player walks through a door.
   const {outputFiles} = await esbuild.build({
     absWorkingDir:dist,
-    entryPoints:['baner.js', 'baner-rooms.js', 'game.js', 'lofi-audio.js'],
+    entryPoints:['baner.js', 'baner-rooms.js', 'baner-online.js', 'baner-discovery.js', 'game.js', 'lofi-audio.js'],
     bundle:true, format:'esm', target:'es2022', minify:true,
+    define:{__PLACES_BROWSER_KEY__:JSON.stringify(process.env.PUBLIC_GOOGLE_MAPS_BROWSER_KEY?.trim()||'')},
     write:false, outdir:assets
   });
   const urls = {};
@@ -97,6 +98,7 @@ export async function production(directory) {
   await asset('baner-map.json', packMap(JSON.parse(map)));
   await asset('baner-terrain.json', packMap(JSON.parse(await read('baner-terrain.json'))));
   await asset('CDLA-Permissive-2.0.txt', await read('CDLA-Permissive-2.0.txt'));
+  await asset('baner-discovery.css',await read('baner-discovery.css'));
   for (const file of (await readdir(join(dist, 'art'))).sort()) {
     await asset('art/' + file, await readFile(join(dist, 'art', file)));
   }
@@ -137,10 +139,11 @@ export async function production(directory) {
   // Prebuilt deployments share the Git integration's headers but skip its build step.
   const {headers} = JSON.parse(await readFile(join(root, 'vercel.json'), 'utf8'));
   for(const folder of ['api','server','dist'])await mkdir(join(directory,folder),{recursive:true});
-  for(const file of ['api/pune.js','server/pune-store.js','dist/baner-avatars.js','dist/baner-profiles.js']){
+  for(const file of ['api/pune.js','server/pune-store.js','server/online-ticket.js','dist/baner-avatars.js','dist/baner-profiles.js']){
     await copyFile(join(root,file),join(directory,file));
   }
   const {dependencies}=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
+  for(const name of Object.keys(dependencies))if(name.startsWith('@colyseus/'))delete dependencies[name];
   await writeFile(join(directory,'package.json'),JSON.stringify({private:true,type:'module',dependencies},null,2)+'\n');
   await writeFile(join(directory, 'vercel.json'), JSON.stringify({outputDirectory:'public', headers}, null, 2) + '\n');
   return {build, site};

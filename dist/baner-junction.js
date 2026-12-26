@@ -198,13 +198,13 @@ export function junction(c,p,s,add){
       if(n)spot(c,a,b,2.3*k,.56);
     });
   }
-  for(const [x,y,shop] of [[-6.5,54,true],[62,48,false]]){
+  for(const [x,y,shop] of [[-6.5,54,true],[60,42,false]]){
     const [u,v]=p(x,y);
     if(n)add.light?.(x,y,6.8,shop?'#f5699c':'#78caff',.53);
-    if(shop&&add.vehicle){
-      // A square sign aimed up Baner Road. Its narrow end faces traffic
-      // coming from Fabindia, leaving the two showroom doors in view.
-      const a=p(x+1.8,y-2.6),b=p(x-1.8,y+2.6);
+    if(add.vehicle){
+      // Face the two hoardings along the road, leaving a clear view across
+      // the pavement to Fabindia and Food Farmaish.
+      const a=shop?p(x+1.8,y-2.6):p(x-3,y-1.1),b=shop?p(x-1.8,y+2.6):p(x+3,y+1.1);
       if(Math.min(a[2],b[2])<depth*.7)continue;
       add(x,y,()=>{
         const k=(v-p(x,y,1)[1])*.096;
@@ -212,7 +212,7 @@ export function junction(c,p,s,add){
           line(c,[u,v],[u,v-101*k],Math.max(1,k*4),'#625f5e');return;
         }
         c.translate(u,v);c.transform((b[0]-a[0])/110,(b[1]-a[1])/110,0,k,0,0);
-        hoarding(c,n,true,s,b[0]<a[0]);
+        hoarding(c,n,shop,s,b[0]<a[0]);
       },true);
       continue;
     }

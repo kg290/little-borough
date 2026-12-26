@@ -52,6 +52,65 @@ export function bizBayFacade(g,w,h,m,b,front){
       block(x,y+(height-y)-5+i*2,a,1,'#706f6e');
     }
   }
+  function bank(x,y,a,accent){
+    entrance(x,y,a);
+    const lamp=night?'#ffde92':'#dae7df',u=x+a*.05,v=height-7;
+    // Cash machine with a recessed screen, lobby chairs and teller desks.
+    block(u,v-13,7,13,'#172838');block(u+.5,v-12,6,12,ivory);
+    block(u+.5,v-12,6,2,accent);block(u+1.3,v-9,4.4,3,coal);
+    block(u+2,v-8.4,3,1.55,'#64aebd');block(u+1.3,v-5,4.4,1,'#2f3a3e');
+    block(u+.5,v-3,6,3,'#a8a7a2');
+    for(const j of [1,3,4]){
+      const left=x+j*a/5+1.4,span=a/5-2.8;
+      block(left,y+3,span,1,lamp);block(left,v-3,span,3,'#27333e');
+      if(j===1){
+        for(let i=0;i<3;i++){
+          const chair=left+i*span/3;
+          block(chair,v-5,span/3-1,3,accent);block(chair,v-2,span/3,1,ivory);
+        }
+      }else{
+        block(left,v-5,span,5,'#878382');block(left,v-5,span,1,ivory);
+        block(left+1,v-8,5,3,'#102331');block(left+2,v-8,3,1,'#6cb2c3');
+        block(left+span-2,v-7,1,2,'#cf993d');
+      }
+      block(left+1,y+4,1.6,v-y-4,'#c3e3e741');
+    }
+    for(const d of [-1,1])block(x+a/2+d,v-9,1,6,ivory);
+  }
+  function foodWindow(x,a,bakery){
+    const frame=bakery?'#704149':'#653627',warm=bakery?'#e6ad8c':'#ba6b39';
+    const lamp=night?'#fff2a3':'#ffe0ad';
+    for(const left of [x+.8,x+a*.61]){
+      const span=a*.37;
+      block(left,175,span,15,frame);block(left+.8,176,span-1.6,12,warm);
+      block(left+1,176,span-2,1,lamp);block(left+1,178,span-2,9,'#483237');
+      if(bakery){
+        // Chocolate, berry and cream cakes in a two-shelf glass case.
+        for(let j=0;j<2;j++)for(let i=0;i<3;i++){
+          const u=left+1.5+i*(span-2)/3,v=180+j*4;
+          block(u,v,2.7,1.8,['#b56a46','#e28b8a','#fcdf9d'][(i+j)%3]);
+          block(u,v-.4,2.7,.72,ivory);block(u+.7,v-1.2,.8,.8,'#d22343');
+        }
+        for(const y of [182,186])block(left+.6,y,span-1.2,.8,lamp);
+        block(left+.8,187,span-1.6,2,'#dcad9c');
+      }else{
+        // Backlit spice tins and steel serving pots.
+        for(let i=0;i<4;i++){
+          const u=left+1.5+i*2.3;
+          block(u,179,1.55,2,i%2?'#dfb449':'#d0704a');block(u,178.5,1.55,.65,ivory);
+        }
+        block(left+1,181,span-2,.74,lamp);block(left+1,186,span-2,3,'#a05c35');
+        for(const u of [left+1.7,left+6.1]){
+          block(u,183,3.5,3,'#a2aaa4');block(u+.4,183,.8,3,ivory);
+          block(u-.4,182.6,4.4,.8,'#dbd7c0');block(u+1,182,1.3,.7,coal);
+        }
+      }
+      block(left+1.8,176,1,13,'#c3e3e744');
+    }
+    const mid=x+a/2;
+    block(mid-2.6,176,5.2,13,'#4e4440');block(mid-2.4,177,4.8,5,'#789092');
+    block(mid-2.4,183,4.8,1,ivory);block(mid-1,181,.8,6,lamp);
+  }
   function corner(span,tint){
     block(0,0,span,height,coal);
     block(0,0,span,7,white);block(0,6,span,1,'#bac7cd');
@@ -125,7 +184,7 @@ export function bizBayFacade(g,w,h,m,b,front){
     for(let i=0;i<4;i++){
       block(50,88+i*3,27-i*2,1,'#866d69');block(81,88+i*3,25-i*3,1,'#886962');
     }
-    entrance(20,119,98);
+    bank(20,119,98,'#b52b40');
     for(let x=24;x<112;x+=19)block(x,130,15,1,'#f4eada70');
     // The office entrance sits in a separate dark recess between fin banks.
     block(118,0,68,144,'#191d24');
@@ -157,6 +216,12 @@ export function bizBayFacade(g,w,h,m,b,front){
       for(let i=0;i<4;i++)block(162-i*8,14+i*23,7,1,'#ffdea3');
     }
     block(0,8,15,7,'#bfc0ba');word('GARGI INN',7.5,11.5,14,4,'#6b1c31');
+    block(32,9,74,13,'#44324a');block(33,10,72,11,'#fff3df');
+    block(36,14,8,3,'#c3546d');block(39,11,2,9,'#c3546d');
+    word('NOVA IVF',69,16,44,9,'#722955');
+    block(93,10,12,11,'#853458');word('5F',99,16,10,7,ivory);
+    block(124,9,56,13,'#1c1b23');block(125,10,54,1,'#d8b989');
+    word('MACHU',146,16,34,8,'#f6d6a0',true);word('6F',172,16,9,6,ivory);
     block(30,57,78,17,'#172327');block(31,58,76,15,'#263a3f');
     word('MystyQ',58,65,48,12,'#e7c787',true);word('THE SPA',93,68,21,5,ivory);
     block(20,106,98,13,'#faf6ec');
@@ -216,8 +281,9 @@ export function bizBayFacade(g,w,h,m,b,front){
     block(0,164,width,32,'#888686');glazing(6,166,238,25,panes);
     dusk();return true;
   }
-  entrance(0,173,68);entrance(68,173,67);
+  bank(0,173,68,'#153969');bank(68,173,67,'#087cad');
   entrance(135,164,45);entrance(180,173,37);entrance(217,174,33);
+  foodWindow(180,37,true);foodWindow(217,33,false);
   for(const x of [136,152,174]){
     block(x,143,6,48,'#948977');block(x,143,4,48,'#e1d4ba');block(x,143,1,48,ivory);
     block(x,185,5,5,'#a29387');
@@ -238,7 +304,15 @@ export function bizBayFacade(g,w,h,m,b,front){
   block(159,177,6,1,'#cfbf91');block(164,183,1,5,ivory);
   block(167,176,3,14,night?'#ffc671':'#94795a');
   block(167,179,3,1,'#4b3026');block(167,185,3,1,'#4b3026');
-  for(let j=0;j<5;j++)block(141+j*2,177-(j%3),1,5+(j%3)*2,'#d1a36e');
+  block(142,165,10,25,'#312525');block(143,166,8,23,'#683e27');
+  for(const x of [143,149]){
+    block(x,166,2,19,'#956240');block(x,169,2,3,'#ffdc95');
+  }
+  for(let j=0;j<3;j++){
+    block(144,175+j*2,6,1.4,'#b5b5a9');block(145,175+j*2,3,.62,white);
+  }
+  block(143,181,8,1.3,ivory);block(143,183,8,6,'#4c3734');
+  for(let j=0;j<4;j++)block(143+j*2,183,.8,6,'#d1a36e');
   dusk();
   block(153,165,22,10,'#243430');block(153,165,22,1,'#cc9254');
   word('B-102',164,168.15,19,4.6,'#f3d397');
@@ -252,11 +326,13 @@ export function bizBayFacade(g,w,h,m,b,front){
   word('BANER BIZ BAY',54,58,84,6,white);word('बाणेर बिझ बे',205,58,66,6,white);
   block(60,98,57,8,'#304761');word('CLOUD INTELLECT',88,102,54,5,white);
   block(173,76,32,8,'#b22831');word('Nilons',189,80,28,7,ivory,true);
+  block(131,120,62,8,'#19404a');block(182,120,11,8,'#217877');
+  word('CrelioHealth',156,124,45,6,white);word('8F',187,124,8,5,white);
   block(0,143,68,16,'#50352b');
   word('ANURA',34,149,48,9,'#f0cd96');
   word('WELLNESS SPA & SALON',34,156,62,5,ivory);
   block(68,143,67,10,'#faf0d5');
-  word("mother's kitchen",101,148,63,8,'#a62d35',true);
+  word("MARATHI BANA",101,148,63,8,'#a62d35',true);
   block(68,153,67,7,'#31424a');
   for(let x=69;x<135;x+=11)block(x,153,1,7,'#82959b');
   for(const x of [91,113]){

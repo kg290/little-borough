@@ -141,7 +141,7 @@ export function imperiaFacade(g,w,h,m,b,front){
     r(322,39,79,160,coal);
     for(let j=0;j<4;j++){
       const y=39+j*40;
-      r(326,y+3,71,35,['#85374b','#285665','#298483','#a65764'][j]);
+      r(326,y+3,71,35,['#85374b','#285665','#35603c','#a65764'][j]);
       r(326,y+3,71,1,'#ffefee80');r(326,y+35,71,3,'#350c2733');
     }
     canopy();
@@ -249,11 +249,11 @@ export function imperiaFacade(g,w,h,m,b,front){
     if(edge===3){
       text('फॅबइंडिया',40,223,67,13,ivory);text('FABINDIA',124,223,87,15,ivory);
     }else{
-      text('NOVA IVF',361,59,66,12,ivory);
-      for(const y of [79,119]){
-        text('Femcare',361,y+15,61,13,ivory);
-        text('Fertility',361,y+27,51,10,ivory);
-      }
+      text('VCN WORKSPACE',361,59,71,10,ivory);
+      text('Femcare',361,94,61,13,ivory);
+      text('Fertility',361,106,51,10,ivory);
+      text('ORGANIC',361,134,61,11,'#fffbd8');
+      text('INDIA',361,146,41,10,'#f3d086');
       text('FABINDIA',361,179,66,12,ivory);
     }
   }

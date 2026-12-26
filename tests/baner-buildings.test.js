@@ -52,7 +52,7 @@ test('the projected wall resolves the actual shop even from an oblique angle',t=
   for(const [w,h] of [[360,640],[640,360]]){
     const cam=camera(174,111,w,h,1);
     walls.collect(cam,[row],{night:0},[]);
-    for(const [a,name] of [[.88,'Dakshin Tiffins'],[.66,'Toy House'],[.46,'7A Detailing'],
+    for(const [a,name] of [[.88,'Nisarg Misal'],[.66,'Toy House'],[.46,'7A Detailing'],
       [.29,'Hotel Sasarwadi Mutton Khanawal'],[.1,'Parihar Cycles']]){
       const [x,y]=cam.project(188.4-a*26.5,140.4-a*7.6,3.9);
       assert.equal(walls.pick(x,y),row);
@@ -214,13 +214,13 @@ test('street textures fill the wall directly, with readable landmark and restaur
     ['amar',199,196,true,0,'syngenta','Paradigm','सिंजेंटा'],
     ['amar',48,196,false,13,'FlytBase','ALTEN','Mylab','315'],
     ['amar',48,196,false,16,'अल्टेन','मायलॅब'],
-    ['avenue',207,133,false,2,'AVENUE IMPERIA','FABINDIA','NOVA IVF','Femcare'],
+    ['avenue',207,133,false,2,'AVENUE IMPERIA','FABINDIA','VCN WORKSPACE','Femcare'],
     ['avenue',88,133,true,3,'AVENUE IMPERIA','FABINDIA','फॅबइंडिया'],
     ['highstreet',840,46,true,0,'BALEWADI HIGH STREET','GONG'],
     ['highstreet',840,46,false,1,'THE URBAN FOUNDRY','STARBUCKS'],
     [1379102888,121,157,true,2,'SAMSUNG','BOSCH','WOODEN STREET','DYNAMIC DISTRIBUTORS'],
     [652379169,145,224,true,7,'Croma','क्रोमा'],
-    [359786462,64,134,true,0,'INTERIOR COMPANY','digiCloud'],
+    [359786462,64,134,true,0,'INTERIOR COMPANY','digiCloud',"ANNIE'S"],
     [359567702,80,55,true,0,'स्नॅक्स'],
     [359786434,76,64,true,0,'दावणगिरी','लोणी डोसा'],
     [1481769133,140,30,true,0,'M  •  BALEWADI HIGH STREET']
@@ -238,7 +238,7 @@ test('street textures fill the wall directly, with readable landmark and restaur
         assert.ok(positions.syngenta[1]>positions.Paradigm[1]);
         assert.ok(!signs.includes('ALTEN'));
       }
-      if(key==='avenue'&&edge===2)assert.ok(positions['NOVA IVF'][1]<positions.Femcare[1]);
+      if(key==='avenue'&&edge===2)assert.ok(positions['VCN WORKSPACE'][1]<positions.Femcare[1]);
       if(key===359786462){
         assert.ok(positions.digiCloud[1]<positions['INTERIOR COMPANY'][1]);
         assert.ok(!signs.some(word=>/Orion|Dhande|Barbecues/i.test(word)));
@@ -249,7 +249,7 @@ test('street textures fill the wall directly, with readable landmark and restaur
   // A side wall can become the largest on screen without becoming the entrance.
   for(const [id,edge,w,forbidden] of [
     [359567759,17,238,/syngenta|XORIANT|PubMatic/],
-    [1389330264,0,207,/FABINDIA|NOVA IVF|Femcare/],
+    [1389330264,0,207,/FABINDIA|VCN WORKSPACE|Femcare/],
     [1379102888,3,139,/SAMSUNG|BOSCH|DYNAMIC DISTRIBUTORS/i],
     [652379169,4,106,/crom/i],
     [359786462,1,440,/Orion|Dhande|INTERIOR COMPANY|digiCloud/i],

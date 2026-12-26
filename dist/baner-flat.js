@@ -6,7 +6,7 @@ import {flatPainter} from './baner-flat-art.js';
 const outfits=['red','teal','gold','violet'];
 const outfitName=value=>value==='red'?'Original':value[0].toUpperCase()+value.slice(1);
 const channels=['Off','Pune weather','Football','City lights'];
-const seats={sofa:[8.74,4.56,6],dining:[4.25,8.22,3],bistro:[5.42,12.52,6]};
+export const seats={sofa:[8.74,4.56,6],dining:[4.25,8.22,3],bistro:[5.42,12.52,6]};
 const cats=['Chiku','Miso','Biscuit'];
 const hall=x=>x>14;
 const outside=y=>y>10.7;
@@ -251,9 +251,13 @@ export function createFlat(stop,{flat={},state={},entry,profileName='',save=()=>
   return {
     name:stop.name+' · Flat 5B',entry,exitDoor:'front-door',floor:0,floors:1,destinations:['Flat 5B'],outdoors:false,
     get player(){return player();},
+    canWalk:allowed,
+    correct(x,y){if(!seat&&allowed(x,y)){actor.x=x;actor.y=y;}},
     get balconyOpen(){return flat.balconyOpen||outside(actor.y);},
+    get atExit(){return !placing&&!seat&&['stairs','lift'].includes(current()?.id);},
     get prompt(){return placing?'Cancel move':seat?'Stand up':label(current());},
     tick,tap,interact,menu:home,
+    describe:(x,y)=>view&&!placing?label(feature(view.pick(x,y))):'',
     draw(canvas,s){
       view=paint(canvas,s,{flat,door,scene,effects,player:player(),placing,cat:feature('cat'),
         target:goal?feature(goal):null});

@@ -118,19 +118,37 @@ export function empireFacade(g,w,h,m,b,front){
       r(x,242,14,26,'#252630');r(x,242,12,25,x===24?steel:silver);
       r(x,249,12,1,'#44444c');r(x+9,251,1,6,white);
     }
-    r(70,242,23,16,ink);r(72,244,19,12,'#5671a0');r(72,251,19,5,'#345485');
+    r(70,242,23,16,ink);r(72,244,19,12,'#358bae');r(72,251,19,5,'#47b5ae');
+    r(85,246,3,3,'#ffdc60');r(72,249,5,4,'#245173');r(74,247,5,4,'#2e698d');
+    r(81,251,5,2,'#fff7cd');r(78,254,9,1,'#9cdbdf');
+    r(80,258,3,3,ink);r(74,261,16,1,ink);r(69,262,25,7,silver);
+    r(70,263,22,2,'#33333e');r(87,263,4,1,'#74cdca');
     // Warm timber showroom with sofas set back behind the glazing.
     for(const x of [114,186]){
-      r(x,241,44,25,'#794e3e');r(x+3,244,38,16,'#c8a481');
-      for(let j=0;j<3;j++)r(x+2+j*14,252,13,11,'#d3af7b');
-      r(x-1,261,45,7,'#a36f50');r(x-1,260,45,2,'#e6c694');
+      const green=x===114,seat=green?'#386052':'#a85838',cloth=green?'#6a9986':'#dea267';
+      r(x,237,44,29,'#684136');r(x+1,238,42,23,'#cc9d73');
+      for(const a of [x+9,x+24]){
+        r(a,239,11,9,'#623d32');r(a+1,240,9,7,'#ffddae');
+        r(a+3,241,5,5,a>x+18?'#357575':'#c05e38');
+      }
+      r(x+2,250,40,16,seat);
+      for(let j=0;j<3;j++){
+        const u=x+3+j*13;
+        r(u,251,12,9,cloth);r(u,251,12,1,'#f9e0ac85');
+        r(u,261,12,3,cloth);r(u,261,12,1,'#f9e0ac95');
+      }
+      r(x-1,257,6,9,seat);r(x+38,257,6,9,seat);
+      r(x+7,255,6,5,'#fdce65');r(x+30,255,6,5,'#eff0ce');
+      r(x-1,266,45,2,'#412b26');
       r(x+3,268,3,3,ink);r(x+38,268,3,3,ink);
     }
+    r(171,242,1,26,'#5c4032');r(167,268,9,2,ink);
+    r(168,242,7,4,'#ffdc8c');r(166,246,11,2,'#fff1c2');
     for(const x of [0,99]){
       const a=x?143:99;
       for(let i=0;i<5;i++){
         const u=x+i*a/5;
-        r(u,229,a/5,44,i%2?'#46658b57':'#2c476b64');
+        r(u,229,a/5,44,i%2?'#46658b44':'#2c476b50');
         r(u,229,2,45,coal);r(u+2,230,1,42,'#dbedff8d');
         r(u+6,230,4,42,'#afdafa2c');
       }
@@ -147,6 +165,17 @@ export function empireFacade(g,w,h,m,b,front){
       r(62,y,120,2,steel);r(62,y,120,1,white);
     }
     stairs(7);stairs(177);
+    // Street-level lift lobby under the display landing. The ring lights
+    // and brass directory lead to the upper-floor restaurant.
+    r(80,290,54,24,'#3b2c29');r(85,291,35,20,ink);
+    for(const x of [87,103]){
+      r(x,292,15,19,night?'#b07951':'#4e5b61');
+      r(x+1,294,3,16,'#f3e4cd40');r(x+1,294,12,1,'#ead6a4');
+      r(x===87?99:104,301,1,6,'#e7b267');
+    }
+    r(122,293,10,15,'#281c20');r(123,295,7,2,'#edc287');
+    for(let i=0;i<3;i++)r(124,299+3*i,5,1,'#ffe7bb');
+    for(let i=0;i<3;i++)r(83-i*2,310+i,39+i*4,1,i%2?steel:white);
   }
   r(0,0,W,H,coal);
   if(edge===2){
@@ -205,6 +234,14 @@ export function empireFacade(g,w,h,m,b,front){
     label('वुडनस्ट्रीट',104,230,85,12,night?'#d4ebff':'#263348');
   }
   if(edge===2){
+    // The upper sign and directory belong to Mitra, not the showrooms.
+    const brass=night?'#ffdd85':'#dda557',cedar=night?'#3d1824':'#712636';
+    r(0,39,88,36,ink);r(1,40,86,33,cedar);
+    for(let i=5;i<85;i+=5)r(i,40,1,32,'#2b152435');
+    for(const y of [42,70])r(2,y,84,1,brass);
+    label('MITRA',44,52,68,17,white);label('THE QUARTER BAR',44,65,75,7,brass);
+    r(77,280,89,12,cedar);r(77,291,89,1,brass);
+    label('MITRA  ·  5F',121,286,77,10,white);
     r(0,190,W,40,'#161920');r(99,190,143,21,'#eeede8');
     r(0,211,W,1,steel);r(0,229,W,1,'#90705c');
     label('SAMSUNG',49.5,201,89,17,'#f4f4f3');

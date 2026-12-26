@@ -4,26 +4,38 @@
 
 ## Explore the update
 
-Choose a unique player name and one of eight avatars, then press **Play**. On return, pick a saved profile or add another. **Menu → Switch profile** brings back the picker. The first profile keeps any earlier Baner save on that browser. Each profile has its own progress, saved places and gallery.
+Press **Explore Baner** on the title screen to browse the [Baner guide](BANER-GUIDE.md) without a profile. Try **dosa under ₹150** or choose **Plan a visit** to estimate a walk from Amar Paradigm. During play, open **Guide** or tap a named storefront in Street view.
+
+Try **menu photos within 300 m**. Select **Food Farmaish → Open menu book** for its photographed menu. Search for a section or a dish, double-tap to zoom and swipe to turn pages. Choose an edition to compare prices from separate sources.
+
+Choose a unique player name and one of eight avatars, then press **Play**. On return, pick a saved profile or add another. **Menu → Profile → Switch profile** brings back the picker. The first profile keeps any earlier Baner save on that browser. Each profile has its own progress, saved places and gallery.
 
 **E** at Amar Paradigm opens reception. **F** or **Floors** opens the lift directory. To see the monsoon, choose **T → Night**, turn on **Monsoon rain** and watch the road for about 20 seconds. For a trip outside Baner Road try **B → Public bus** and ride to Green Park.
 
 | Control | What you can do |
 | --- | --- |
-| **B** or **Ride** | Choose a car, scooter, motorcycle, bus, bicycle, auto, walking or the metro. Pick a paint colour in the garage. |
+| **B** or **Ride** | Walk, pedal, take an auto, drive a car, ride a scooter or motorcycle, call a taxi, or take a bus or metro. Choose a paint colour below the vehicles. |
 | **W / S** and **A / D** | Accelerate, brake, reverse and steer. Use **Space** for the brake, **H** for the horn and **E** to park. Touch controls include a steering pad and brake. |
 | **V** | Switch between Overview and Street. While driving, switch again for the dashboard. |
-| **P** or the phone icon | Open Maps, Cab, Camera, Gallery, Music, Weather, Messages, Friends or Film. |
-| **M** | Search by name, dish or BNR building number. Tap a street to drop a pin. Use the star for saved places. In a motor vehicle, route guidance leaves steering to you. |
+| **[** and **]**, **0** | Rotate the Street view, then reset zoom and rotation. Open the magnifier next to the view switch and tap the zoom readout to reset. |
+| **U** or the eye icon | Tuck away the toolbar for a clearer view. Tap the eye again to restore it. |
+| **G** | Find nearby businesses, check published hours and prices in Pune time, save or share a listing, or plan an outing. |
+| **P** or the phone icon | Open Maps, Cab, Camera, Gallery, Music, Weather, Messages, Friends, Film, Discover, Food or Plan. |
+| **M**, minimap or street name | Search by name, dish or BNR building number. Tap a street to drop a pin. Places starred on the map also appear in Phone → Maps and Cab. Guide bookmarks use the same list for real venues. |
+| **Esc** or trip strip | See distance remaining and return to the route map. The compass arrow follows the next turn. The small square stops ordinary guidance. While driving, steer yourself. |
 | **C** | Take a picture, try a filter or switch to a selfie. Gallery stores photos on this browser and can export or delete them. |
 | **T** | Set the time, hold the clock or follow the simulated forecast. Morning and evening queues vary by road. |
 | **P → Film** | Choose a tracking shot or a drone. Drag or move with WASD, zoom and use **K** to add a frame. **Enter** plays or pauses a path. **R** starts and stops recording. |
+
+The six street shortcuts sit in pairs. Map and Guide find places, Ride and Metro handle transport, and Runs and Photo start activities. The game menu opens on **Explore**. **Settings** holds the camera, clock, sound, controls and credits. **Profile** shows your avatar, passport progress, profile switcher, support link and Classic. Use the left and right arrows to switch focused tabs in the menu or the map. On short landscape screens, the game menu puts its tabs down the left edge. Use up and down there. Home and End jump to the first and last tabs.
 
 The film tools include quarter-speed movement and a sunset time-lapse. A camera path allows 24 keyframes, four seconds apart. Browsers with canvas recording can export a clip up to 90 seconds long. The video includes the in-game mix when supported and sound is enabled. It never uses a microphone. The last clip remains available in Film until the page reloads. Exiting restores your original time and camera.
 
 ## Production build
 
 Use `npm ci` for the pinned dependencies. Run `npm test` and `npm run release`, then `npm run build -- <empty-directory>`. Choose a fresh directory for each build. The local preview runs directly from `dist` with `npm run dev`.
+
+To exercise the game controls in Chrome with a local preview running and Playwright available, run `node scripts/test-hud.cjs http://127.0.0.1:4173 <screenshot-directory>`. The script uses disposable profiles, restricts requests to the preview and checks the HUD on desktop, touch and narrow landscape screens.
 
 The output includes `vercel.json`, `public/`, a minimal package manifest and the profile and multiplayer function in `api/` with dependencies in `server/` and `dist/`. Only `public/` is a static web root. The browser starts downloading the game, map and terrain together. The build checks that the packed coordinates and heights decode exactly to the original data. The original map remains available through Controls & credits. Baner loads its room code on first entry. Classic shares artwork with Baner and has a separate save.
 
@@ -37,13 +49,28 @@ The browser holds the private player key. Anyone with access to this browser pro
 
 ### Optional multiplayer rooms
 
-**Play** starts solo, including after a reload. Open **P → Friends → Create private room** and share the eight-character code. Friends can enter it under **P → Friends** and select **Join**. Each room holds up to six players. Tap the room badge and select **Leave room** to return to solo play. The public car meet at Pride Gateway is also opt-in.
+**Play** starts solo. Open **P → Friends → Create private room** and share the eight-character code or use **Copy invite link**. In another browser profile choose **Play**, open **Friends**, enter the code and select **Join**. An invite link fills in the code. Each room holds up to six people. The public car meet at Pride Gateway is also opt-in.
 
-The local preview and Vercel use the same `/api/pune` handler. A stationary car can offer three passenger seats. Each participant who joins a photo session captures their own view. The server never receives the photo.
+In live rooms the first player starts outside Amar Paradigm. Friends arrive near a stationary player or at the entrance to their building. Tap the room badge for **Find** or **Take lift**. Only people on your street view or in your current building and floor appear in the scene. A lost connection reserves your spot for 15 seconds. Reloading opens solo play and briefly offers **Rejoin** under **Friends** while the room exists. **Leave room** returns you to your previous solo position.
 
-Players share their chosen name, avatar, in-game position, room and floor, outfit, vehicle and session state. Leaving the room releases the spot and inactive positions expire after 18 seconds. Finish a timed **R** street run while connected to submit your name and time. Run scores are for casual play and positions come from clients.
+Players share their name, avatar, position, floor, outfit, vehicle and session state. A stationary car can offer three passenger seats. Photo sessions capture each participant’s view locally. Finish a timed **R** street run while connected to submit your name and time. Vehicle and transit animations use client poses. Run scores are for casual play.
 
-Rooms and scores in the local preview use memory. Deployed rooms and scores default to temporary, region-local [Vercel Runtime Cache](https://vercel.com/docs/runtime-cache). For shared room slots across instances and durable standings, configure a server-side [Redis REST endpoint](https://upstash.com/docs/redis/features/restapi) with `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` or the paired `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Keep credentials out of browser assets. Test multiple clients on the deployment before advertising online support.
+#### Run and verify live rooms
+
+Use Node.js 22 or newer. Run `npm ci` followed by `npm run dev`. The [local preview](http://127.0.0.1:4173/) hosts an in-memory profile store, website and game service together. Use separate browser profiles to test two players. Each active profile can control one character.
+
+With Playwright and Chromium available, run `node scripts/test-online.cjs http://127.0.0.1:4173/ <output-directory> 2` from a second terminal. Set `CHROME_PATH` to select a Chrome executable. The final number controls repetitions. The test uses isolated local profiles and records screenshots and sprite movement timings in `movement.json`. It covers simultaneous movement, an interrupted connection, leaving, entering Amar Paradigm and reuniting on a different floor.
+
+#### Host the game service alongside Vercel
+
+1. Run the full checkout on a persistent Node host with `npm ci --omit=dev` and `npm run online`. Set `PUNE_SITE_ORIGIN` to the website origin, e.g. `https://little-borough-bice.vercel.app`. The service listens on `PORT` (default 2567) and accepts an optional `PUNE_BIND_HOST`.
+2. Give that service an HTTPS origin. Forward `/online/seat`, `/health` and WebSocket upgrades to the same process. Set `PUNE_GAME_URL` on the website API to that origin, with no path. Keep the game host and website on the same release.
+3. Set the same high-entropy `PUNE_GAME_SECRET` (at least 32 bytes) on both servers before starting them. Keep it out of browser assets. The website verifies the profile and issues a one-use, 30-second room ticket. Keep the existing private profile store connected.
+4. Check `/health` on the game service and verify two separate sessions after deployment. Use one process for live rooms. It hosts multiple rooms in memory, so restarting it ends those sessions. Additional replicas would need shared routing, admission and session ownership.
+
+The browser loads the live client when a player joins. The server resolves walking, running and collisions at 30 steps per second. It sends changed poses about 20 times per second and prioritizes starts, stops and turns. Each browser predicts local movement and renders other players on a short interpolation buffer. Walking updates stay off the profile API.
+
+Without game-server configuration the website still offers the previous HTTP rooms, labelled **Limited sync**. They and the leaderboard default to temporary [Vercel Runtime Cache](https://vercel.com/docs/runtime-cache) storage. For shared storage configure `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` or the paired `KV_REST_API_URL` and `KV_REST_API_TOKEN`. A failed live connection reports an error.
 
 ## Ride the Pink Line
 

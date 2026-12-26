@@ -162,7 +162,7 @@ const businessBoards={
   'Taco Bell':['TACO BELL','#242027'],
   'Tea Post':['tea post','#29292e'],
   'PizzaExpress':['PizzaExpress','#182e2e'],
-  '2.0 Culture':['2.0 CULTURE','#322e2d'],
+  'Yakii':['YAKII','#69352a'],
   'Bharat Bhavan':['भारत भवन','#355942','#d6bb6d']
 };
 // One map polygon wraps the three office wings, so split the retail return at
@@ -174,7 +174,7 @@ const businessDoors=[
   ['Taco Bell',227.4,-511.8,.641,.788,.894],
   ['Tea Post',241,-512,.788,.894,.894],
   ['PizzaExpress',270.8,-521.6,0,1,.894,1,7],
-  ['2.0 Culture',273.5,-541,.028,.242,.894,1,9],
+  ['Yakii',273.5,-541,.028,.242,.894,1,9],
   ['Bharat Bhavan',272.8,-556.8,.242,.44,.894,1,9],
   ['BOSCH (BGSW)',271.3,-586,.6,.94,.24,.68,9],
   [park,158,-510,0,1,0,.894]
@@ -379,6 +379,102 @@ function museum(a,edge,b){
   a.cornice(0,m*.65);a.cornice(.74*h,m*.18);
 }
 
+// Retain the mapped podium, with a glazed office stack over two floors of
+// active units. The unit bands also define the clickable part of each sign.
+const hubUnits=[
+  ['The Green Spoon',503.6,-73.4,.04,.28,.833,1,4,'THE GREEN SPOON','#214936','#f8edc7'],
+  ['Emart24',503.9,-56.3,.24,.47,.716,.832,4,'emart24','#facf46','#222e43'],
+  ['Shinjuku Yakitori & Gung The Palace',504.2,-39.1,.48,.68,.716,.832,4,'SHINJUKU  /  GUNG','#272327','#ffdfb9'],
+  ['Si Nonna’s',504.5,-20.3,.64,.89,.833,1,4,'Si Nonna’s','#bf4b2d','#fff4dc'],
+  ['Miya Kebabs',504.7,-7.4,.77,.99,.716,.832,4,'MIYA KEBABS','#53252e','#f2d79c'],
+  ['Masala Mehfil',510.4,11.7,.075,.36,.833,1,0,'MASALA MEHFIL','#602f29','#fde4a6'],
+  ['The Sleep Company',504.7,-7.4,.895,1,.833,1,4,'THE SLEEP COMPANY','#174361','#deedef']
+];
+function solitaireHub(a,edge,b){
+  const {w,h,glass,r,ink,night,gold,display,sign,cornice}=a,m=h/b.height;
+  const columns=Math.max(3,Math.round(w/(m*1.85)));
+  glass(0,0,w,h*.7,columns,9,'#819fa8','#2c3c50');
+  for(let i=0;i<9;i++){
+    const y=i*h*.7/9;
+    r(0,y,w,m*.27,'#435061');r(0,y,w,1,'#bac7cc');
+  }
+  for(let i=0;i<=columns;i+=4){
+    const x=w*i/columns;
+    r(x,0,m*.23,h*.71,'#474c56');r(x,0,1,h*.71,'#d2d4cc');
+  }
+  r(0,h*.69,w,h*.31,ink);
+  cornice(h*.69,m*.38,'#d2c8b4');
+  if(edge!==4&&edge!==0){
+    for(let i=0;i<3;i++)glass(0,h*(.727+i*.088),w,h*.076,columns,1,'#6f868d','#354354');
+    return;
+  }
+  display(0,h*.752,w,h*.079,'goods');
+  display(0,h*.867,w,h*.133,'food');
+  for(let i=0;i<columns;i+=3){
+    const x=i*w/columns;
+    r(x,h*.708,m*.46,h*.292,'#63656a');r(x,h*.708,1,h*.292,'#ddd1ba');
+  }
+  for(const [, , ,l,right,top, ,side,label,bg,fg] of hubUnits){
+    if(edge!==side)continue;
+    const x=l*w,width=(right-l)*w;
+    sign(x,top*h,width,.036*h,bg,label,fg,.65);
+    for(let i=1;i<6;i++){
+      const u=x+width*i/6;
+      r(u,h*(top+.038),m*.35,1.5,night?'#ffe1a4':'#cab999');
+      if(night)r(u-m*.17,h*(top+.043),m*.69,m*.5,'#ffb76849');
+    }
+  }
+  if(edge===4){
+    r(w*.31,h*.833,w*.3,h*.167,'#312e2d');
+    glass(w*.33,h*.883,w*.26,h*.11,6,1,'#8b8272','#423b34');
+    sign(w*.31,h*.833,w*.3,h*.05,'#373437','SOLITAIRE BUSINESS HUB',gold,.63);
+    for(let k=0;k<3;k++)r(w*.315,h-3-k*2,w*.29,1,'#d2bfa6');
+  }
+}
+
+// One West. The developer's plan numbers offices to 1201, with a parking
+// level below the two commercial floors. Use a separate street hit per unit.
+function oneWest(a,edge,b){
+  const {w,h,r,night,ink,glass,display,sign,cornice}=a,m=h/b.height;
+  const cols=Math.max(2,Math.round(w/(m*1.67))),base=h*.81;
+  glass(0,0,w,base,cols,11,'#94b9c4','#284354');
+  for(let j=0;j<11;j++){
+    const y=j*base/11;
+    r(0,y,w,.47*m,'#282d37');r(0,y,w,1,'#b0b3ad');
+    for(let i=0;i<cols;i+=3){
+      const x=w*i/cols;
+      r(x,y,.22*m,base/11,'#222d36');
+      if((i+j)%4===2)r(x+.3*m,y+.55*m,w/cols-.4*m,1.02*m,night?'#fcdc9e4a':'#bbbcb955');
+    }
+  }
+  for(const x of [0,w-1.3*m]){
+    r(x,0,1.3*m,h,'#825344');r(x,0,.85*m,h,night?'#7f584d':'#ba7755');
+    r(x+.85*m,0,.25*m,h,'#483837');
+  }
+  cornice(0,.49*m,'#443e3b');cornice(base-.4*m,.55*m,'#c6a279');
+  r(0,base,w,h-base,ink);
+  if(edge!==0){
+    glass(w*.08,h*.82,w*.84,h*.082,cols,1,'#8a766b','#413a37');
+    for(let j=0;j<6;j++)r(w*.08,h*(.93+j*.011),w*.84,2,'#61534a');
+    return;
+  }
+  // Ground level driveway, lift entrance and the retail mezzanine.
+  display(w*.035,h*.84,w*.93,h*.063,'food');
+  sign(w*.035,h*.811,w*.45,h*.033,'#3e3031','ONE WEST','#ffdfaa',.74);
+  sign(w*.49,h*.811,w*.246,h*.033,'#573791','EatSure','#fff9d9',.79);
+  sign(w*.743,h*.811,w*.222,h*.033,'#2e4945','WE IDLIWALE','#fff1c2',.72);
+  cornice(h*.902,.54*m,'#d7c8b6');
+  for(let i=0;i<=8;i++){
+    const x=w*i/8;
+    r(x,h*.915,m*.59,h*.085,'#716355');r(x,h*.915,1,h*.085,'#ecdbbb');
+    r(x+m,h*.92,m*.47,2,night?'#ffce74':'#d8c4a1');
+    r(x+m,h*.988,m*.5,3,'#cb8d2e');
+  }
+  glass(w*.32,h*.925,w*.218,h*.075,5,1,'#998678','#423831');
+  for(let i=0;i<3;i++)r(w*.318,h-2-i*1.7,w*.226,1,'#d6c5ac');
+  sign(w*.556,h*.937,w*.117,h*.042,'#382f32','1 W','#ffefc9');
+}
+
 function v18(a,edge,b){
   const {w,h,glass,r,white}=a,m=h/b.height;
   glass(0,0,w,h,Math.max(2,Math.round(w/(1.62*m))),9,'#88a7b3','#3d464f');
@@ -388,6 +484,22 @@ function v18(a,edge,b){
   for(let i=0;i<=7;i++)a.cornice(i*h/9,m*.31,'#807669');
   a.display(0,h*.81,w,h*.19);
   if(edge===3)a.sign(w*.21,h*.695,w*.58,h*.116,'#24252a','V18',white);
+  if(edge===0){
+    // R1 and R2 face the forecourt. The brewery occupies the top floor.
+    r(0,0,w*.45,h*.117,'#302a2d');
+    for(let i=0;i<22;i++){
+      const x=w*i*.02;
+      r(x+1,h*.014,w*.019,h*.087,a.night?'#b97843':'#63524a');
+      r(x+1,h*.046,w*.019,1,a.gold);r(x+w*.009,h*.023,2,4,'#ffdfa4');
+      r(x+1,h*.081,w*.019,h*.02,'#48352c');
+    }
+    a.sign(w*.11,h*.051,w*.22,h*.067,'#282127','24K KRAFT BREWZZ','#ffe5a1');
+    a.display(w*.025,h*.825,w*.3,h*.175,'food');
+    a.display(w*.365,h*.825,w*.21,h*.175,'food');
+    a.sign(w*.025,h*.748,w*.3,h*.081,'#153e42','COAST & CRAFT','#f7d996');
+    a.sign(w*.365,h*.748,w*.21,h*.081,'#642933','MEKONG FOLKS','#fff4c9');
+    a.sign(w*.662,h*.735,w*.098,h*.09,'#282525','V18',white);
+  }
 }
 
 
@@ -471,5 +583,13 @@ export const north={
     doors:[['Angaar',-109.4,-754.7,0,.5,.688],['Chimbori',-109.8,-761,.5,1,.688],
       ['Rathi Dental Nest',-109.5,-759.3,.54,1,.45,.687]]},
   359809128:{front:1,draw:skyView,name:'Sky View',road:'Sai Chowk Road',doors:[['Sky View',-107.3,-708]]},
-  364913357:{front:3,draw:v18,road:street,doors:[['V18',344.4,-453]]}
+  1389359453:{front:0,draw:oneWest,name:'One West',kind:'commercial',observedLevels:13,road:street,
+    doors:[['One West',434.1,-61.5,.31,.55,.905,1],['EatSure Food Court',434.8,-69.7,.49,.738,.81,.904],
+      ['We Idliwale Barroom',435.3,-76.4,.742,.966,.81,.904]]},
+  709201554:{front:4,draw:solitaireHub,name:'Solitaire Business Hub',kind:'commercial',observedLevels:11,road:street,
+    doors:[...hubUnits.map(unit=>unit.slice(0,8)),['Solitaire Business Hub',504.2,-48,.31,.61,.833,1]]},
+  364913357:{front:3,draw:v18,road:street,doors:[['V18',344.4,-453],
+    ['Coast & Craft by 24K',359.3,-445.1,.025,.325,.748,1,0],
+    ['24K Kraft Brewzz',369.6,-445,.01,.45,0,.12,0],
+    ['Mekong Folks',396.7,-445,.365,.575,.748,1,0]]}
 };

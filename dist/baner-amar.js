@@ -26,7 +26,7 @@ export const westHalf=(y,width)=>4.25+(width/2-4.25)*Math.max(0,Math.min(1,(-y-9
 // bend never changes the effective width of a lane.
 function section(road,vertical,sign){
   const axis=vertical?1:0;
-  const points=road.poly.filter(p=>vertical?p[1]>=-120:p[0]>=-80&&p[0]<=90);
+  const points=vertical?road.poly.slice():road.poly.filter(p=>p[0]>=-80&&p[0]<=90);
   if(points[0][axis]>points.at(-1)[axis])points.reverse();
   return (t,d=0)=>{
     let i=1;
@@ -119,7 +119,11 @@ function planSurface({north,south,lane,half,mainWidth,oppositeWidth},shoulder=0)
     for(let y=a;y<=b;y+=4){
       const x=west(y),rise=y< -54?.75:.47;
       line([x+3.25,y-rise],[x+8.7,y+rise],'#fff0cbab',1.05);
-      if(y<b)line([x+3.74,y+.76],[x+3.5,y+2.39],'#c9bb86',1.45);
+      if(y<b){
+        const base=[x+3.74,y+.76],tip=[x+3.5,y+2.39];
+        line(base,tip,'#463f3b',2.65);
+        for(const i of [0,2,4])line(mix(base,tip,i/5),mix(base,tip,(i+1)/5),'#eaba5c',1.72);
+      }
     }
   }
   // Keep all driveway widths inside the actual openings in the wall.
@@ -129,6 +133,18 @@ function planSurface({north,south,lane,half,mainWidth,oppositeWidth},shoulder=0)
   path([-5.8,3.6],[15.3,7],[14.1,14.1],[-7,10.6],8,23,'#bdaa94');
   path([-19.3,-.6],[-12.1,.62],fence(-11.6),fence(-21.2),22,9,'#b3957e');
   path([16.5,7.3],[24.7,8.6],fence(22),fence(13.9),25,9,'#b3957e');
+  // Granite threshold and canopy shadow follow the angled glass face.
+  slab([-3.38,1.61],[15.98,4.79],[15.32,8.88],[-4.04,5.7],'#45353435');
+  const entry=(x,d)=>[x-d*.16,2.16+x*.164+d];
+  for(const d of [.4,.82,1.24]){
+    line(entry(2.7,d),entry(9.8,d),joint,1.6);
+    line(entry(2.7,d+.06),entry(9.8,d+.06),cream,.79);
+  }
+  for(const x of [-12.5,16.9])line(entry(x,2.2),entry(x,5.1),lip,1.4);
+  for(let i=0;i<7;i++){
+    const d=3+i*.75;
+    slab(entry(4.6,d),entry(7.8,d),entry(7.8,d+.32),entry(4.6,d+.32),'#f9e7c6bf');
+  }
   // The lawn ends at the inner face of the central wall.
   const lawn=[[-9.9,10.9],[15.4,15],fence(12.9),fence(-11.6)];
   slab(...lawn,'#788b4e');
@@ -193,6 +209,18 @@ function planSurface({north,south,lane,half,mainWidth,oppositeWidth},shoulder=0)
   // Match the grade change at Gate 3 on both sides of the street.
   path(east(-45.4),[-3.8,-41.4],[-5.4,-33.4],east(-37),9,23,'#ab9582');
   path(shop(-45.4),[-44,-47.8],[-45,-39.6],shop(-37),8,11,'#a28d7d');
+  // Continue the pedestrian route north of the service turn into the
+  // recessed west entrance. The last three steps meet the glazed corner.
+  const lobby=(t,d)=>[4.1-2.4*t-d,-44.5+6.4*t-d*.21];
+  path([-4.4,-45.8],lobby(0,0),lobby(1,0),[-5.62,-39.3],8,9,'#bfa78c');
+  for(const d of [.24,.64,1.04])line(lobby(.13,d),lobby(.88,d),cream,1.17);
+  for(let i=0;i<7;i++){
+    const d=7.25+i*.72;
+    slab(lobby(.31,d),lobby(.7,d),lobby(.7,d+.31),lobby(.31,d+.31),'#f3dfbebf');
+  }
+  line(east(-43.25),[-11.1,-41.3],'#e7b96c',1.37);
+  line([-11.1,-41.3],[-9.3,-43.6],'#e7b96c',1.37);
+  for(const y of [-44.4,-38])line(east(y,.21),east(y,1.9),'#765d487c',1.52);
   for(const at of [east,shop]){
     kerb(at(-45.4),at(-37),true);
     for(const y of [-72,-50,-32,-7])drain(at,y,.02);

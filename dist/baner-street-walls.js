@@ -1,4 +1,5 @@
 import {paintStreetWall,shopAt} from './baner-buildings.js';
+import {coreFront,coreName} from './baner-core-fronts.js';
 import {animateBuilding} from './baner-window-light.js';
 import {shrineHeights,shrineRoofCut} from './baner-shrines.js';
 import {siteName,sites} from './baner-sites.js';
@@ -42,9 +43,11 @@ function edges(b){
   return faces;
 }
 
-const detailedWalls=new Set([...Object.keys(shrineHeights).map(Number),1389330264,1379102888,1389631778,1389631779,1389330265,1389330272,359567515,1483440484,1389330286]);
+const detailedWalls=new Set([...Object.keys(shrineHeights).map(Number),1389330264,1379102888,1389631778,1389631779,1389330265,1389330272,359567515,1483440484,1389330286,358553556965]);
 const signedEdge={
-  652379168:10,652379169:7,359770208:8,359770248:2,359567759:11,
+  359567702:3,1389631780:0,
+  1389330294:1,359719405:0,1122248413:2,
+  652379168:10,652379169:7,359770208:8,359770248:2,359567759:11,654020977:1,359931898:0,359719218:2,
   652379167:0,359567485:0,359786387:2,1429718506:2,[-611]:0,359567616:0,
   1462856918:2,1462856903:0,1462856904:0,1482855408:0,359924624:0,
   359786407:0,1462856901:0,359786503:0,359719372:2,1124059143:3,359719140:2,359719368:1
@@ -52,24 +55,88 @@ const signedEdge={
 // Use the drawing coordinates of the actual shop bays. On a corner or a
 // blank side wall fall back to the building directory.
 export function storeName(id,edge,u,v){
+  const unit=coreFront(id,edge);
+  const tenant=unit&&coreName(unit,u,v);
+  if(tenant)return tenant;
   if(sites[id])return siteName(id,edge,u,v);
+  if(id===359786434&&edge===0)return 'Davangiri Loni Dosa';
+  if(id===1482855408&&edge===0){
+    if(u>.175&&u<.825&&v>=15/89&&v<29/89)return 'Spiceflix Restaurant';
+    if(v>=47/89)return 'Taste of Indore';
+  }
+  if(id===359567702){
+    if(edge===3&&u>=.08&&u<.68&&v>.22)return 'Food Farmaish';
+    if(edge===0&&v>.45||edge===3&&u>=.68&&v>.48)return 'Antara Snacks';
+  }
+  if(id===1389631780&&(edge===0||edge===1&&u<.44))return 'Upsouth';
+  if(id===359786462&&edge===0){
+    const y=v*134;
+    if(y>=90&&y<107)return "Annie's Bar and Kitchen";
+    if(y>=76)return 'Interior Company';
+    if(u>.52&&y>=23&&y<40)return 'digiCloud';
+  }
+  if(id===359567759){
+    // Signs sit on the two piers. A tap between them still enters the lobby.
+    const y=v*196;
+    if(edge===0){
+      if(u<.16&&y>113&&y<134)return 'Amar Paradigm';
+      if((u<.16||u>.84)&&y>163&&y<182)return 'Syngenta India';
+    }
+    if(edge===11&&u>.18&&u<.66&&v>.82&&v<.92)return 'Amar Paradigm · Rear entrance';
+    if(edge===13||edge===16){
+      if(y>7&&y<20)return 'FlytBase Labs';
+      if(y>=20&&y<33)return 'ALTEN';
+      if(y>62&&y<84)return 'Mylab Discovery Solutions';
+      if(y>88&&y<107)return '315Work Avenue';
+      if(y>110&&y<126||y>161&&y<177)return 'Syngenta India';
+    }
+  }
   if(id===1389330264){
     if(edge===3&&v>=202/266)return 'Fabindia';
     if(edge===2&&u>=.79&&u<=.97&&v>=39/266&&v<199/266){
-      return ['Nova IVF','Femcare Fertility','Femcare Fertility','Fabindia'][Math.floor((v*266-39)/40)];
+      return ['VCN Coworking','Femcare Fertility','Organic India Store','Fabindia'][Math.floor((v*266-39)/40)];
     }
   }
   if(id===1379102888){
+    if(edge===2&&v>=.12&&v<.24&&u<.38)return 'Mitra The Quarter Bar';
+    if(edge===2&&v>.885&&u>.28&&u<.71)return 'Mitra The Quarter Bar';
     if(edge===2&&v>=190/314)return u<.41?'Dynamic Distributors':'Wooden Street';
     if(edge===3&&v>=190/314&&v<=252/314)return 'Wooden Street';
   }
-  if(id===652379169&&edge===7&&v>=260/320)return 'Croma';
+  if(id===358553556965){
+    if(edge===0&&v>=.51&&v<.63)return 'Modi Square';
+    if(edge===3&&u>.52&&u<.97&&v>.5&&v<.69)return 'Ellipsa Fitness Studio';
+    if(edge===0&&u>.62&&u<.95&&v>.63&&v<.8)return 'Ellipsa Fitness Studio';
+    if((edge===0||edge===3)&&v<.5||edge===0&&u>=.22&&u<=.62)return 'Maratha Samrat';
+  }
+  if(id===359719218&&edge===2&&v>=.5&&(v<=.68||u>.33&&u<.67))return 'Mindseed Preschool & Daycare';
+  if(id===654020977&&edge===1){
+    if(v<35/165)return 'Spice Factory';
+    if(v>=83/165&&v<107/165&&u<.43)return 'FlexifyMe';
+    if(v>=107/165&&v<131/165)return 'Kidz Avenue';
+    if(v>=131/165)return u<59/108?"Men's Avenue":'Zeqon';
+  }
+  if(id===359931898){
+    if(edge===0&&(v<.1||v>.59))return 'Way Down South';
+    if((edge===0&&u<.13||edge===3&&u>.87)&&v>=33/144&&v<=114/144)return 'Way Down South';
+  }
+  if(id===652379169&&edge===7){
+    const x=u*207,y=v*320;
+    if(y>=260)return 'Croma';
+    if(x>=113&&x<189&&y>=31&&y<45)return 'MOC Cancer Care';
+    if(x>=17&&x<79&&y>=197&&y<210)return 'Tata AIA Life Insurance';
+  }
+  if(id===652379169&&edge===6&&u>=3/125&&u<70/125&&v>=263/320)return 'The Boardroom';
   if(id===359770208&&edge===8){
     const x=u*250,y=v*196;
+    if(y>=54&&y<62)return 'Baner Biz Bay';
+    if(x>=60&&x<117&&y>=98&&y<106)return 'Cloud Intellect';
+    if(x>=173&&x<205&&y>=76&&y<84)return 'Nilon’s';
+    if(x>=131&&x<193&&y>=120&&y<128)return 'CrelioHealth';
     if(y>=143){
       if(x<68)return y<160?'Anura Wellness':'CSB Bank';
-      if(x<135)return y<160?"Mother's Kitchen":'Canara Bank';
-      if(x<153&&y>=147&&y<=166)return 'We Idli Wale';
+      if(x<135)return y<160?"Marathi Bana":'Canara Bank';
+      if(x<153&&y>=147&&y<=190)return 'We Idli Wale';
       if(x>=153&&x<175&&y>=165)return 'B-102 · Film studio';
       if(x>=180&&x<217)return y<160?'Small Wonder Kids Clinic':'La Chérie';
       if(x>=217&&y>=158)return 'Thorat’s Baarbeque Misal';
@@ -77,6 +144,8 @@ export function storeName(id,edge,u,v){
   }
   if(id===652379168&&edge===10){
     const x=u*206,y=v*144;
+    if(x>=32&&x<106&&y>=9&&y<22)return 'Nova IVF';
+    if(x>=124&&x<180&&y>=9&&y<22)return 'Machu Tattoo & Piercing Studio';
     if(x>=20&&x<118&&y>=106)return 'Equitas Small Finance Bank';
     if(x>=30&&x<108&&y>=57&&y<75)return 'MystyQ Spa';
     if(x<16&&y>=7&&y<19)return 'Gargi Inn';
@@ -92,6 +161,16 @@ export function storeName(id,edge,u,v){
   if(id===1462856902&&edge===2&&v>.85&&u<.36)return 'iSprout';
   if(signedEdge[id]!==edge)return;
   switch(id){
+    case 1389330294:
+      if(v>=44/203&&v<63/203&&u>.10&&u<.9)return 'Marvex Fitness Baner';
+      if(v>=117/203&&v<138/203&&u>.08&&u<.92)return 'De Dana Dan Restaurant Baner';
+      if(v>=167/203)return 'Atithi Pure Veg';
+      return '45 Baner Street Raichandani';
+    case 359719405:
+      if(v<.12&&u<.2)return 'IDeaS';
+      if(v<.12&&u>.36&&u<.65)return 'Sodales Labs India';
+      return v>.66?'DMart':'Amar Megaplex';
+    case 1122248413:if(v>101/147)return "Domino's";break;
     case -611:return u<.5?'Kolhapuri Khanaval':'Paramhans Pure Veg';
     case 359567616:return 'Bottle Story';
     case 1429718506:
@@ -115,7 +194,7 @@ export function storeName(id,edge,u,v){
       return 'Jagannath Krupa Sadan';
     case 1462856918:
       return u<42/193?'Parihar Cycles':u<75/193?'Hotel Sasarwadi Mutton Khanawal':
-        u<109/193?'7A Detailing':u<150/193?'Toy House':'Dakshin Tiffins';
+        u<109/193?'7A Detailing':u<150/193?'Toy House':'Nisarg Misal';
     case 1462856904:return u<26/105?'Balaji Mobile':u<67/105?'Traya Hairloss Solutions':'Baner Pharma';
     case 359924624:if(v>.62)return 'Kool Look';break;
     case 359786407:if(v>.37)return 'Girija Jewellers';break;
@@ -264,7 +343,8 @@ export function streetWalls(){
           const key=b.id+'/'+edge.i+'/'+night+'/'+(stable?profile.main:!!face.main);
           face.image=textures(key,()=>{
             // Reserve the larger textures for hand-drawn façades and small signs.
-            const density=detailedWalls.has(b.id)||signedEdge[b.id]===edge.i||sites[b.id]||b.veerbhadra||b.id===359924556||
+            const density=coreFront(b.id,edge.i)||detailedWalls.has(b.id)||signedEdge[b.id]===edge.i||b.id===652379169&&edge.i===6||
+              sites[b.id]||b.veerbhadra||b.id===359924556||
               stable&&(profile.shops.length||profile.main&&profile.name||b.landmark==='highstreet')?14:stable?9:7;
             const im=surface(clamp(Math.round(edge.width*density),2,1536),clamp(Math.round((face.roof-base)*density),2,768));
             paintStreetWall(im.getContext('2d'),b,im.width,im.height,edge.front,!!face.main,night,edge.i);
@@ -288,7 +368,7 @@ export function streetWalls(){
     }
     return behindFacades(cam,solid);
   }
-  return {collect,pick,storefront,animate};
+  return {collect,pick,storefront,animate,depthAt:(x,y)=>hit(x,y)?.depth??Infinity};
 }
 
 export function paintColumn(c,item,fog){

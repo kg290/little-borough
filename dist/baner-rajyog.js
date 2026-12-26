@@ -121,7 +121,25 @@ export function rajyogFacade(g,w,h,m,b,front){
     }
     dusk();
     if(main){
+      // Prime Business Bay's upper-level restaurant has a long glazed
+      // dining deck. Keep the marquee high above the clothing showrooms.
+      r(0,18,108,17,'#342431');
+      for(let j=0;j<9;j++){
+        const x=12*j;
+        r(x+1,19,11,15,lit?'#a45f38':'#445562');
+        r(x+1,19,11,5,lit?'#c48356':'#5b737d');
+        r(x+6,19,1,4,ink);r(x+4,23,5,1,lit?'#ffc265':'#dfac74');
+        r(x+5,24,3,1,lit?'#ffe5a4':ivory);
+        r(x+5,30,2,5,ink);r(x+2,29,9,2,'#774433');
+        r(x+3,29,7,1,'#dbaa78');r(x+2,20,1,12,'#cadbef47');
+        if(j%3===1){
+          r(x+3,31,5,3,'#7f3d32');r(x+2,28,7,4,'#30523f');
+          r(x+4,26,3,3,'#74964d');
+        }
+      }
       sign('स्पाइस फॅक्टरी',54,6,63,9,lit?'#ff9f36':'#fb8326');
+      r(19,10,70,9,'#262631');r(19,18,70,1,orange);
+      sign('SPICE FACTORY',54,14,66,7,lit?'#ffc360':'#ffead1');
       r(2,85,43,13,'#182532');
       sign('FlexifyMe',23,89,41,8,'#f6fdff');
       sign('ADVANCED PHYSIOTHERAPY',23,95,40,3,'#a5e6e1');
@@ -182,7 +200,17 @@ export function rajyogFacade(g,w,h,m,b,front){
     for(let i=0;i<7;i++){
       const x=1+9*i;
       r(x,86,8,19,'#628da7');r(x,91+i%3,8,6,'#6998b4');
-      r(x,98-i%4,8,6+i%4,'#39566f');r(x+1,86,1,18,'#c5efff5b');
+      r(x,98-i%4,8,6+i%4,'#39566f');
+      if(main&&i%3!==1){
+        r(x,87,8,17,lit?'#c16c35':'#705346');
+        r(x+3.5,87,.8,3,'#312427');r(x+2.5,90,3,1.6,'#f3ae52');
+        r(x+1.5,91,5,1,'#ffe09b');r(x+2,92,4,1,'#fff6cf');
+        r(x+.5,97,1.7,7,'#62342e');r(x+6.1,97,1.5,7,'#62342e');
+        r(x+3,99,1.6,5,'#311d20');r(x+1.5,99,5,1.4,'#f4e0b2');
+        r(x+2,98,1,1,'#fff4d2');r(x+4,98,1.5,1,'#dd6e35');
+        r(x,86,8,18,lit?'#5f828936':'#5683a17d');
+      }
+      r(x+1,86,1,18,'#c5efff5b');
       r(x,104,8,1,silver);
     }
     windows(1,116,62,27,7);
@@ -192,11 +220,14 @@ export function rajyogFacade(g,w,h,m,b,front){
         const x=3+i*10;
         r(x,118,9,22,'#4c281e');r(x+1,119,7,20,'#382924');
         if(i===2||i===3){
-          r(x+1,120,7,16,glass);r(x+(i===2?6:1),126,1,5,'#e4c277');
+          r(x+1,120,7,19,glass);r(x+1,121,7,1,ivory);
+          r(x+2,124,1.5,12,'#bae5ff52');r(x+1,132,7,1,'#e8d8be85');
+          r(x+(i===2?6:1),126,1,5,'#e4c277');
         }else{
           r(x+1,121,7,12,'#ceaa7e');r(x+1,122,7,10,'#536f37');
           r(x+2,125,5,3,ivory);r(x+2,124,5,2,'#e59337');
           r(x+2,128,2,2,'#b13425');r(x+5,128,2,2,'#edbc49');
+          for(let j=0;j<3;j++)r(x+1,134+1.7*j,7,.7,'#874832');
         }
       }
       steps(1,140,62,2);

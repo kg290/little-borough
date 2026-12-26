@@ -13,6 +13,7 @@ import {hillWalk} from './baner-hill.js';
 import {createTrains} from './baner-trains.js';
 import {markGates} from './baner-carriage.js';
 import {streetWalls,paintColumn,wallLight} from './baner-street-walls.js';
+import {onBoard} from './baner-core-boards.js';
 import {streetRoofs} from './baner-neighbour-skyline.js';
 import {drawSky,drawHillView,hillVisibility,horizonColor} from './baner-sky.js';
 import {drawGreen} from './baner-green.js';
@@ -53,13 +54,13 @@ function route(c,cam,s,region){
     c.beginPath();
     let a=[x,y];
     for(const b of s.route){path(a,b);a=b;}
-    c.lineCap='round';c.lineWidth=5;c.strokeStyle='#173b3aba';c.stroke();
-    c.lineWidth=2.2;c.strokeStyle='#ffcb61';c.stroke();
+    c.lineCap='round';c.lineWidth=5;c.strokeStyle='#302034c9';c.stroke();
+    c.lineWidth=2.2;c.strokeStyle='#ffcd6a';c.stroke();
   }
   c.restore();
 }
 
-function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks,hidden){
+function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks,hidden,signs){
   const {w,h,near,far,project,focal,distance}=cam;
   const [px,py]=s.screen;
   const n=s.night,t=s.reduced?0:s.t,ride=taxiFrame(s);
@@ -113,6 +114,7 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks,hidden){
     }});
   }
   add.vehicle=vehicle;
+  add.sign=sign=>signs.push(sign);
   add.hidden=hidden;
   // Ground shadows stay in place even when a foreground canopy is culled.
   add.treeShade=(x,y,r)=>{
@@ -205,8 +207,8 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks,hidden){
     const [u,v,d]=project(x,y);
     queue.push({depth:d,draw:()=>{
       c.beginPath();c.ellipse(u,v,clamp(focal/d,4,18),clamp(focal/d*.3,2,6),0,0,Math.PI*2);
-      c.fillStyle=s.visits.includes(stop.id)?'#91cfb6':'#fac45a';c.fill();
-      c.strokeStyle='#243a3c';c.lineWidth=1.6;c.stroke();
+      c.fillStyle=s.visits.includes(stop.id)?'#e57b63':'#ffcd6a';c.fill();
+      c.strokeStyle='#2c2035';c.lineWidth=1.6;c.stroke();
     }});
   }
   const p=s.player;
@@ -267,6 +269,7 @@ export function streetRenderer(canvas,map,grid=indexWorld(map)){
   const c=canvas.getContext('2d',{alpha:false}),ground=streetGround(grid,map.roads),walls=streetWalls();
   const playerView=keepPlayerVisible(),trains=createTrains(map),region=district(map);
   const tracks=railFrames(map.roads);
+  const signs=[];
   let cam,view;
   function draw(s){
     const width=canvas.clientWidth,height=canvas.clientHeight;
@@ -297,7 +300,8 @@ export function streetRenderer(canvas,map,grid=indexWorld(map)){
     junctionOverhangs(c,cam,s,queue);
     shrineTowers(c,cam,s,queue);
     if(!s.windowSeat)trains(c,cam,s,queue);
-    streetLife(c,cam,s,view.atlas,queue,grid,map.terrain,tracks,view.hidden);
+    signs.length=0;
+    streetLife(c,cam,s,view.atlas,queue,grid,map.terrain,tracks,view.hidden,signs);
     queue.sort((a,b)=>b.depth-a.depth);
     let player;
     for(const item of queue){
@@ -326,6 +330,16 @@ export function streetRenderer(canvas,map,grid=indexWorld(map)){
   }
   return {
     grid,draw,windowView,screen:(x,y)=>cam?.ground(x*cam.w,y*cam.h),
+    signAt(x,y){
+      if(!cam)return;
+      const u=x*cam.w,v=y*cam.h;
+      // Panels paint back to front. A wall between the viewer and the board wins.
+      const depth=walls.depthAt(u,v);
+      for(let i=signs.length-1;i>=0;i--){
+        const sign=signs[i];
+        if(sign.depth<=depth&&onBoard(sign,u,v))return sign.id;
+      }
+    },
     buildingAt:(x,y)=>cam&&walls.pick(x*cam.w,y*cam.h),
     storefront:(x,y)=>cam&&walls.storefront(x*cam.w,y*cam.h),
     snap(){cam=null;view=null;}

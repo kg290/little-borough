@@ -11,6 +11,7 @@ import {courtLife} from './baner-court.js';
 import {blockLife} from './baner-blocks.js';
 import {shrineLife} from './baner-shrines.js';
 import {rearLife} from './baner-rear-art.js';
+import {streetBoards,registerBoard} from './baner-core-boards.js';
 
 // West verge of the lane behind Amar. Anchor positions follow the February
 // street views and the bends of way 103404832. Distances are approximate.
@@ -121,7 +122,7 @@ function pickup(c,street){
 
 export function vendors(c,point,s,add,visible){
   // Fit the local pixel panels to the kerb line in both camera projections.
-  function panel(x,y,width,paint,dx=-.31,dy=1,height=0){
+  function panel(x,y,width,paint,dx=-.31,dy=1,height=0,guideId,cover){
     if(!visible(x,y,86))return;
     add(x,y,()=>{
       const a=point(x,y),top=point(x,y,1),k=(a[1]-top[1])/10;
@@ -129,7 +130,7 @@ export function vendors(c,point,s,add,visible){
       const end=point(x+dx,y+dy);
       // Keep the sign legible when looking back from the opposite pavement.
       const dir=end[0]<a[0]?-1:1;
-      c.save();c.translate(Math.round(a[0]),Math.round(a[1]));
+      c.save();
       // Look along the panel at the player's column. The kiosk and fence
       // should fade from behind without dimming the open service side.
       if(height&&s.screen&&!s.selfie){
@@ -139,9 +140,13 @@ export function vendors(c,point,s,add,visible){
           if(base>py&&base-height*k<py+3*k)c.globalAlpha*=.14;
         }
       }
+      cover?.(a,end,k);
+      c.translate(Math.round(a[0]),Math.round(a[1]));
       c.transform(dir*(end[0]-a[0])/10,dir*(end[1]-a[1])/10,0,k,0,0);
       c.fillStyle='#1f242b4d';c.beginPath();c.ellipse(0,0,width*.54,2.5,0,0,7);c.fill();
-      paint(c,dir>0);c.restore();
+      paint(c,dir>0);
+      if(guideId&&add.sign&&c.globalAlpha>.5)registerBoard(add,guideId,a,end,width,height,k);
+      c.restore();
     },true);
   }
   function sprite(x,y,draw,pad=55){
@@ -159,6 +164,7 @@ export function vendors(c,point,s,add,visible){
   blockLife(c,point,s,add,visible,panel,sprite);
   shrineLife(c,point,s,add,visible,sprite);
   rearLife(c,point,s,add,visible,panel,sprite);
+  streetBoards(c,point,s,add,visible,panel);
   panel(-26.5,47.5,26,coveredCart,.9,.44);
   if(!visible(-29,-80,410))return;
   for(let i=0;i<5;i++){
@@ -169,14 +175,14 @@ export function vendors(c,point,s,add,visible){
       r(-13,-23,26,1,'#6b9575');r(-13,-4,26,2,'#25513d');
     },-.31,1,24);
   }
-  panel(-25.1,-99,44,g=>coffee(g,s.night,s.reduced?0:s.t||0),-.31,1,34);
+  panel(-25.1,-99,44,g=>coffee(g,s.night,s.reduced?0:s.t||0),-.31,1,34,'local-cafe-natural');
   panel(-24.3,-96.55,14,g=>{
     const r=rects(g);
     r(-6,-13,1.5,13,'#684225');r(4.5,-13,1.5,13,'#684225');
     r(-7,-14,14,12,'#cf9558');r(-6,-13,12,10,'#1d4337');
     g.textAlign='center';g.font='bold 5px "Nirmala UI",Arial,sans-serif';
     g.fillStyle='#fff0c2';g.fillText('कॉफी',0,-8,11);g.fillText('COFFEE',0,-4,11);
-  });
+  },-.31,1,14,'local-cafe-natural');
   add.light?.(-24,-99,4,'#ffc97a',.56);
   add.light?.(-36.74,-74.4,2.7,'#ffc375',.61);
   panel(-23.2,-105,31,fruit);

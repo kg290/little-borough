@@ -2,6 +2,7 @@ import {iso,pix,line,poly,plane} from './district-props.js';
 import {playPitch} from './world.js';
 import {glow,surface} from './baner-canvas.js';
 import {drawPerson} from './baner-people.js';
+import {drawNames} from './baner-nameplates.js';
 import {paintFurnitureDetail,furnitureArtReady,paintPrint} from './furniture-details.js';
 import {aisles} from './baner-flat-plan.js';
 import {bar,panel,box,spot,wood,pine,flatShell,rail,shafts} from './baner-flat-shell.js';
@@ -397,6 +398,7 @@ export function flatPainter({backdrop,photo,profileName}){
       const [a,b]=iso(goal.x,goal.y);
       spot(g,a,b,7,4,'#fff0a5');spot(g,a,b,5,3,'#5e5437');
     }
+    const names=[];
     const person=(p,self)=>{
       const depth=p.x+p.y+(p.seated?.48:.03);
       add(depth,()=>{
@@ -406,9 +408,7 @@ export function flatPainter({backdrop,photo,profileName}){
         g.save();g.translate(x,y);g.scale(1.05,1.05);
         drawPerson(g,[0,0],{...p,kind:'player',outfit,reduced:s.reduced,t:s.t});
         g.restore();
-        if(!self&&!s.photo&&p.name){
-          g.font='bold 7px sans-serif';g.fillStyle='#fff4c8';g.textAlign='center';g.fillText(p.name,x,y-38);
-        }
+        if(!self&&!s.photo&&!s.selfie&&p.name)names.push({x:x+ox,y:y+oy,text:p.name});
       });
     };
     if(!s.selfie)person({...player,outfit:s.outfit,avatar:s.avatar,sprinting:s.sprinting,tasting:effects.tasting},true);
@@ -442,6 +442,10 @@ export function flatPainter({backdrop,photo,profileName}){
       if(flat.lamp&&flat.layout.lamp)glow(g,...iso(...flat.layout.lamp,23),54,'#ffb84136');
     }
     if(effects.wake>s.t&&!s.reduced)pix(g,-ox,-oy,w,h,'rgba(28,29,47,'+(effects.wake-s.t)*.76+')');
+    if(names.length){
+      g.translate(-ox,-oy);
+      drawNames(g,names,[lx+ox,ly+oy],w,h);
+    }
     g.restore();
     function ground(x,y){
       const u=x*w-ox,v=y*h-oy;

@@ -99,8 +99,7 @@ export function createGallery({body,sheet,el,button,profile,close,s,save}){
     return frame?.image.complete&&frame.image.naturalWidth?frame.image:null;
   }
   async function show(back,pick){
-    sheet(pick?'Choose a print':'Gallery','handset app');
-    if(back)button('‹ Apps',back);
+    sheet(pick?'Choose a print':'Gallery','handset app',back);
     const loading=el('small',pending.size?'Saving photograph…':'Opening photographs…');
     await Promise.allSettled(pending);
     let items=[];
@@ -119,8 +118,7 @@ export function createGallery({body,sheet,el,button,profile,close,s,save}){
     }
   }
   function inspect(item,back){
-    sheet('Photograph','handset app');
-    button('‹ Gallery',()=>show(back));
+    sheet('Photograph','handset app',()=>show(back),'Gallery');
     const img=el('img','',body,'print');img.alt=item.label;link(img,item.blob);
     el('strong',item.label);
     button('Download PNG',()=>download(item.blob,'Pune - '+item.date+'.png'),body,'gold');

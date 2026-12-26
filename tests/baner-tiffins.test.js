@@ -15,7 +15,7 @@ function paint(edge,night){
   return {words,rects};
 }
 test('the five shops face north and keep their order even when an end wall has a larger projection',()=>{
-  const labels=['PARIHAR CYCLES','सासरवाडी','7A','टॉय हाऊस','DAKSHIN TIFFINS'];
+  const labels=['PARIHAR CYCLES','सासरवाडी','7A','टॉय हाऊस','NISARG MISAL'];
   for(const night of [0,.5,1]){
     const {words}=paint(2,night);
     let last=0;

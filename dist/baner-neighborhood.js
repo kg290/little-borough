@@ -92,7 +92,7 @@ function greeting(c,s,person){
     const text=person.alarm>s.t?'!':person===s.meetup?.person?person.name:person.greetUntil>s.t?'Hey!':'···';
     c.font='bold 6px sans-serif';const w=Math.ceil(c.measureText(text).width/2)+3;
     const top=s.rain?-43:-36;
-    c.fillStyle='#153439';c.fillRect(-w,top,w*2,10);c.fillStyle='#fff0c9';c.textAlign='center';c.fillText(text,0,top+7);
+    c.fillStyle='#2c2035';c.fillRect(-w,top,w*2,10);c.fillStyle='#fff0c9';c.textAlign='center';c.fillText(text,0,top+7);
   }
 }
 export function createNeighborhood(game,works){

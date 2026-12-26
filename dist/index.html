@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#152f31">
+  <meta name="theme-color" content="#392a3d">
   <meta name="description" content="Explore Baner and Balewadi in pixel art. Drive through monsoon rain, ride Pune’s buses and metro, and watch the sunset from a rooftop in this free-roam browser game.">
   <title>Baner, Pune · Little Borough</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23193538'/%3E%3Cpath d='M5 19V9h5v10m2 0V4h7v15' fill='%23f9c370'/%3E%3C/svg%3E">
@@ -15,10 +15,13 @@
 <body>
   <main data-city="baner">
     <canvas id="world" role="application" aria-label="Baner, Pune" aria-describedby="instructions" tabindex="0"></canvas>
-    <p id="instructions" class="sr">Use WASD or arrow keys, or tap the ground. E interacts. P opens your phone. F selects a floor indoors. M opens the map. V changes the camera. B opens rides and buses. L opens the metro. C takes you to the camera. Escape opens the menu or trip details.</p>
+    <p id="instructions" class="sr">Use WASD or arrow keys, or tap the ground. E interacts. P opens your phone. F selects a floor indoors. M opens the map. G opens the Baner guide. V changes the camera. B opens rides and buses. L opens the metro. C takes you to the camera. Escape opens the menu or trip details.</p>
     <div id="hud">
+      <div id="locator" role="group" aria-label="Location and weather">
+      <button id="radar" title="Open street map (M)" aria-label="Open street map" aria-keyshortcuts="M">
+        <canvas width="288" height="184" aria-hidden="true"></canvas><span aria-hidden="true">N</span>
+      </button>
       <button id="district" title="Map and destinations (M)" aria-keyshortcuts="M">
-        <span id="radar" aria-hidden="true"><canvas width="384" height="224"></canvas><span>N</span></span>
         <span class="address">
           <svg viewBox="0 0 14 18" aria-hidden="true">
             <path fill="#38263a" d="M4 0h6v1h2v2h2v7h-2v2h-1v2H9v2H8v2H6v-2H5v-2H3v-2H2v-2H0V3h2V1h2z"/>
@@ -33,46 +36,78 @@
         <canvas width="48" height="28" id="sky" aria-hidden="true"></canvas>
         <span class="readout"><b id="time"></b><small id="conditions"></small></span>
       </button>
+      </div>
       <div id="settings">
+        <button id="fold" aria-label="Hide controls" title="Hide controls (U)" aria-keyshortcuts="U" aria-pressed="false">
+          <svg viewBox="0 0 22 18" fill="currentColor" aria-hidden="true">
+            <path d="M6 2h10v2h2v2h2v2h2v3h-2v2h-2v2h-3v1H7v-1H4v-2H2v-2H0V8h2V6h2V4h2z"/>
+            <path fill="#fff9e0" d="M7 4h8v2h2v2h2v3h-2v2h-2v1H7v-1H5v-2H3V8h2V6h2z"/>
+            <path fill="#b85537" d="M8 5h6v1h1v6h-1v1H8v-1H7V6h1z"/>
+            <path fill="#2a2135" d="M9 7h4v5H9z"/><path fill="white" d="M8 6h2v2H8z"/>
+            <path fill="#ffcb66" d="M2 1h3v2h3v2h2v2h3v2h2v2h3v2h2v4h-3v-2h-3v-2h-2v-2H9V9H7V7H4V5H2z"/>
+          </svg>
+        </button>
         <button id="phone" title="Phone (P)" aria-label="Phone" aria-keyshortcuts="P">
           <svg viewBox="0 0 20 22" aria-hidden="true">
             <path fill="#271f32" d="M5 0h10v1h2v20h-2v1H5v-1H3V1h2z"/>
-            <path fill="#6887a2" d="M5 1h10v1h1v18h-1v1H5v-1H4V2h1z"/>
-            <path fill="#b2dede" d="M5 1h10v1H5zm-1 1h1v16H4z"/>
+            <path fill="#b66547" d="M5 1h10v1h1v18h-1v1H5v-1H4V2h1z"/>
+            <path fill="#ffcc7b" d="M5 1h10v1H5zm-1 1h1v16H4z"/>
             <path fill="#212939" d="M5 3h10v15H5zM8 1h4v1H8z"/>
-            <path fill="#75cde4" d="M6 4h8v12H6z"/><path fill="#327788" d="M6 14h2v-2h2v-2h2V9h2v7H6z"/>
-            <path fill="#9cdb7a" d="M6 12h2v1h2v1h2v2H6z"/>
-            <path fill="#ffdf82" d="M7 6h3v3H7z"/><path fill="#fff8d2" d="M9 19h2v1H9zM12 5h1v2h-1z"/>
+            <path fill="#ffae60" d="M6 4h8v12H6z"/><path fill="#764359" d="M6 14h2v-2h2v-2h2V9h2v7H6z"/>
+            <path fill="#b85a4d" d="M6 12h2v1h2v1h2v2H6z"/>
+            <path fill="#fff4b4" d="M7 6h3v3H7z"/><path fill="#fff8d2" d="M9 19h2v1H9zM12 5h1v2h-1z"/>
           </svg>
         </button>
         <button id="menu" aria-label="Game menu" title="Game menu (Esc)" aria-keyshortcuts="Escape">
           <svg viewBox="0 0 20 20" aria-hidden="true">
             <path fill="#36263a" d="M2 3h16v4H2zM2 9h16v4H2zM2 15h16v4H2z"/>
-            <path fill="#fff0bf" d="M2 2h16v3H2zM2 8h16v3H2zM2 14h16v3H2z"/>
+            <path fill="#a2533a" d="M2 2h16v3H2zM2 8h16v3H2zM2 14h16v3H2z"/>
           </svg>
         </button>
       </div>
-      <div id="drive-info"><span id="speed" hidden></span><button id="drive-view" hidden title="Switch camera (V)" aria-keyshortcuts="V"><span>Dashboard</span><kbd>V</kbd></button></div>
-      <button id="trip" hidden title="Trip options"><span data-icon="flag"></span><span class="plate"><small id="journey"></small><b id="target"></b></span><strong id="length"></strong></button>
+      <div id="route-strip" hidden>
+        <button id="trip" hidden title="Trip options (Esc)" aria-keyshortcuts="Escape">
+          <span class="course" aria-hidden="true"><svg id="heading" viewBox="0 0 20 20" fill="currentColor"><path d="M9 1h2v2h2v2h2v2h2v2h2v3h-3v-2h-2V8h-2v11H8V8H6v2H4v2H1V9h2V7h2V5h2V3h2z"/></svg><span data-icon="flag" hidden></span></span>
+          <span class="plate"><small id="journey"></small><b id="target"></b></span>
+          <strong id="length"></strong>
+          <svg class="chevron" viewBox="0 0 8 12" fill="currentColor" aria-hidden="true"><path d="M0 0h3v2h2v2h2v4H5v2H3v2H0v-2h2V8h2V4H2V2H0z"/></svg>
+        </button>
+        <button id="stop-route" title="Stop route" aria-label="Stop route" hidden><svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M1 1h10v10H1z"/></svg></button>
+        <span id="progress" aria-hidden="true"></span>
+      </div>
       <div id="pad" aria-hidden="true"><i></i></div>
       <div id="zoom" role="group" aria-label="Camera">
+        <span id="speed" hidden></span>
+        <button id="drive-view" hidden title="Switch camera (V)" aria-keyshortcuts="V"><span>Dashboard</span><kbd>V</kbd></button>
         <button id="view-mode" title="Switch camera (V)" aria-keyshortcuts="V">
           <svg viewBox="0 0 18 14" fill="currentColor" aria-hidden="true"><path d="M2 0h4v2H2v3H0V0zm10 0h6v5h-2V2h-4zM0 9h2v3h4v2H0zm16 0h2v5h-6v-2h4zM6 4h6v6H6z"/></svg>
           <span>Street</span>
         </button>
+        <button id="lens-tools" aria-label="Camera controls" aria-expanded="false" aria-controls="adjust-view" title="Camera controls"><svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 1h8v2h2v8h-2v2H3v-2H1V3h2zm1 2v1H3v6h1v1h6v-1h1V4h-1V3z"/><path d="M10 11h3v1h2v2h2v3h-3v-2h-2v-2h-2zM6 4h2v2h2v2H8v2H6V8H4V6h2z"/></svg></button>
+        <div id="adjust-view">
         <button id="turn-left" title="Look left  [" aria-label="Turn camera left"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 6 7 1v3h5v1h2v2h1v5h-2v2H9v-2h3V8h-1V7H7v4z"/></svg></button>
         <button id="turn-right" title="Look right  ]" aria-label="Turn camera right"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m15 6-6-5v3H4v1H2v2H1v5h2v2h4v-2H4V8h1V7h4v4z"/></svg></button>
-        <button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button>
+        <button id="minus" aria-label="Zoom out" title="Zoom out (−)">−</button>
+        <button id="reset-view" title="Reset zoom and rotation (0)" aria-label="Reset zoom and rotation" aria-keyshortcuts="0">1×</button>
+        <button id="plus" aria-label="Zoom in" title="Zoom in (+)">+</button>
+        </div>
       </div>
       <div id="bar">
         <div id="meter" hidden><i></i></div>
         <button id="action" hidden><kbd>E</kbd><span></span></button>
         <nav aria-label="Quick actions">
-          <button id="map" title="Map (M)" aria-keyshortcuts="M"><span data-tool="map"></span>Map<kbd>M</kbd></button>
-          <button id="ride" title="Rides and buses (B)" aria-keyshortcuts="B"><span data-tool="auto"></span><span id="ride-name">Ride</span><kbd>B</kbd></button>
-          <button id="metro" title="Pink Line metro (L)" aria-keyshortcuts="L"><span data-tool="metro"></span>Metro<kbd>L</kbd></button>
-          <button id="trails" title="Runs (R)" aria-keyshortcuts="R"><span data-tool="flag"></span>Runs<kbd>R</kbd></button>
-          <button id="photo" title="Photo mode (C)" aria-keyshortcuts="C"><span data-tool="camera"></span>Photo<kbd>C</kbd></button>
+          <div role="group" aria-label="Places">
+            <button id="map" title="Map (M)" aria-keyshortcuts="M"><span data-tool="map"></span>Map<kbd>M</kbd></button>
+            <button id="nearby" title="Baner guide (G)" aria-label="Baner guide" aria-haspopup="dialog" aria-keyshortcuts="G"><span data-tool="guide"></span>Guide<kbd>G</kbd></button>
+          </div>
+          <div role="group" aria-label="Travel">
+            <button id="ride" title="Rides and buses (B)" aria-keyshortcuts="B"><span data-tool="auto"></span><span id="ride-name">Ride</span><kbd>B</kbd></button>
+            <button id="metro" title="Pink Line metro (L)" aria-keyshortcuts="L"><span data-tool="metro"></span>Metro<kbd>L</kbd></button>
+          </div>
+          <div role="group" aria-label="Activities">
+            <button id="trails" title="Street runs (R)" aria-keyshortcuts="R"><span data-tool="flag"></span>Runs<kbd>R</kbd></button>
+            <button id="photo" title="Photo mode (C)" aria-keyshortcuts="C"><span data-tool="camera"></span>Photo<kbd>C</kbd></button>
+          </div>
         </nav>
         <div id="room-tools" role="group" aria-label="Building controls">
           <button id="directory" hidden title="Choose floor (F)" aria-keyshortcuts="F">
@@ -81,15 +116,16 @@
           </button>
           <button id="floors" hidden title="Take the lift to the next floor">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#372637" d="M1 0h14v16H1z"/><path fill="#8db2be" d="M2 1h12v14H2z"/><path fill="#35435c" d="M3 4h10v11H3z"/><path fill="#ffd877" d="M6 1h4v2H6z"/><path fill="#d8ece2" d="M4 5h3v10H4zm4 0h4v10H8z"/></svg>
-            Lift ↑
+            <span>Lift ↑</span>
           </button>
           <button id="leave" hidden>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#362136" d="M1 0h10v16H1z"/><path fill="#c46a41" d="M2 1h8v14H2z"/><path fill="#f6b755" d="M3 2h5v12H3z"/><path fill="#322b3b" d="M10 2h2v2h2v2h2v4h-2v2h-2v2h-2v-3H5V5h5z"/><path fill="#8de4a8" d="M11 5h1v1h1v1h2v2h-2v1h-1v1h-1V9H6V7h5z"/></svg>
-            Go outside
+            <kbd hidden>E</kbd><span>Go outside</span>
           </button>
         </div>
       </div>
-      <button id="sprint">Run</button>
+      <button id="sprint" aria-keyshortcuts="Shift">Run</button>
+      <div id="point-label" aria-hidden="true" hidden></div>
       <div id="tip" hidden><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Run</span><span><kbd>V</kbd> View</span></div>
       <div id="rail" hidden>
         <button id="rail-status" title="Trip details (Esc)">
@@ -117,6 +153,7 @@
       <div class="borough-mark" aria-label="Little Borough, Baner, Pune">
         <h1>Little <span>Borough</span></h1>
         <div class="borough-sign"><svg viewBox="0 0 11 14" aria-hidden="true"><path fill="#ffbb64" fill-rule="evenodd" d="M3 0h5v1h2v2h1v5h-1v1H9v1H8v1H7v2H6v1H5v-1H4v-2H3v-1H2V9H1V8H0V3h1V1h2zm1 3v1H3v3h1v1h3V7h1V4H7V3z"/></svg>Baner · Pune</div>
+        <button id="browse-guide" type="button" aria-haspopup="dialog" disabled><span data-tool="guide"></span>Explore Baner <span aria-hidden="true">›</span></button>
       </div>
       <section class="check-in">
         <div id="profile-panel"></div>
@@ -124,8 +161,9 @@
       <button id="buy-coffee" type="button" aria-haspopup="dialog">Buy me a coffee</button>
     </div>
   </dialog>
+  <dialog id="guide" aria-labelledby="guide-title"></dialog>
   <dialog id="sheet" aria-labelledby="title">
-    <header><h2 id="title"></h2><button id="close" aria-label="Close">×</button></header>
+    <header><button id="back" hidden aria-label="Back">‹</button><h2 id="title"></h2><button id="close" aria-label="Close">×</button></header>
     <div id="body"></div>
   </dialog>
   <dialog id="coffee" aria-labelledby="coffee-title" closedby="any">

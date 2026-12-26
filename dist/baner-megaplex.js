@@ -211,7 +211,20 @@ export function megaplexFacade(g,w,h,m,b,front){
     rect(0,154,111,13,'#171c23');rect(0,166,111,1,iron);
     rect(3,178,105,25,'#432d26');doors(7,180,97,23,9);
     for(const x of [1,24,75,104])rect(x,178,4,25,'#694c33');
+    // Floor directories face the main road, above the lobby fascia.
+    rect(12,45,87,16,'#1a2632');rect(12,60,87,1,'#c39853');
+    rect(16,48,2,9,'#d7aa60');rect(20,50,2,5,'#d7aa60');
+    rect(18,52,5,1,'#d7aa60');rect(24,50,2,5,'#d7aa60');
+    rect(27,48,2,9,'#d7aa60');
+    rect(11,119,89,17,'#722a23');rect(11,119,89,1,'#dda259');
+    rect(13,122,12,11,'#421e22');rect(86,122,12,11,'#421e22');
+    rect(8,183,15,13,'#704330');rect(9,184,13,10,'#f6b14a');
+    rect(10,185,11,6,'#995626');rect(10,192,10,1,'#fff4cd');
+    for(const x of [28,51,74,92]){rect(x,180,1,3,coal);rect(x-2,183,5,2,'#f6c77e');}
     dusk();
+    label('MARVEX FITNESS',64,53,65,8,lit?'#ffdf9b':white);
+    label('De Dana Dan',55,127,56,9,lit?'#ffdf9b':'#ffce77');
+    label('1F',19,127,9,6,cream);label('1F',92,127,9,6,cream);
     label('45 Baner STREET',55,147,66,9,white);
     label('RAICHANDANI',35,161,54,7,white);label('SK',89,161,15,10,white);
     label('ATITHI',56,174,33,7,lit?'#ffd17a':'#e4bb70');

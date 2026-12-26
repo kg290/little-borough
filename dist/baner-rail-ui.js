@@ -16,9 +16,9 @@ export function stationPins(service){
 // The route diagram doubles as the station picker. It stays in geographic
 // order even when the destination is on the northwest end of the line.
 export function railPlanner(s,service,paths,pins,{sheet,body,el,button,start,map,cab}){
-  return function plan(selected){
+  return function plan(selected,boarding,taxi=false){
     const here=[s.player.x,s.player.y],stations=service.stations;
-    let from=service.nearest(...here),to=selected&&selected!==from?selected:null;
+    let from=boarding||service.nearest(...here),to=selected&&selected!==from?selected:null;
     sheet('Pune Metro','rail-plan');
     const origin=el('label','',body,'rail-origin');
     el('span','Board at',origin);
@@ -28,9 +28,9 @@ export function railPlanner(s,service,paths,pins,{sheet,body,el,button,start,map
       opt.value=st.index;opt.selected=st===from;
     }
     const access=el('div','',body,'rail-access'),walk=el('small','',access);
-    let taxi=false,ride;
+    let ride;
     const modeButton=button('Taxi to gate',()=>{taxi=!taxi;render();},access);
-    button('Map',()=>map(pins[from.index]),access);
+    button('Map',()=>map(pins[from.index],()=>plan(to,from,taxi)),access);
     const note=el('div','',body,'line-key');
     el('strong','Pink Line',note);el('span','Choose a destination',note);
     const list=el('div','',body,'rail-list');
@@ -58,7 +58,7 @@ export function railPlanner(s,service,paths,pins,{sheet,body,el,button,start,map
       render();
     }
     function render(){
-      const mode={walk:'Walk',bike:'Cycle',auto:'Auto'}[s.mode];
+      const mode={walk:'Walk',bike:'Cycle',auto:'Auto'}[s.mode]||'Walk';
       modeButton.textContent=taxi?mode+' instead':'Taxi to gate';
       walk.textContent=local?'At the station':taxi?'Taxi to station':connected?mode+' '+metres(length)+' · '+travelTime(s.mode,length):'No route to this station';
       for(const st of stations){

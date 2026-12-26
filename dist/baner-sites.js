@@ -33,6 +33,7 @@ export function prepareSites(map){
     }
     if(!b)continue;
     if(name)b.name=name;
+    if(site.kind)b.kind=site.kind;
     // An explicitly surveyed floor count may correct a stale building:levels
     // tag. Leave the imported record intact in baner.json.
     if(site.observedLevels)b.height=site.observedLevels*3.25;

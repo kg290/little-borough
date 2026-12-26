@@ -45,7 +45,7 @@ export const emirusFixtures=[...pools.map(rect),rect([-55.2,-179.4,4.6,3.2]),
   })];
 
 export function emirusGround(view,brush){
-  if(view.left> -24||view.right< -156||view.top> -116||view.bottom< -182)return;
+  if(view.left> -24||view.right< -156||view.top> -112||view.bottom< -182)return;
   const {box,pad,border}=hardscape(brush);
   const {line}=brush;
   if(view.left< -110){
@@ -98,6 +98,27 @@ export function emirusGround(view,brush){
   border(-67.3,-139.54,21.7,12.55,'#e1d5b0',.4);
   box(-44.1,-140.4,7.6,11.4,'#7b9254');
   for(let i=0;i<12;i++)box(-44+i*.59,-139.8,.49,1.15,'#ceb58c');
+  if(view.bottom< -124.2||view.right< -79)return;
+  // The private access lane ends at Vrundavan Mafatlal. Keep the east
+  // apron distinct from that road and pick up the two garden openings.
+  brush.path([-79,-124.2],[-51.7,-124.2],[-51.7,-121.26],[-79,-121.62],3,27,'#c6ad95');
+  line([-79,-121.62],[-51.7,-121.26],'#f3dfb9',1.5);
+  brush.path([-69.2,-117.42],[-58.4,-117.28],[-58.4,-115.2],[-69.2,-116.19],2,10,'#bc9983');
+  pad(-51.7,-124.2,26.8,10.5,'#9c9388',1.6);
+  pad(-51.7,-124.2,26.8,2.9,'#b8a38e');
+  for(const x of [-67.5,-44.8]){
+    box(x,-125.85,3.2,4.08,'#b4896f');
+    for(let j=0;j<8;j++)box(x+.12+j*.38,-122.3,.29,.46,'#dab053');
+    for(const end of [x,x+3.12])box(end,-125.85,.1,4.08,'#e6d2b6');
+  }
+  for(let j=0;j<7;j++)box(-67.5,-121.16+j*.53,3.2,.29,'#ece2cbd9');
+  const colors=['#477d7b','#bd4e37','#dab053','#79984f'];
+  for(let j=0;j<8;j++)box(-66+j*.53,-116.88,.47,.56,colors[j%4]);
+  // Short two-wheeler bays and a drain along the service shutters.
+  for(let j=0;j<7;j++)box(-38+j*1.27,-116.5,.09,2.74,'#fff0d2ac');
+  box(-38,-113.95,7.7,.13,'#f6dfb8');
+  box(-25.78,-123.9,.41,9.9,'#655d56');
+  for(let i=0;i<26;i++)box(-25.76,-123.8+i*.38,.36,.13,'#9a9186');
 }
 
 export function paintEmirusGrounds(c,p,s,add,visible){
@@ -109,6 +130,21 @@ export function paintEmirusGrounds(c,p,s,add,visible){
   for(const [i,[x,y]] of trees.entries())plant(x,y,216+i,.82+noise(i+55)*.45,i%4?'tree':'blossom');
   for(const [x,y] of seats)bench(x,y);
   for(const car of parking)park(...car);
+  for(const x of [-71.3,-63.91,-45.78,-40.69]){
+    item(x,-124.1,(_,bar,box)=>{
+      box(-.3,-.31,.6,.62,0,1.46,wood,iron,stone);
+      for(const y of [-.33,.33])for(const z of [.36,.75,1.14]){
+        bar([-.3,y,z],[.3,y,z],stone,.04);
+      }
+      box(-.35,-.36,.7,.72,1.46,1.55,cream,iron,cream);
+      box(-.18,-.18,.36,.36,1.55,1.86,dark?'#ffce72':cream,gold,iron);
+      box(-.23,-.23,.46,.46,1.86,1.93,iron,iron,stone);
+    });
+    add.light?.(x,-124.1,1.72,'#ffd089',.48);
+  }
+  for(const [x,y] of [[-68.3,-116.7],[-59.8,-115.75],[-26.6,-115.2],[-26.6,-117.6]]){
+    plant(x,y,183+Math.trunc(x+y),.75,'pot');
+  }
   for(let j=0;j<12;j++){
     plant(-64+j*1.52,-125.49,38+j,.81,'bush');
     plant(-66.4+j*1.88,-162.1,189+j,.76,j%3?'pot':'palm');

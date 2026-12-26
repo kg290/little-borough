@@ -1,5 +1,6 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {deploymentStore,memoryStore} from '../server/pune-store.js';
+import {issueTicket} from '../server/online-ticket.js';
 import {profileName,nameKey,validKey} from '../dist/baner-profiles.js';
 import {getAvatar} from '../dist/baner-avatars.js';
 
@@ -13,7 +14,7 @@ const courses=[17,42,35,78]; // Absolute lower bounds even with uninterrupted bo
 function check(ok,message,status=400){
   if(!ok)throw Object.assign(Error(message),{status});
 }
-function pose(input,id,time){
+export function pose(input,id,time){
   const p=input.pose;
   check(p&&Number.isFinite(p.x)&&Number.isFinite(p.y),'Missing position');
   const mode=['walk','auto','bike','car','motorcycle','scooter'].includes(p.mode)?p.mode:'walk';
@@ -27,7 +28,9 @@ function pose(input,id,time){
     seat:mode==='car'&&!room&&!!p.seat,ready:!!p.ready,
     passenger:validId(p.passenger)&&p.passenger!==id?p.passenger:null};
 }
-export function createService(db=memoryStore(),clock=Date.now){
+export function createService(db=memoryStore(),clock=Date.now,online={
+  endpoint:process.env.PUNE_GAME_URL,secret:process.env.PUNE_GAME_SECRET
+}){
   async function profile(input,id){
     const name=profileName(input.name),{avatar,action}=input;
     check(name,'Use 1–18 letters or numbers, spaces, hyphens or underscores.');
@@ -99,6 +102,13 @@ export function createService(db=memoryStore(),clock=Date.now){
     check(validKey(input?.key),'Invalid guest key');
     const id=hash(input.key),{action}=input;
     if(action==='check'||action==='register')return profile(input,id);
+    if(action==='admit'){
+      if(!online.endpoint||!online.secret)return {enabled:false};
+      const {code}=input;
+      check(code===null||validCode(code),'Use an eight-character room code');
+      const player=await profile(input,id);
+      return issueTicket(online,{...player,id,code},clock(),db.kind==='preview');
+    }
     if(['board','start','finish'].includes(action))return board(input,id);
     check(['join','create','sync','leave','shoot'].includes(action),'Unknown action');
     const code=action==='create'?randomBytes(4).toString('hex').toUpperCase():input.code;

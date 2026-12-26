@@ -28,6 +28,7 @@ import {paintVeerbhadraWall} from './baner-neighbour-veerbhadra.js';
 import {hillFacade,hillRoof} from './baner-hill.js';
 import {sites,paintSite} from './baner-sites.js';
 import {windowLights} from './baner-window-light.js';
+import {coreFront,paintCoreFront} from './baner-core-fronts.js';
 
 // Distances pick the closest outline, including POIs slightly outside the wall.
 const shops=/^(restaurant|cafe|fast_food|bakery|chemist|pharmacy|pastry|bank|clothes|electronics|furniture|general|supermarket|ice_cream|optician|florist|bar|pub|convenience|beauty|bookshop|fitness_centre|jewelry|jewellery|shoes|mobile_phone|hairdresser|greengrocer|confectionery|laundry|bicycle|sports|hardware|butcher|department_store|tailor|books|stationery|variety_store|deli|dry_cleaning|paint|copyshop|alcohol|tyres|car_repair)$/;
@@ -500,6 +501,34 @@ function paradigmReflection(g,x,span,deck,u,edge,night){
   }
 }
 
+// Seen through the lobby glass. Leave the joins and reflected sky for the
+// outside layer so the doors, turnstiles and desk sit at different depths.
+function glazedLobby(g,x,y,width,height,m,doors){
+  const r=(u,v,a,b,ink)=>rect(g,x+width*u,y+height*v,width*a,height*b,ink);
+  const dark='#192632',wood=m.night?'#b57c46':'#8f6544',light=m.night?'#fff2ad':'#dfcfad';
+  r(0,0,1,1,dark);
+  r(.02,.06,.96,.69,m.night?'#9e663d':'#605444');
+  r(.04,.18,.92,.56,m.night?'#734b33':'#383b37');
+  for(let i=0;i<7;i++)r(.1+i*.13,.21,.024,.49,wood);
+  r(.04,.73,.92,.23,m.night?'#937755':'#4b514c');
+  for(const u of [.12,.39,.67])r(u,.12,.19,.034,light);
+  if(doors){
+    for(const u of [.16,.74]){
+      r(u,.54,.1,.28,dark);r(u,.53,.08,.19,m.iron);
+      r(u,.51,.09,.04,'#79c5a3');r(u+.04,.43,.035,.08,dark);
+    }
+    r(.34,.25,.32,.53,'#19232c');
+    for(const u of [.39,.5])r(u,.3,.095,.45,m.night?'#a66b43':'#655744');
+    r(.22,.91,.56,.09,dark);
+  }else{
+    r(.2,.47,.56,.27,dark);r(.19,.45,.55,.24,wood);
+    r(.18,.44,.59,.036,light);r(.46,.34,.15,.1,dark);
+    r(.81,.49,.11,.29,'#a27854');
+    for(let i=0;i<5;i++)r(.77+i*.033,.39-Math.sin(i*.73)*.19,.052,.17+i%2*.1,i%2?'#768b55':'#445c41');
+  }
+  r(0,0,1,1,m.night?'#2744592b':'#37607854');
+}
+
 function paradigmStreet(g,w,h,m,rng,front){
   const edge=m.edge??(front?0:17),lobby=edge===0,n=m.night;
   const east=edge>=1&&edge<=10;
@@ -514,8 +543,14 @@ function paradigmStreet(g,w,h,m,rng,front){
     if(edge===14||edge===15){
       skyMirror(g,0,38,w,h-87,m,rng,true);
       band(g,0,h-45,w,13,m.ink,n?'#c09661':'#576869');
-      band(g,0,h-26,w,26,m.ink,'#19262d');
+      for(let x=2;x<w-3;x+=8)rect(g,x,h-44,5,1,n?'#ffed9a':'#a2b5bb');
+      rect(g,0,h-30,w,3,'#4d4b49');
+      rect(g,0,h-29,w,1,n?m.glow:'#c4aa7f');
+      glazedLobby(g,0,h-26,w,26,m,edge===15);
+      rect(g,0,h-13,w,1,'#acc8cc77');
+      rect(g,0,h-2,w,2,metal);
       for(let x=2;x<w;x+=10)rect(g,x,h-26,1,26,metal);
+      if(edge===15)for(const d of [-2,2])rect(g,w/2+d,h-13,1,7,m.glint);
     }else{
       const label=(name,local,y,size,color=ink)=>inscription(g,english?name:local,w*.54,y,w-10,size,color);
       label('FlytBase','फ्लायटबेस',14,8);
@@ -524,9 +559,9 @@ function paradigmStreet(g,w,h,m,rng,front){
       for(let i=0;i<4;i++)rect(g,3+i,69-i,1,7,'#e3793c');
       label('Mylab','मायलॅब',71,10);
       label('Discovery Solutions','डिस्कव्हरी सोल्युशन्स',78,4);
-      inscription(g,'315',w*.27,98,w*.42,11,'#22709f');
-      inscription(g,english?'WORK':'वर्क',w*.7,95,w*.43,6,'#418038');
-      inscription(g,english?'AVENUE':'अव्हेन्यू',w*.7,101,w*.43,6,'#418038');
+      inscription(g,'315',w*.27,98,w*.42,11,n?'#83cce7':'#22709f');
+      inscription(g,english?'WORK':'वर्क',w*.7,95,w*.43,6,n?'#b6da93':'#418038');
+      inscription(g,english?'AVENUE':'अव्हेन्यू',w*.7,101,w*.43,6,n?'#b6da93':'#418038');
       label('syngenta','सिंजेंटा',118,9,blue);
       label('syngenta','सिंजेंटा',h-27,8,blue);
     }
@@ -566,6 +601,19 @@ function paradigmStreet(g,w,h,m,rng,front){
       const y=40+Math.round(j*(deck-40)/rows),height=Math.round((deck-40)/rows);
       rect(g,x,y,r-x,height,rng()>.46?'#f9fafa0b':'#18273809');
       rect(g,x,y,r-x,1,j%3===0?'#1534544d':'#193f612b');
+      if(!east&&height>=6&&r-x>4){
+        // Curtains are grouped by office, at different heights. Keep the
+        // lower glass clear where the neighbouring tower is reflected.
+        const pattern=(edge+Math.floor(i/3)*7+Math.floor(j/2)*13)%19;
+        if(j%2===0&&j<10){
+          if(pattern<5){
+            for(let k=2;k<height-(pattern%3);k+=2)rect(g,x+1,y+k,r-x-1,1,'#d8f1e934');
+          }else if(pattern<13)rect(g,x+2,y+2,r-x-3,1,n?'#ffcf854d':'#e7f8f53b');
+        }else if(j%2===1&&pattern>8&&j<9){
+          rect(g,x+1,y+height-3,r-x-1,3,'#233d572a');
+          rect(g,x+2,y+height-5,r-x-4,3,'#1c3b5024');
+        }
+      }
       if(east&&(i+edge+j*3)%13<2&&j<9){
         rect(g,x+1,y+2,r-x-1,height*.44,'#ddeeea15');
         rect(g,x+1,y+2,r-x-1,1,'#f8fff735');
@@ -634,9 +682,9 @@ function paradigmStreet(g,w,h,m,rng,front){
   const middle=left+opening/3,bay=opening/3-5;
   // Recessed glass entry. The lobby lights sit behind reflections of the
   // plants and the road, interrupted by the frames of the double doors.
-  band(g,middle,h-30,bay,30,n?'#634a38':'#1f313c',n?'#be9868':'#0b1722');
   for(let i=0;i<3;i++){
     const x=left+opening*i/3;
+    glazedLobby(g,x,h-29,bay,29,m,i===1);
     rect(g,x,h-27,bay,2,'#0e1828aa');
     for(let j=0;j<4;j++){
       const u=x+j*bay/4;
@@ -649,7 +697,7 @@ function paradigmStreet(g,w,h,m,rng,front){
     }
     rect(g,x,h-12,bay,1,'#d0dddb85');
     rect(g,x,h-3,bay,3,'#151d28a0');
-    if(i!==1)rect(g,x+1,h-26,bay-2,25,'#20293644');
+    if(i!==1)rect(g,x+1,h-26,bay-2,25,'#20293622');
   }
   for(const d of [-2,2])rect(g,middle+bay/2+d,h-15,1,7,m.glint);
   for(let i=0;i<5;i++)rect(g,middle-4+i,h-5+i,opening/3+5-i*2,1,i%2?metal:white);
@@ -766,7 +814,11 @@ function aspirations(g,w,h,m,rng,entrance){
     rect(g,0,1,w,2,m.glint);rect(g,0,3,w,2,'#16162780');
     return;
   }
-  const base=h-57;
+  // The three plaques use the 134-pixel elevation in both cameras. Otherwise
+  // changing the wall texture density relocates the shop beneath a tap.
+  g.save();
+  if(h!==134)g.scale(1,h/134);
+  const base=134-57;
   rect(g,2,4,w-4,base-5,ash);
   for(let y=8;y<base;y+=10)rect(g,3,y,w-6,1,'#484a5424');
   for(let x=7;x<w-3;x+=11)rect(g,x,5,1,base-7,'#39384926');
@@ -781,11 +833,16 @@ function aspirations(g,w,h,m,rng,entrance){
   rect(g,1,base-1,w-2,54,slate);
   rect(g,4,base+2,w-8,49,'#131a21');
   inscription(g,'INTERIOR COMPANY',w/2,base+7,w-10,7,'#fffdf1');
-  skyMirror(g,6,base+13,w-12,17,m,rng,true);
+  skyMirror(g,6,base+13,w-12,17,{...m,window:undefined},rng,true);
   rect(g,6,base+13,w-12,17,'#0a0b14aa');
   for(let x=9;x<w-9;x+=8)rect(g,x,base+15,1,15,'#46505a');
+  rect(g,7,base+14,w-14,14,'#311e29');
+  rect(g,8,base+14,w-16,1,'#c4915b');
+  inscription(g,"ANNIE'S",w/2,base+20,w-20,8,m.night?'#ffdb8f':'#f4c886');
+  inscription(g,'BAR & KITCHEN',w/2,base+25,w-18,4,'#f9e4cc');
   showroom(g,6,base+32,w-12,19,m,'sofa');
-  for(let i=0;i<3;i++)rect(g,4,h-6+i*2,w-8,1,ash);
+  for(let i=0;i<3;i++)rect(g,4,128+i*2,w-8,1,ash);
+  g.restore();
 }
 
 function foodCounter(g,x,y,w,m){
@@ -839,6 +896,58 @@ function foodCounter(g,x,y,w,m){
   }
 }
 
+// One bay at street scale. The door, counter and sign scale down together
+// on the much smaller overview wall. The two corners face different roads.
+function restaurantBay(g,x,w,h,m,rng,south){
+  const sign=south?'UPSOUTH':'FOOD FARMAISH',panel=south?'#175348':'#76282a';
+  const trim=south?'#f4b632':'#d28d53',timber=m.night?'#563332':'#995137';
+  const top=Math.round(h*(south?.045:.25)),door=Math.round(h*(south?.34:.49));
+  const entrance=x+Math.round(w*.41),right=x+Math.round(w*.59);
+  rect(g,x,top-1,w,h-top+1,m.ink);
+  rect(g,x+1,top,w-2,door-top,panel);
+  rect(g,x+1,top,w-2,1,trim);
+  rect(g,x+1,door-2,w-2,1,trim);
+  const mid=(top+door)/2;
+  for(const centre of [x+w*.1,x+w*.9]){
+    rect(g,centre-4,mid,9,2,trim);rect(g,centre-2,mid+2,5,1,trim);
+    rect(g,centre-1,mid-4,1,3,m.glow);rect(g,centre+1,mid-3,1,2,m.glow);
+  }
+  inscription(g,sign,x+w*.5,mid,w*.68,Math.max(6,door-top-4),'#fff1c9');
+  if(!m.street||w<90){
+    rect(g,x+2,door,w-4,h-door,m.glass);rect(g,entrance,door,right-entrance,h-door,m.ink);
+    rect(g,x+2,h-4,w-4,2,timber);return;
+  }
+  // Glazed entrance between a row of booths and a staffed takeaway counter.
+  const dine=x+4;
+  band(g,dine,door,entrance-dine,h-door-3,m.night?'#d98946':'#635044','#34282b');
+  for(let i=0;i<3;i++){
+    const u=dine+Math.round((entrance-dine)*(i+.5)/3);
+    rect(g,u,door,1,5,m.ink);rect(g,u-3,door+5,7,2,trim);rect(g,u-2,door+7,5,1,m.glow);
+    rect(g,u-6,h-11,12,7,panel);rect(g,u-7,h-9,14,2,m.glint);
+    rect(g,u-1,h-12,2,3,m.pale);rect(g,u+2,h-10,4,1,'#fde0ab');
+    rect(g,u-8,door,1,h-door-2,m.ink);
+    rect(g,u-6,door+1,2,h-door-6,'#fffce323');
+  }
+  rect(g,entrance+2,door+2,right-entrance-4,h-door-4,m.glass);
+  rect(g,entrance+3,door+3,right-entrance-6,h-door-7,m.night?'#bc783d':'#293b3d');
+  const cx=Math.round(x+w*.5);
+  rect(g,cx,door,1,h-door,m.iron);
+  for(const dx of [-2,2])rect(g,cx+dx,h-16,1,6,m.glow);
+  rect(g,entrance,h-2,right-entrance,2,m.glint);
+  foodCounter(g,right,h-1,x+w-right-4,m);
+  const counter=x+w-right-4;
+  for(let i=0;i<counter;i+=6){
+    const col=i%12?trim:panel;
+    rect(g,right+i,door,Math.min(6,counter-i),h-25-door,col);
+    rect(g,right+i,h-26,Math.min(5,counter-i),2,col);
+  }
+  for(const u of [x,x+w-4,entrance-2,right-1]){
+    rect(g,u,door,4,h-door,timber);rect(g,u,door,1,h-door,trim);
+  }
+  rect(g,x,door,w,2,m.ink);
+  for(const u of [x+4,entrance-5,right+4,x+w-5])planter(g,u,h,m,rng);
+}
+
 function snackHouse(g,w,h,m,rng,front){
   const cream=mix('#dfcfad','#636271',m.night),brick=mix('#b25842','#672f36',m.night);
   const entry=m.edge===undefined?front:m.edge===0,corner=m.edge===3;
@@ -883,7 +992,7 @@ function snackHouse(g,w,h,m,rng,front){
   }
   rect(g,0,floor,w,2,brick);
   if(!entry&&!corner)return;
-  const start=entry?2:Math.round(w*.53);
+  const start=entry?2:Math.round(w*.68);
   const span=w-start-2;
   foodCounter(g,start,h,span,m);
   for(let x=start;x<w-1;x+=Math.ceil(span/3))rect(g,x,floor+2,2,22,m.iron);
@@ -891,6 +1000,19 @@ function snackHouse(g,w,h,m,rng,front){
     const width=Math.min(6,span-i);
     rect(g,start+i,floor+1,width,4,i%12?cream:brick);
     rect(g,start+i,floor+5,width,1,i%12?m.sill:'#863f33');
+  }
+  if(corner){
+    restaurantBay(g,Math.round(w*.08),Math.round(w*.6),h,m,rng,false);
+    if(m.street){
+      for(let i=0;i<3;i++){
+        const x=start+span*(i+.5)/3;
+        rect(g,x-9,9,18,15,m.iron);rect(g,x-8,10,16,13,m.glass);
+        rect(g,x-7,11,14,3,m.sky);rect(g,x-1,10,2,13,m.ink);
+        rect(g,x-10,23,20,2,m.sill);
+      }
+      rect(g,start,floor-12,span,12,'#372527');
+      inscription(g,'ANTARA SNACKS',start+span/2,floor-6,span-4,9,m.glow);
+    }
   }
   if(entry){
     const sign=Math.max(19,w*.36);
@@ -1347,6 +1469,23 @@ export function paintStreetWall(ctx,b,width,height,front,primary,night=0,edge){
 }
 
 function wallTexture(g,b,w,H,front,primary,m,rng,edge){
+  const unit=coreFront(b.id,edge);
+  if(!unit)return elevation(g,b,w,H,front,primary,m,rng,edge);
+  if(!unit.full){
+    // An animated office pane may lie behind a new plaque. Exclude that
+    // patch when registering the pane, or it will repaint over the name.
+    if(m.window){
+      const pane=m.window;
+      m.window=(x,y,a,d,...rest)=>{
+        if(y+d<H*(unit.y??.65)||unit.rows&&(x+a<w*unit.x||x>w*(unit.x+unit.w)||y>H*(unit.y+unit.h)))
+          pane(x,y,a,d,...rest);
+      };
+    }
+    elevation(g,b,w,H,front,primary,m,rng,edge);
+  }
+  paintCoreFront(g,w,H,m.night,unit,edge);
+}
+function elevation(g,b,w,H,front,primary,m,rng,edge){
   // These shops face fixed edges of the oriented map footprints. Choosing
   // the largest projected edge would move the storefronts as we walk past.
   const officeBlock=/^(commercial|office|retail|hotel|hospital|medical_centre|school|university)$/.test(b.kind)||
@@ -1372,7 +1511,17 @@ function wallTexture(g,b,w,H,front,primary,m,rng,edge){
   if(m.street&&b.landmark==='amar'&&m.edge===11)return paradigmRear(g,w,H,m);
   if(commerciaFacade(g,w,H,m,b,front))return;
   if(krushnaiFacade(g,w,H,m,b,front))return;
-  if(b.id===359567702)return snackHouse(g,w,H,m,rng,front);
+  if(b.id===359567702){m.edge=edge;return snackHouse(g,w,H,m,rng,front);}
+  if(b.id===1389631780){
+    band(g,0,0,w,H,m.pale,m.sill);
+    rect(g,0,0,w,2,'#175348');rect(g,0,H-4,w,4,m.ink);
+    for(let u=8;u<w-12;u+=24){
+      rect(g,u,6,15,7,m.glass);
+      for(let j=0;j<4;j++)rect(g,u,6+j*2,15,1,m.iron);
+    }
+    if(edge===0||edge===1)restaurantBay(g,0,edge===0?w:Math.round(w*.44),H,m,rng,true);
+    return;
+  }
   if(b.id===359786462)return aspirations(g,w,H,m,rng,m.edge===undefined?front:m.edge===0);
   if(b.id===359786434)return diningHouse(g,w,H,m,rng,m.edge===undefined?front:m.edge===0);
   const profile=b.frontages?.[edge];
