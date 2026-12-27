@@ -14,7 +14,7 @@ const clients=new Set();
 const endpoint='http://127.0.0.1:'+port,secret=randomBytes(32).toString('hex');
 const separate=!!process.env.PUNE_GAME_URL;
 const multiplayer=createHandler(createService(undefined,Date.now,separate?undefined:{endpoint,secret}));
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.ico':'image/x-icon','.json':'application/json','.ttf':'font/ttf'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.webp':'image/webp','.ico':'image/x-icon','.json':'application/json','.ttf':'font/ttf'};
 let current=packed?null:releaseManifest(root);
 const version=build=>'id: '+build+'\nevent: version\ndata: '+build+'\n\n';
 let timer;
