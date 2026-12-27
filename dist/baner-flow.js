@@ -1,13 +1,17 @@
+import {roadShoulder} from './baner-amar.js';
 import {amarMedian,signalLight} from './baner-junction.js';
-import {clamp,segment} from './baner-world.js';
+import {clamp,segment,nearby as around,publicWay} from './baner-world.js';
+import {streamEnds} from './baner-flow-joins.js';
+import {onDeck,roadLevel} from './baner-bypass.js';
+import {driverProfile,roadProfile} from './baner-driver-profiles.js';
+import {pass,pose,signal} from './baner-passing.js';
+import {trafficBody,bodies,overlap,forwardGap} from './baner-vehicles.js';
 
 // The two Baner carriageways and the streets feeding the two near corners.
 // All lengths here are map metres. Heading and lateral offset are continuous
 // through survey vertices, even when a scooter is leaning into a turn.
 const east=239844585,west=250162145,north=103404832,south=473560019;
 const mix=(a,b,f)=>a+(b-a)*f;
-const size={bus:5.8,car:2.45,auto:1.7,scooter:1.18};
-const halfWidth={bus:1.45,car:1.1,auto:.9,scooter:.49};
 const hash=n=>(Math.imul(n^n>>>16,0x9e3779b1)>>>0)/4294967296;
 
 // A smooth shoulder on each side of the commute keeps both the traffic
@@ -15,8 +19,9 @@ const hash=n=>(Math.imul(n^n>>>16,0x9e3779b1)>>>0)/4294967296;
 function windowAt(hour,start,end){
   return clamp(Math.min(hour-start,end-hour),0,1);
 }
-export function congestion(hour=12){
-  return Math.max(windowAt(hour,7.25,11),windowAt(hour,16.75,20.75));
+const demandFactor=mode=>mode==='light'?.18:mode==='balanced'?.46:1;
+export function congestion(hour=12,mode){
+  return Math.max(windowAt(hour,7.25,11),windowAt(hour,16.75,20.75))*demandFactor(mode);
 }
 
 function locate({poly},point){
@@ -67,11 +72,12 @@ function workLights(group,t){
   }
 }
 
-function lanePath(template,reverse,offset,zone){
+function lanePath(template,reverse,offset,zone,local){
   const {length,at}=template;
   return d=>{
     const s=reverse?length-d:d;
-    const [x,y]=at(s,0),[l,u]=at(s-2,0),[r,v]=at(s+2,0);
+    const radius=local?5.8:2;
+    const [x,y]=at(s,0),[l,u]=at(s-radius,0),[r,v]=at(s+radius,0);
     const len=Math.hypot(r-l,v-u)||1;
     const dx=(r-l)/len,dy=(v-u)/len;
     let side=offset,turn=0;
@@ -127,7 +133,7 @@ function platforms(roads,places){
         const {pin,best}=entry;
         const along=(pin.x-x)*dx+(pin.y-y)*dy,left=(pin.x-x)*dy-(pin.y-y)*dx;
         const station=length+along;
-        if(left<=0||left>=best||along<0||along>span||station<size.bus+frontDoor)continue;
+        if(left<=0||left>=best||along<0||along>span||station<bodies.bus.half+frontDoor)continue;
         entry.best=left;
         const offset=road.width/2+2.95;
         entry.stop={...pin,roadId:road.id,station,dx,dy,x:x+along*dx+offset*dy,y:y+along*dy-offset*dx,
@@ -183,25 +189,56 @@ function bayGrid(signs){
   return (x,y)=>cells.has(key(x,y));
 }
 
-export function createTraffic(roads,template,places=[],zones=[]){
+export function createTraffic(roads,template,places=[],zones=[],grid){
   const stops=platforms(roads,places);
   const serviceStops=terminalSigns(stops,roads,template);
   const works=roadworks(roads,zones),median=amarMedian(roads);
   const lanes=new Map(),crossing=[];
-  const arterialNodes=new Set();
-  for(const road of roads)if(road.width>=7&&road.kind!=='rail'){
-    for(const p of road.poly)arterialNodes.add(p.join());
+  const ends=streamEnds(roads),ranges=new Map(),nearby=new Map();
+  // Treat the two long bypass carriageways as continuous streams. Draw
+  // each slice through its original road so deck height and culling agree.
+  function carriageway(r){
+    const parts=[],visited=new Set();
+    while(ends(r).previous&&!visited.has(r)){
+      visited.add(r);r=ends(r).previous;
+    }
+    const start=r,poly=[start.poly[0]];
+    let distance=0;
+    do{
+      parts.push(r);poly.push(...r.poly.slice(1));
+      const next=distance+template(r).length;
+      ranges.set(r,[distance,next]);distance=next;
+      r=ends(r).next;
+    }while(r&&r!==start);
+    return {parts,road:{...start,poly}};
   }
-  const nearby=new Map();
-  let serial=0,time=0,obstacles=[],rush=0,quiet=0;
-  const headway=lane=>lane.gap*(1-.48*rush*lane.demand+quiet*lane.overnight);
+  const roadIndex=new Map(roads.map((r,i)=>[r,i]));
+  let time=0,obstacles=[],rush=0,quiet=0,density='realistic',driver,observer;
+  function headway(lane){
+    const flow=density==='light'?.29:density==='balanced'?(lane.wide?.55:.75):1;
+    return lane.gap*(1-.48*rush*lane.demand+quiet*lane.overnight)/flow;
+  }
+  function spacing(lane){
+    // Two closer vehicles followed by an opening. Stagger adjacent lanes.
+    if(density==='realistic'||!lane.wide)return 1;
+    return (lane.serial+lane.seed)%3===0?1.88:.56;
+  }
   function populate(lane){
+    if(lane.end-lane.first<=16)return;
     const gap=headway(lane);
     const start=lane.side&&!lane.reverse?(lane.road===north?27:13):lane.first;
-    for(let d=start+gap*hash(lane.seed+5);d<lane.end;d+=gap*(.84+.31*hash(lane.seed+lane.serial+9))){
+    for(let d=start+gap*hash(lane.seed+5);d<lane.end;d+=gap*spacing(lane)*(.84+.31*hash(lane.seed+lane.serial+9))){
       if(lane.side&&lane.reverse&&d>lane.line)break;
-      if(lane.work&&d+size.car>lane.work.start&&d-size.car<lane.work.end)continue;
-      spawn(lane,d);
+      if(lane.work&&d+bodies.sedan.half>lane.work.start&&d-bodies.sedan.half<lane.work.end)continue;
+      let at=d;
+      if(lane.offset>0&&lane.pair&&density!=='realistic'){
+        // Shift a parallel start rather than creating a two-car wall.
+        // Keep the stream's count and preserve safe following distances.
+        const room=p=>p>=start&&p<=lane.end-2&&p>(lane.drivers.at(-1)?.d??-Infinity)+7&&
+          !lane.pair.drivers.some(c=>Math.abs(c.d-p)<Math.max(5,c.half+3));
+        if(!room(at))at=[d+6,d-6,d+10,d-10].find(room)??d;
+      }
+      spawn(lane,at);
     }
     if(lane.exit&&!lane.side){
       lane.drivers.forEach((car,i)=>car.turn=car.kind!=='bus'&&car.d<lane.line&&i%3===1);
@@ -209,24 +246,33 @@ export function createTraffic(roads,template,places=[],zones=[]){
   }
   function roadLanes(r){
     if(lanes.has(r))return lanes.get(r);
+    const trim=ends(r),chain=trim.previous||trim.next?carriageway(r):null;
+    const levelWay=chain?.parts.find(onDeck)||r;
+    if(chain)r=chain.road;
     const path=template(r),main=r.id===east||r.id===west;
     const zone=works.byRoad.get(r);
     const wide=r.width>=7,side=r.id===north||r.id===south;
-    const count=r.oneway&&!wide?1:2;
+    const profile=roadProfile(r),bypass=profile.area==='bypass';
+    const count=r.oneway&&(!wide||r.lanes===1)?1:2;
+    const blocks=[];
+    if(grid)for(let d=0;d<path.length;d+=64)blocks.push(path.at(d+32,0));
     const group=Array.from({length:count},(_,i)=>{
       const reverse=!r.oneway&&i===1;
       // Buses run at the outer platform edge. Leave a strip of asphalt
       // between inner tyres and the divider, and space for a centre taxi.
-      const offset=main&&i?2.55:count===1?0:(i?1:-1)*(r.oneway&&r.width>=9?2.8:r.id===north?2.24:r.width*.22);
+      // Use a third of the added shoulder for the outer lane. This leaves
+      // clearance at the kerb when the back of a long bus swings out.
+      const outer=2.8+(i?0:roadShoulder(r)/3);
+      const offset=bypass?(i?1:-1)*r.width/3:main&&i?2.48:count===1?0:(i?1:-1)*(r.oneway&&r.width>=9?outer:r.id===north?2.24:wide||zone?r.width*.22:Math.min(r.width*.27,r.width/2-1.16));
       // Keep the ends of local streams off the intersecting carriageway.
-      const trim=p=>!wide&&!side&&arterialNodes.has(p.join())?9:0;
-      const first=trim(r.poly[reverse?r.poly.length-1:0]),end=path.length-trim(r.poly[reverse?0:r.poly.length-1]);
-      const lane={at:lanePath(path,reverse,offset,zone),main,side,reverse,drivers:[],serial:0,first,end,road:r.id,rush,quiet,
+      const first=reverse?trim.end:trim.start,end=path.length-(reverse?trim.start:trim.end);
+      const lane={levelWay,at:lanePath(path,reverse,offset,zone,!wide&&!zone),main,side,reverse,drivers:[],serial:0,first,end,road:r.id,rush,quiet,
+        way:r,wide,density,offset,bypass,blocks,entering:new Set(),index:roadIndex.get(chain?.parts[0]||r)*2+i+1,
         demand:main?1:side?.82:wide?.9:.36,overnight:wide?.85+hash(r.id):2+hash(r.id)*2,
-        speed:main?(i?11.3:9.2):wide?7.8:5.25,length:path.length,
-        gap:main?(i?35:28):side?(r.id===north?40:59):wide?39:80,
+        speed:i&&profile.passing||profile.speed,length:path.length,
+        gap:bypass?(i?58:49):main?(i?35:28):side?(r.id===north?40:59):wide?39:80,
         line:main?path.stop:side&&reverse?path.length-(r.id===north?23:10):Infinity,
-        bus:wide&&r.oneway&&!i,seed:r.id+i*97,time};
+        bus:wide&&r.oneway&&!i&&!bypass,seed:r.id+i*97,time};
       if(!path.length)return lane;
       if(zone)lane.work={signal:zone.signal,endName:zone.forward!==reverse?'a':'b',
         start:reverse?path.length-zone.hi:zone.lo,end:reverse?path.length-zone.lo:zone.hi};
@@ -236,23 +282,30 @@ export function createTraffic(roads,template,places=[],zones=[]){
         // segments. Correct the stopping distance along the platform edge.
         for(const stop of lane.stops){
           const [x,y,dx,dy]=lane.at(stop.station-frontDoor);
-          const u=x+dx*frontDoor+dy*halfWidth.bus,v=y+dy*frontDoor-dx*halfWidth.bus;
+          const u=x+dx*frontDoor+dy*bodies.bus.width,v=y+dy*frontDoor-dx*bodies.bus.width;
           stop.berth=stop.station-frontDoor+(stop.x-u)*stop.dx+(stop.y-v)*stop.dy;
         }
       }
-      // On a connected exit the first few metres are populated by arrivals.
-      populate(lane);
       if(main||side)crossing.push(lane);
       return lane;
     });
-    lanes.set(r,group);
+    if(profile.passing&&count===2&&r.width>=7.4){
+      group[0].pair=group[1];group[1].pair=group[0];
+    }
+    for(const lane of group)populate(lane);
+    if(chain)for(const part of chain.parts)lanes.set(part,group);
+    else lanes.set(r,group);
     return group;
   }
   function spawn(lane,d){
     const n=lane.serial++,seed=lane.seed+n*37;
-    const kind=lane.bus&&n%12===8?'bus':['car','scooter','auto','scooter','car','car','scooter'][Math.floor(hash(seed)*7)];
-    const cruise=lane.speed*(.88+.2*hash(seed+41));
-    lane.drivers.push({id:++serial,kind,d,speed:cruise,cruise,distance:d,half:size[kind],
+    const kind=lane.bypass&&lane.offset<0&&(n+lane.seed)%5===0?'truck':
+      lane.bus&&n%12===8?'bus':['car','scooter','auto','scooter','car','car','scooter'][Math.floor(hash(seed)*7)];
+    const serviceSpeed=(lane.main?9.2:7.8)*(.88+.2*hash(seed+41));
+    // A distant camera or audio pass may visit other lanes first.
+    const id=n*roads.length*2+lane.index,{width,half}=trafficBody(kind,id);
+    const profile=driverProfile(kind,id,lane.way,kind==='bus'?serviceSpeed:lane.speed),{cruise}=profile;
+    lane.drivers.push({id,kind,d,speed:cruise,...profile,distance:d,half,width,
       call:kind==='bus'?lane.stops.findIndex(p=>p.berth>=d+cruise*cruise/5):-1,
       turn:lane.side&&lane.reverse||lane.exit&&kind!=='bus'&&n%3===1,braking:false});
   }
@@ -269,6 +322,13 @@ export function createTraffic(roads,template,places=[],zones=[]){
     through.drivers.forEach((car,i)=>car.turn=car.kind!=='bus'&&car.d<through.line&&i%3===1);
   }
 
+  // Keep the same queues, signals and cruise speeds in the distance. Skip
+  // pose, merge and obstacle work outside the immediate driving area.
+  function close(lane,d,reach){
+    if(!observer)return true;
+    const p=lane.blocks[Math.floor((lane.reverse?lane.length-d:d)/64)];
+    return !p||Math.abs(p[0]-observer.x)<reach+42&&Math.abs(p[1]-observer.y)<reach+42;
+  }
   function tick(group,dt,t){
     const transfers=[];
     if(group[0].work)workLights(group,t);
@@ -276,16 +336,17 @@ export function createTraffic(roads,template,places=[],zones=[]){
       const {drivers,line,exit}=lane;
       if(!lane.length)continue;
       const light=Number.isFinite(line)?signalLight(t,lane.side):2;
-      const demand=rush*lane.demand;
+      const demand=rush*lane.demand*demandFactor(density);
       // Advance from the front of the queue. Leave reaction space at speed
       // and close the gap gently as the vehicle ahead comes to a stop.
       let lead;
       for(let i=drivers.length-1;i>=0;i--){
         const car=drivers[i],{half,d,speed}=car;
         const turning=car.turn&&exit;
-        const [x,y,dx,dy]=turning&&d>=exit.start?exit.at(d):lane.at(d);
+        const position=close(lane,d,145)||car.shoulder?pose(lane,car):null;
+        if(position)pass(lane,car,lead,position,t,dt,driver,obstacles);
         let limit=car.cruise,gap=Infinity;
-        if(demand){
+        if(demand&&!(line<d+half&&d<line+26)){
           // Slow patches travel upstream. A following vehicle still has to
           // brake for the actual queue ahead, even as its own patch clears.
           const wave=clamp(.5+.85*Math.sin(d*.036+t*.17+lane.road%13),0,1);
@@ -296,7 +357,27 @@ export function createTraffic(roads,template,places=[],zones=[]){
           limit=Math.min(limit,Math.sqrt(other*other+Math.max(0,space)*6.6),
             Math.max(0,space)*1.14+other*.72);
         }
-        if(lead)yieldTo(lead.d-d-half-lead.half-.95,lead.speed);
+        function follow(other){
+          const space=other.d-d-half-other.half-(turning&&d>exit.start-8?1.7:.95);
+          yieldTo(space,other.speed);
+          if(speed>other.speed&&space<speed*car.following)
+            limit=Math.min(limit,other.speed+Math.max(0,space-other.speed*car.following)*.65);
+        }
+        if(lead){
+          // The final quarter of a lane change is alongside the old
+          // queue. Keep its order until transfer, without braking for a
+          // stationary bumper that is already a full lane away.
+          const change=car.change;
+          if(change&&!lead.change&&d>change.start+change.length*.75)
+            gap=Math.min(gap,Math.max(0,lead.d-d-.05));
+          else follow(lead);
+        }
+        for(const other of lane.entering)if(other.d>d)follow(other);
+        if(car.change){
+          for(const other of car.change.target.drivers){
+            if(other.d>d){follow(other);break;}
+          }
+        }
         if(lane.work){
           const {start,end,signal,endName}=lane.work;
           const room=start-d-half;
@@ -324,6 +405,13 @@ export function createTraffic(roads,template,places=[],zones=[]){
         // Cars already beyond the line clear the crossing. On amber,
         // brake if there is enough approach distance to stop comfortably.
         if(stopGap>=-.001&&(light===0||light===1&&stopGap>speed*speed/9))yieldTo(stopGap);
+        // A green signal only permits entry once the preceding phase has
+        // actually cleared. Hold at the line, never halfway round a turn.
+        if(stopGap>=-.001&&stopGap<26&&light!==0){
+          if(lane.side&&exit&&exit.to.drivers.some(b=>b.d+b.half>exit.to.line+.001&&b.d-b.half<exit.end+1))
+            yieldTo(stopGap);
+          if(lane.incoming?.drivers.some(b=>b.d+b.half>lane.incoming.line+.001))yieldTo(stopGap);
+        }
         // A driver already in the bend occupies a space in the receiving
         // queue. Through traffic must respect it before the lane transfer.
         const incoming=lane.incoming;
@@ -349,18 +437,31 @@ export function createTraffic(roads,template,places=[],zones=[]){
             if(ahead> -other.half-half-2)yieldTo(remaining+ahead-half-other.half-1,other.speed);
           }
         }
-        for(const [a,b,w,halfLength=w] of obstacles){
+        if(position&&obstacles.length)for(const [a,b,w,halfLength=w,z=0,fx,fy] of obstacles){
+          const [x,y,dx,dy]=position;
           const f=(a-x)*dx+(b-y)*dy;
-          if(f>0&&f<32&&Math.abs((b-y)*dx-(a-x)*dy)<w+halfWidth[car.kind])yieldTo(f-halfLength-half-.6);
+          if(f<=0||f>=32||Math.abs(z-roadLevel(lane.levelWay,x,y))>2.2)continue;
+          const c=fx==null?1:Math.abs(dx*fx+dy*fy),s=fx==null?0:Math.abs(dx*fy-dy*fx);
+          if(Math.abs((b-y)*dx-(a-x)*dy)<w*c+halfLength*s+car.width)yieldTo(f-halfLength*c-w*s-half-.6);
         }
-        const v=clamp(limit,Math.max(0,speed-dt*5.8),speed+dt*(car.kind==='bus'?1.45:2.8));
+        const v=clamp(limit,Math.max(0,speed-dt*car.brake),speed+dt*car.accel);
         const step=Math.min(gap,v*dt);
         car.speed=step/dt;car.distance+=step;car.d+=step;
         car.braking=car.speed<.2||car.speed<speed-dt*.6;
-        if(turning&&car.d>=exit.start+exit.length){
+        if(car.change&&car.d>=car.change.start+car.change.length){
+          const {target,shift}=car.change;
+          target.entering.delete(car);
+          car.change=null;
+          car.returnAfter=shift>0?car.d+Math.max(30,car.speed*4):Infinity;
+          car.cooldown=t+3;
+          car.cruise=driverProfile(car.kind,car.id,target.way,target.speed).cruise;
+          drivers.splice(i,1);
+          transfers.push([target,car]);
+          lead=car;
+        }else if(turning&&car.d>=exit.start+exit.length){
           drivers.splice(i,1);
           car.d=exit.end+car.d-exit.start-exit.length;
-          car.cruise=exit.to.speed*(.9+.16*hash(car.id));car.turn=false;
+          car.cruise=driverProfile(car.kind,car.id,exit.to.way,exit.to.speed).cruise;car.turn=false;
           transfers.push([exit.to,car]);
         }else if(!turning&&car.d>lane.end)drivers.splice(i,1);
         else lead=car;
@@ -368,8 +469,13 @@ export function createTraffic(roads,template,places=[],zones=[]){
       if(lane.side&&!lane.reverse)continue;
       // At a trench beginning right at the junction, the inlet itself is
       // inside the restricted section. Hold that stream off map on red.
-      if(lane.work&&lane.first+size.car>lane.work.start&&lane.work.signal[lane.work.endName]!==2)continue;
-      if(lane.end-lane.first>16&&(!drivers.length||drivers[0].d-lane.first>headway(lane)*(.82+.4*hash(lane.seed+lane.serial)))){
+      if(lane.work&&lane.first+bodies.sedan.half>lane.work.start&&lane.work.signal[lane.work.endName]!==2)continue;
+      if(lane.end-lane.first>16&&(!drivers.length||drivers[0].d-lane.first>headway(lane)*spacing(lane)*(.82+.4*hash(lane.seed+lane.serial)))){
+        if(lane.pair&&density!=='realistic'&&lane.pair.drivers[0]?.d-lane.first<8)continue;
+        if(driver){
+          const [x,y]=lane.at(lane.first);
+          if(reserved(lane,x,y,false))continue;
+        }
         spawn(lane,lane.first);
         drivers.unshift(drivers.pop());
       }
@@ -385,16 +491,17 @@ export function createTraffic(roads,template,places=[],zones=[]){
     // Rebuild only that visible stream. During normal play the incoming
     // headway changes gradually, preserving the cars already on the road.
     const first=group[0];
-    if(Math.abs(first.rush-rush)>.2||Math.abs(first.quiet-quiet)>.2||!first.started&&
+    if(first.started&&time===first.time&&first.density===density&&first.rush===rush&&first.quiet===quiet)return;
+    if(first.density!==density||Math.abs(first.rush-rush)>.2||Math.abs(first.quiet-quiet)>.2||!first.started&&
       (first.rush!==rush||first.quiet!==quiet)){
       for(const lane of group){
         for(const car of lane.drivers)if(car.platform)car.platform.dwell=car.platform.doors=0;
-        lane.drivers.length=lane.serial=0;
+        lane.entering.clear();lane.drivers.length=lane.serial=0;
         populate(lane);
       }
       first.started=false;
     }
-    first.rush=rush;first.quiet=quiet;
+    first.rush=rush;first.quiet=quiet;first.density=density;
     // A restored player can occupy one of the initially seeded positions.
     // Clear those overlaps before the first paint, including at frozen time 0.
     if(!group[0].started){
@@ -402,9 +509,10 @@ export function createTraffic(roads,template,places=[],zones=[]){
       if(obstacles.length)for(const lane of group){
         lane.drivers=lane.drivers.filter(car=>{
           const [x,y,dx,dy]=lane.at(car.d);
-          return !obstacles.some(([a,b,w,length=w])=>
+          return !reserved(lane,x,y,true)&&!obstacles.some(([a,b,w,length=w,z=0])=>
+            Math.abs(z-roadLevel(lane.levelWay,x,y))<2.2&&
             Math.abs((a-x)*dx+(b-y)*dy)<car.half+length+.6&&
-            Math.abs((b-y)*dx-(a-x)*dy)<halfWidth[car.kind]+w);
+            Math.abs((b-y)*dx-(a-x)*dy)<car.width+w);
         });
       }
     }
@@ -416,44 +524,73 @@ export function createTraffic(roads,template,places=[],zones=[]){
     group[0].time=time;
     if(group[0].work)workLights(group,time);
   }
-  function begin(t,avoid=[],hour=12){
-    time=t;obstacles=avoid;
+  function reserved(lane,x,y,seeded){
+    if(!driver||Math.abs(driver.z-roadLevel(lane.levelWay,x,y))>2.2)return false;
+    const a=x-driver.x,b=y-driver.y,f=a*driver.fx+b*driver.fy;
+    const horizon=Math.max(24,driver.speed*2.6+9);
+    return Math.abs(a*driver.fy-b*driver.fx)<(seeded?2.6:8)&&f>-9&&f<horizon;
+  }
+  function begin(t,avoid=[],hour=12,mode='realistic',focus,player){
+    time=t;obstacles=avoid;density=mode;driver=focus;
+    observer=grid&&(player||driver);
     nearby.clear();
     rush=congestion(hour);
     quiet=clamp(Math.max(hour-21.5,6.5-hour)/2,0,1);
     advance(crossing);
+    if(grid&&(player||avoid.length)){
+      const x=player?.x??driver?.x??avoid[0][0],y=player?.y??driver?.y??avoid[0][1];
+      // Simulate beyond the longest driving view. Changing camera must
+      // never decide which vehicle reaches an intersection first.
+      const radius=202;
+      for(const r of around(grid,{left:x-radius,top:y-radius,right:x+radius,bottom:y+radius},'roads').roads){
+        if(r.kind!=='rail'&&r.width>=4.5)sample(r);
+      }
+    }
   }
   // The nearest oriented body in the player's lane, in metres from the
   // front bumper. Only sample already active traffic, never wake the city.
-  function clearance(x,y,fx,fy,width,half){
+  function clearance(x,y,fx,fy,width,half,z=0){
     let gap=Infinity;
     for(const car of nearby.values()){
-      const dx=car.x-x,dy=car.y-y;
-      const along=dx*fx+dy*fy;
-      if(along<0||along>gap+half+7)continue;
-      const cos=Math.abs(fx*car.dx+fy*car.dy),sin=Math.abs(fx*car.dy-fy*car.dx);
-      if(Math.abs(dy*fx-dx*fy)>width+cos*car.width+sin*car.half)continue;
-      gap=Math.min(gap,along-half-cos*car.half-sin*car.width);
+      if(Math.abs(z-car.z)<2.2)gap=Math.min(gap,forwardGap(x,y,fx,fy,width,half,car));
     }
     return gap;
   }
-  function draw(road,visible,paint,coach){
-    const group=roadLanes(road);
-    if(!group[0].side&&!group[0].main)advance(group);
+  function contact(p,m,z){
+    let best;
+    for(const car of nearby.values()){
+      if(Math.abs(z-car.z)>2.2)continue;
+      const hit=overlap(p.x,p.y,p.fx,p.fy,m.width,m.half,car);
+      if(hit&&(!best||hit.depth>best.depth))best=hit;
+    }
+    return best;
+  }
+  function sample(road,visible,paint,coach){
+    if(!publicWay(road)&&!works.byRoad.has(road))return;
+    const group=grid&&paint?lanes.get(road):roadLanes(road);
+    if(!group)return;
+    if((!grid||!paint)&&!group[0].side&&!group[0].main)advance(group);
+    const range=ranges.get(road);
     for(const lane of group)for(const car of lane.drivers){
+      if(range&&(car.d<range[0]||car.d>=range[1]))continue;
+      if(!paint&&!close(lane,car.d,58))continue;
       const {d,kind,id}=car,exit=car.turn&&lane.exit;
-      const [x,y,dx,dy]=exit&&d>=exit.start?exit.at(d):lane.at(d);
-      const width=halfWidth[kind],half=car.half;
-      const close=obstacles.some(([a,b])=>Math.abs(a-x)<48&&Math.abs(b-y)<48);
-      if(close)nearby.set(id,{x,y,dx,dy,width,half});
+      const [x,y,dx,dy]=pose(lane,car);
+      const {width,half}=car;
+      const opacity=lane.main||lane.side?1:clamp(Math.min(d-lane.first,lane.end-d)/5,0,1);
+      if((!paint||!grid)&&opacity>=.5&&obstacles.some(([a,b])=>Math.abs(a-x)<48&&Math.abs(b-y)<48))
+        nearby.set(id,{x,y,dx,dy,width,half,z:roadLevel(road,x,y),car});
+      if(!paint)continue;
       if(coach&&Math.abs((coach.x-x)*dy-(coach.y-y)*dx)<1.5+width&&
         Math.abs((coach.x-x)*dx+(coach.y-y)*dy)<5.9+half)continue;
       if(!visible(x,y,72))continue;
       paint(x,y,dx,dy,kind,id,{t:time,speed:car.speed,distance:car.distance,half,
         stopId:car.platform?.id||0,doors:car.platform?.doors||0,
-        opacity:lane.main||lane.side?1:clamp(Math.min(d-lane.first,lane.end-d)/5,0,1),
-        braking:car.braking,turn:exit&&d>exit.start-14?-1:0});
+        opacity,style:car.style,manoeuvre:car.change?.reason,
+        indicator:exit&&d>exit.start-14?-1:signal(car),
+        braking:car.braking,turn:exit&&d>exit.start-14?-1:signal(car)});
     }
   }
-  return {begin,draw,stops,serviceStops,atBusBay:bayGrid(serviceStops),clearance,workSignal:works.signal,median};
+  return {begin,draw:sample,stops,serviceStops,atBusBay:bayGrid(serviceStops),clearance,contact,
+    diversion:road=>works.byRoad.has(road),workSignal:works.signal,median};
 }

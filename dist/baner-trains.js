@@ -1,5 +1,5 @@
 import {metroHeight} from './baner-world.js';
-import {worldAxes} from './baner-camera.js';
+import {worldAxes,overheadOpacity} from './baner-camera.js';
 import {glow} from './baner-canvas.js';
 import {skylinePoint} from './baner-sky.js';
 
@@ -125,7 +125,10 @@ export function createTrains(map){
         const cab=car===0&&i===0?1:car===2&&i===3?-1:0;
         const endVisible=cab===1?along<0:along>len;
         const project=cab===-1?(t,z,v)=>point(a+b-t,z,v):point;
-        queue.push({depth,draw:()=>paintBay(c,project,a,b,cab,endVisible,i,s.night)});
+        queue.push({depth,draw:()=>{
+          c.globalAlpha*=overheadOpacity(cam,px,depth);
+          paintBay(c,project,a,b,cab,endVisible,i,s.night);
+        }});
       }
     }
     for(const line of lines)line.render(s.reduced?0:s.railTime??s.t,carriage);

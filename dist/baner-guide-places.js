@@ -7,7 +7,7 @@ import {centreTenants} from './baner-tenants-centre.js';
 import {middleTenants} from './baner-tenants-middle.js';
 import {outerTenants} from './baner-tenants-outer.js';
 import {publicWay,segment} from './baner-world.js';
-import {westHalf} from './baner-amar.js';
+import {roadExtent} from './baner-amar.js';
 
 // The game's street coordinates are east and south in metres, independent of camera scale.
 const origin=[18.5662296,73.7718478],east=105561.833,south=110686.936;
@@ -508,8 +508,11 @@ function contains(poly,[x,y]){
 function walkingApproach(roads,paths){
   const lanes=roads.filter(r=>publicWay(r)&&!['footway','cycleway','path','pedestrian','steps'].includes(r.kind)
     &&r.poly.some(p=>separation(p,amar)<550));
-  const safe=([x,y])=>paths.canWalk(x,y)&&!lanes.some(r=>r.poly.some((b,i)=>i&&
-    segment(x,y,r.poly[i-1],b)[2]<(r.id===103404832?westHalf(y,r.width):r.width/2)+.35));
+  const safe=([x,y])=>paths.canWalk(x,y)&&!lanes.some(r=>r.poly.some((b,i)=>{
+    if(!i)return false;
+    const a=r.poly[i-1],side=(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
+    return segment(x,y,a,b)[2]<roadExtent(r,y,side)+.35;
+  }));
   return pos=>{
     if(safe(pos))return pos;
     const street=paths.nearest(...pos);

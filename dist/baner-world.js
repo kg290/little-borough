@@ -161,6 +161,18 @@ export function prepareDiningBlock(map){
     b.poly=[[-26,-128],[-26,-167],[-30.5,-167],...b.poly.slice(18,71).reverse(),[-32,-133],[-30,-129]];
     b.name='Emirus';
   }
+  // At these four frontages the imported roof outline projects into the
+  // kerb. Recess only the street corners, keeping door edges and rear walls.
+  for(const [id,i,x,y,u,v] of [
+    [359567702,3,67.4,64,67.9,61.3], // Food Farmaish
+    [1462856903,0,128.1,87.5,128.36,85.4], // Jyoti
+    [1462856904,0,139.3,90.5,139.5,89.5], // Traya
+    [359684103,2,930.1,217.6,930.1,216.4],
+    [359684103,3,915.9,217.9,915.9,216.15]
+  ]){
+    const poly=map.buildings.find(item=>item.id===id)?.poly;
+    if(poly?.[i]?.[0]===x&&poly[i][1]===y)poly[i]=[u,v];
+  }
   // The exposed frame and the low dining rooms are missing from this
   // snapshot. Negative IDs distinguish them from mapped buildings.
   if(!map.buildings.some(b=>b.id===-190))
@@ -348,7 +360,7 @@ export function placesForMap(map,stops){
       ['Femcare Fertility','Avenue Imperia',1389330264,[31,41]],
       ['Food Farmaish','Baner–Mahalunge Road · next to Fabindia',359567702,[67,51]],
       ['Antara Snacks','Baner Road · snack counter',359567702,[66,61],['Try a snack','snack']],
-      ['Dalcha rice stall','Baner Road · east of Fabindia',null,[74,66],['Try dalcha rice','rice']],
+      ['Dalcha rice stall','Baner Road · east of Fabindia',null,[74,64.8],['Try dalcha rice','rice']],
       ['Aspirations','Baner Road',359786462,[103,66]],
       ['Interior Company','Aspirations · Baner Road',359786462,[103,66]],
       ['digiCloud','Aspirations · 301',359786462,[103,66]],

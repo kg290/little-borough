@@ -6,7 +6,7 @@ import {mapLength,travelSpeed} from './baner-world.js';
 const INTERPOLATION_MS=70;
 const step=1/WALK_HZ;
 const sameScene=(a,b)=>a.room===b.room&&a.floor===b.floor;
-const stateKey=p=>[p.room,p.floor,p.mode,p.seated,p.paint,p.outfit,p.seat,p.passenger,p.ready,p.transit].join('|');
+const stateKey=p=>[p.room,p.floor,p.mode,p.model,p.lamps,p.seated,p.paint,p.outfit,p.seat,p.passenger,p.ready,p.transit,p.challenge?.[1]].join('|');
 const walking=p=>p.mode==='walk'&&!p.seated&&!p.transit;
 
 // Only loaded after the player asks to join. The long-lived profile key
@@ -124,6 +124,7 @@ export async function connectOnline(admission,code,game,pose,events){
       key=next;inputs.length=0;
       send(p,0,0,false,true);
     }
+    return seq;
   }
   function advance(dt,simulate){
     if(!online||closed)return;
@@ -137,6 +138,8 @@ export async function connectOnline(admission,code,game,pose,events){
         sync();continue;
       }
       if(!walking(p)){
+        // The server already advances every occupied seat with its driver.
+        if(p.passenger)continue;
         if(p.moving||moving||p.x!==before.x||p.y!==before.y||p.steer!==before.steer||p.braking!==before.braking)send(p,0,0,false,true);
         continue;
       }

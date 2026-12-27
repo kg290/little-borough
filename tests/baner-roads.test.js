@@ -71,7 +71,7 @@ test('Baner Road has an open median at junctions and no generic arrows or zebra 
   assert.ok(whole>50&&cross>0&&cross<whole);
 });
 
-test('Overview widens the two outer edges of Baner Road and leaves the median and side streets fixed',()=>{
+test('all cameras widen only the outside edges of Baner Road, keeping the median and side streets fixed',()=>{
   function strokes(overview,name){
     const c=pen(),out=[];
     let y;
@@ -85,10 +85,10 @@ test('Overview widens the two outer edges of Baner Road and leaves the median an
     return out.slice(-2);
   }
   for(const name of ['Baner Road','Gopal Hari Deshmukh Marg']){
-    assert.deepEqual(strokes(false,name),[[-9,0],[0,9]]);
+    assert.deepEqual(strokes(false,name),[[-9.6,0],[0,9.6]]);
     assert.deepEqual(strokes(true,name),[[-9.6,0],[0,9.6]]);
   }
-  assert.deepEqual(strokes(true,'Side road'),strokes(false,'Side road'));
+  for(const overview of [true,false])assert.deepEqual(strokes(overview,'Side road'),[[-9,0],[0,9]]);
 });
 
 test('the Syngenta crossing spans both mapped concrete carriageways before the divider nose',()=>{

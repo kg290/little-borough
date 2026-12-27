@@ -1,6 +1,7 @@
 import {bounds,nearby,clamp,district,indexWorld,metroHeight} from './baner-world.js';
 import {paintAtmosphere,wetMotion} from './baner-atmosphere.js';
-import {isRide,paintDrive} from './baner-driving.js';
+import {isRide,paintDrive,paintParked} from './baner-driving.js';
+import {driveMarkers} from './baner-drive-markers.js';
 import {paintBus} from './baner-bus.js';
 import {camera,worldAxes,spriteDirection,turnStreet,viewTurn} from './baner-camera.js';
 import {railFrames,viaduct} from './baner-viaduct.js';
@@ -37,7 +38,8 @@ function route(c,cam,s,region){
     if(Math.max(d,f)<near||Math.min(d,f)>far)return;
     const clip=(p,q,z,w)=>{
       const t=z===w?0:(clamp(z,near,far)-z)/(w-z);
-      return project(p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1]),.025);
+      const h=(p[2]||0)*(1-t)+(q[2]||0)*t;
+      return project(p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1]),h+.025);
     };
     const [x,y]=clip(a,b,d,f),[u,v]=clip(b,a,f,d);
     c.moveTo(x,y);c.lineTo(u,v);
@@ -52,7 +54,7 @@ function route(c,cam,s,region){
   }
   if(s.route.length&&!s.photo){
     c.beginPath();
-    let a=[x,y];
+    let a=[x,y,s.drive?.level||0];
     for(const b of s.route){path(a,b);a=b;}
     c.lineCap='round';c.lineWidth=5;c.strokeStyle='#302034c9';c.stroke();
     c.lineWidth=2.2;c.strokeStyle='#ffcd6a';c.stroke();
@@ -64,8 +66,8 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks,hidden,signs){
   const {w,h,near,far,project,focal,distance}=cam;
   const [px,py]=s.screen;
   const n=s.night,t=s.reduced?0:s.t,ride=taxiFrame(s);
-  if(s.windowSeat)s.traffic.begin(s.reduced?0:s.t,[],s.time);
-  else updateTraffic(s,ride);
+  if(s.windowSeat)s.traffic.begin(s.reduced?0:s.t,[],s.time,s.trafficDensity);
+  else if(!s.drive||s.passenger)updateTraffic(s,ride);
   function visible(x,y,r){
     if(r>300)return Math.hypot(x-s.player.x,y-s.player.y)<far+r/4;
     const [u,v,d]=project(x,y);
@@ -99,8 +101,8 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks,hidden,signs){
     if(!motion&&!base&&hidden(x,y,kind==='bus'?6.3:3.4,kind==='bus'?4.6:3.1,.45))return;
     // A car stopped at the kerb may fill the line of sight to a waiting
     // pedestrian. Fade as one passes, while retaining the vehicle outline.
-    const extent=kind==='bus'?5.5:kind==='car'?2.4:1.5;
-    const cross=depth<distance&&!cam.dashboard&&!s.windowSeat&&v>py&&v-py<focal/depth*(kind==='bus'?4:2.1);
+    const extent=motion?.half??(kind==='bus'?5.8:kind==='car'?2.4:1.5);
+    const cross=depth<distance&&!cam.dashboard&&!s.windowSeat&&v>py&&v-py<focal/depth*(kind==='bus'||kind==='truck'?4:2.1);
     const visibility=cross?clamp((Math.abs(u-px)*depth/focal-.55)/(extent-.4),.26,1):1;
     // In the driver's view the nearest bumper fills the foreground.
     // A shrub beside the cabin must not paint over that bumper.
@@ -108,7 +110,7 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks,hidden,signs){
       depth-Math.abs(project(x+dx*motion.half,y+dy*motion.half)[2]-depth):depth;
     queue.push({depth:order,draw:()=>{
       c.globalAlpha*=visibility*(motion?.opacity??1);
-      const at=base?(u,v,z=0)=>project(u,v,z+base):project;
+      const at=base?(u,v,z=0)=>cam.vehicle(u,v,z+base):cam.vehicle;
       paintTraffic(c,at,x,y,dx,dy,kind,id,motion?n:0,null,
         motion&&s.reduced?{...motion,t:0,distance:0}:motion,s.rain);
     }});
@@ -177,6 +179,7 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks,hidden,signs){
     },false,opacity);
   }
   paintAtmosphere(c,project,s,atlas,add,visible,ride,cam);
+  driveMarkers(c,project,s,add,visible);
   if(s.bus?.coach){
     const {x,y,fx,fy}=s.player;
     wetMotion(c,project,s,x,y,fx,fy,'bus',-82,s.bus.coach,cam.rise);
@@ -215,6 +218,7 @@ function streetLife(c,cam,s,atlas,queue,grid,terrain,tracks,hidden,signs){
   const playerPoint=cam.rise?(x,y,z=0)=>project(x,y,z+cam.rise):project;
   const drawCab=(target=c)=>paintCab(target,playerPoint,s,ride,true);
   if(ride&&!ride.near&&!ride.occupied)add(ride.x,ride.y,drawCab,true);
+  paintParked(c,project,s,add);
   if(s.dashboard||s.selfie)return;
   const bus=s.bus?.coach;
   let playerDepth=distance;
@@ -248,8 +252,9 @@ function keepPlayerVisible(){
     // would erase the bonnet of a passing car even on the opposite lane.
     const driving=s.taxi?taxiPose(s).occupied:s.mode==='auto'||!!s.drive||!!s.bus?.coach,bike=!s.taxi&&s.mode==='bike';
     const w=Math.ceil(unit*(driving?7.2:bike||s.rain?4.5:3.2));
-    const h=Math.ceil(unit*(driving?4.6:s.rain?5.8:4.5));
-    x=Math.round(s.screen[0]-w/2);y=Math.round(s.screen[1]+unit*(driving?1.25:.56)-h);
+    const overhead=driving&&cam.aerial;
+    const h=Math.ceil(unit*(overhead?9:driving?4.6:s.rain?5.8:4.5));
+    x=Math.round(s.screen[0]-w/2);y=Math.round(s.screen[1]+unit*(overhead?4.2:driving?1.25:.56)-h);
     if(image.width!==w||image.height!==h||!mask){
       image.width=w;image.height=h;
       g.imageSmoothingEnabled=false;
@@ -279,10 +284,12 @@ export function streetRenderer(canvas,map,grid=indexWorld(map)){
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     c.imageSmoothingEnabled=false;
     const {x,y}=s.player,rise=s.windowSeat?metroHeight:bypassHeight(s);
-    const key=[x,y,w,h,s.zoom,rise,viewTurn,s.windowSeat,s.dashboard,s.mode,wallLight(s.night),s.rain].join('/');
+    const rig=s.windowSeat?null:s.rig;
+    const key=[x,y,w,h,s.zoom,rise,viewTurn,s.windowSeat,s.dashboard,s.mode,wallLight(s.night),s.rain,
+      rig?.distance,rig?.offset,rig?.lift].join('/');
     if(view?.key!==key){
-      cam=s.dashboard?camera(x,y,w,h,1,rise,s.mode==='car'?1.42:1.66,false,true):
-        s.windowSeat?camera(x,y,w,h,1,rise,2.1,true):camera(x,y,w,h,s.zoom,rise,bridgeEye(x,y,rise));
+      cam=s.dashboard?camera(x,y,w,h,1,rise,s.mode==='car'?1.42:1.66,false,true,rig):
+        s.windowSeat?camera(x,y,w,h,1,rise,2.1,true):camera(x,y,w,h,s.zoom,rise,bridgeEye(x,y,rise),false,false,rig);
       const atlas=nearby(grid,frustum(cam)),columns=[];
       if(s.windowSeat)atlas.buildings=atlas.buildings.filter(b=>b.kind!=='train_station');
       const hidden=walls.collect(cam,atlas.buildings,s,columns);

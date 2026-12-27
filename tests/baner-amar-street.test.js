@@ -4,10 +4,13 @@ import {readFileSync} from 'node:fs';
 import {forecourt,forecourtGround,perimeter} from '../dist/baner-forecourt.js';
 import {vendors} from '../dist/baner-vendors.js';
 import {camera} from '../dist/baner-camera.js';
-import {amarLayout} from '../dist/baner-amar.js';
+import {amarLayout,roadExtent,roadShoulder} from '../dist/baner-amar.js';
+import {createDriving} from '../dist/baner-driving.js';
+import {bodies,trafficBody} from '../dist/baner-vehicles.js';
+import {kalamkarWalls} from '../dist/baner-kalamkar-street.js';
 import {createTraffic} from '../dist/baner-flow.js';
 import {streetTemplate} from '../dist/baner-life.js';
-import {makeStops,prepareDiningBlock} from '../dist/baner-world.js';
+import {makeStops,prepareDiningBlock,segment} from '../dist/baner-world.js';
 import {createPaths} from '../dist/baner-path.js';
 import {createCabRoutes} from '../dist/baner-cabs.js';
 
@@ -18,7 +21,7 @@ const paths=createPaths({...map,barriers:perimeter});
 
 // Record the actual pavement polygons in a plan view. An apron painted
 // over the concrete makes a passing car appear to drive on the sidewalk.
-function paving(overview=false){
+function paving(overview=false,x0=0,y0=0){
   const polygons=[];
   let points;
   const c={canvas:{width:1280,height:1600},beginPath(){points=[];},
@@ -28,8 +31,8 @@ function paving(overview=false){
       polygons.push({points,left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys)});
     },stroke(){},
     save(){},restore(){},transform(){},fillRect(){},setLineDash(){}};
-  const project=(x,y)=>[8*(x+80),8*(y+120)];
-  forecourtGround(c,project,{left:-80,right:80,top:-120,bottom:80,overview},map.roads);
+  const project=(x,y)=>[8*(x-x0+80),8*(y-y0+120)];
+  forecourtGround(c,project,{left:x0-80,right:x0+80,top:y0-120,bottom:y0+80,overview},map.roads);
   return (u,v)=>{
     const [x,y]=project(u,v);
     return polygons.some(({points:poly,left,right,top,bottom})=>{
@@ -45,15 +48,82 @@ function paving(overview=false){
 }
 const paved=paving();
 
-test('Overview moves the front kerb out of the carriageway without moving the side lane or street plan',()=>{
+test('shop aprons and parked bodies keep both Baner carriageways clear around bends',()=>{
+  const pair=[road(239844585),road(250162145)],lanes=pair.map(streetTemplate);
+  const {north}=amarLayout(map.roads);
+  let checked=0;
+  for(let x0=-520;x0<1130;x0+=140){
+    const y0=north(x0)[1]+5,pavedHere=paving(false,x0,y0);
+    const {project}=camera(x0,y0,620,340,1);
+    const state={player:{x:x0,y:y0},screen:project(x0,y0),t:0,night:0};
+    for(const lane of lanes)for(let d=.4;d<lane.length;d+=.7){
+      const [x,y]=lane.at(d,-4.89);
+      if(Math.abs(x-x0)<70)assert.ok(!pavedHere(x,y),'shop paving on the shoulder at '+[x,y]);
+    }
+    const add=()=>{};
+    add.vehicle=(x,y,u,v,kind,id)=>{
+      if(Math.abs(x-x0)>70)return;
+      const {half,width}=trafficBody(kind,id)??bodies.scooter;
+      const length=Math.hypot(u,v);
+      for(const r of pair)for(let i=1;i<r.poly.length;i++){
+        const a=r.poly[i-1],b=r.poly[i];
+        if(segment(x,y,a,b)[2]>9)continue;
+        for(const f of [-half,half])for(const s of [-width,width]){
+          const east=x+(f*u-s*v)/length,south=y+(f*v+s*u)/length;
+          assert.ok(segment(east,south,a,b)[2]>=5.1,'parked '+kind+' on road at '+[x,y]);
+        }
+        checked++;
+      }
+    };
+    const visible=(x,y,r)=>Math.hypot(x-x0,y-y0)<r+100;
+    forecourt({},project,state,add,visible,()=>{});
+    vendors({},project,state,add,visible,()=>{});
+  }
+  assert.ok(checked>50);
+});
+
+test('wider Baner shoulders keep their inner divider and leave walkable space outside',()=>{
+  const main=[239844585,250162145,52875949,944756615,276154595,327073035,345742762,345742763];
+  for(const id of main)assert.equal(roadShoulder(road(id)),.6);
+  for(const r of map.roads.filter(roadShoulder)){
+    const t=streetTemplate(r),id=r.id;
+    assert.equal(roadExtent(r,0,1),r.width/2);
+    assert.equal(roadExtent(r,0,-1),r.width/2+.6);
+    const offsets=[0,main.includes(id)?.48:.35];
+    for(let d=.2;d<t.length;d+=.5)for(const extra of offsets){
+      const [x,y]=t.at(d,-r.width/2-.6-extra);
+      if(!paths.region.contains(x,y))continue;
+      assert.ok(paths.canWalk(x,y),id+' blocked at '+[x,y]);
+    }
+  }
+  assert.ok(map.roads.filter(r=>!r.oneway||r.kind==='residential'||r.bridge).every(r=>!roadShoulder(r)));
+});
+
+test('Baner–Balewadi Road arcade planters sit on the footpath and leave both through lanes open',()=>{
+  const r=road(345742763),t=streetTemplate(r);
+  const planters=kalamkarWalls.filter(([[x,y],,kind])=>kind==='planter'&&x>520&&x<540&&y>240);
+  assert.equal(planters.length,2);
+  for(const [a,b] of planters)for(const [x,y] of [a,b]){
+    const d=segment(x,y,r.poly[1],r.poly[2])[2];
+    assert.ok(d>r.width/2+.6+.38&&d<r.width/2+2.1);
+  }
+  const [x,y,fx,fy]=t.at(18.5,0),s={player:{x,y,fx,fy},mode:'walk',t:0};
+  const sim=createDriving(map,paths);
+  assert.ok(sim.enter(s,'car'));
+  for(let i=0;i<360;i++)sim.step(s,1/60,0,1);
+  assert.ok(s.drive.distance>55&&s.player.y>295);
+});
+
+test('Overview and street cameras share the same outside kerbs and dropped driveways',()=>{
   const street=amarLayout(map.roads).surface;
   const overhead=paving(true);
-  assert.ok(paved(0,33.1));
+  assert.equal(paved(0,33.1),false);
   assert.equal(overhead(0,33.1),false);
   assert.ok(overhead(0,31.75));
+  for(let x=-34;x<=34;x+=4)for(let y=10;y<72;y+=2)assert.equal(overhead(x,y),paved(x,y));
   for(const x of [-39.3,-35,-31,-29.1])assert.equal(overhead(x,-15),paved(x,-15));
   assert.equal(amarLayout(map.roads).surface,street);
-  assert.equal(paving()(0,33.1),true);
+  assert.equal(paving()(0,33.1),false);
 });
 
 test('Gate 3 apron ends at the kerb and both footways follow the bend by the office',()=>{
@@ -66,13 +136,24 @@ test('Gate 3 apron ends at the kerb and both footways follow the bend by the off
   }
 });
 
+test('the west lane flares into Baner Road after the stands without overlapping either kerb',()=>{
+  const r=road(103404832),t=streetTemplate(r);
+  assert.equal(roadExtent(r,6,1),4.25);
+  assert.equal(roadExtent(r,15,1),5.15);
+  for(let d=10;d<19;d+=.1)for(const side of [-1,1]){
+    const [,y]=t.at(d,0),p=t.at(d,side*(roadExtent(r,y,side)-.18));
+    assert.equal(paved(...p),false,'sidewalk covers the lane at '+p);
+    assert.ok(paths.canWalk(...p));
+  }
+});
+
 test('front paving stays behind the carriageway edge and runs through both dropped kerbs',()=>{
   const main=road(239844585);
   for(let x=-34;x<=34;x++){
     const i=main.poly.findIndex(([u])=>u>x);
     const [a,b]=main.poly[i-1],[d,e]=main.poly[i];
     const y=b+(x-a)*(e-b)/(d-a);
-    assert.equal(paved(x,y-4.16),false,'pavement on Baner Road at '+x);
+    assert.equal(paved(x,y-5.35),false,'pavement on Baner Road at '+x);
     assert.ok(paved(x,y-6.58),'gap in footway at '+x);
   }
 });
@@ -124,8 +205,7 @@ test('parked vehicles fit between the buildings, walls and neighboring vehicles 
   add.vehicle=(x,y,dx,dy,kind,id)=>{
     if(x< -49||x>39||y< -108||y>61)return;
     // Match the half-length and half-width of the street sprites, including mirrors.
-    const hatch=Math.floor(Math.abs(id)/5)%3===1;
-    const [l,w]=kind==='auto'?[1.7,.9]:kind==='car'?hatch?[2.12,.99]:[2.45,1.07]:[1.18,.49];
+    const {half:l,width:w}=trafficBody(kind,id)??bodies.scooter;
     const norm=Math.hypot(dx,dy),u=dx/norm,v=dy/norm;
     const axes=[[u,v],[-v,u]],name=kind+' at '+[x,y];
     for(const a of [-l,l])for(const b of [-w,w])

@@ -1,6 +1,7 @@
 import {iso,unproject,bounds,district,indexWorld,nearby,facadeHeight,exterior} from './baner-world.js';
 import {animateBuilding,paintAtmosphere,stormLight,paintRailLights,wetMotion} from './baner-atmosphere.js';
-import {isRide,paintDrive} from './baner-driving.js';
+import {isRide,paintDrive,paintParked} from './baner-driving.js';
+import {driveMarkers} from './baner-drive-markers.js';
 import {paintBus} from './baner-bus.js';
 import {drawGround} from './baner-roads.js';
 import {drawBuilding} from './baner-buildings.js';
@@ -222,19 +223,28 @@ export function cityRenderer(canvas,map){
     const width=canvas.clientWidth,height=canvas.clientHeight;
     if(!width||!height)return;
     const unit=Math.min(width/(width<600?348:702),height/330)*s.zoom;
-    const nw=Math.round(width/unit),nh=Math.round(height/unit);
-    if(nw!==w||nh!==h||canvas.width!==w||canvas.height!==h){
-      canvas.width=w=nw;canvas.height=h=nh;c.imageSmoothingEnabled=false;
-      atlas=null;
+    // Reserve overscan once. Zoom changes the visible area in map pixels,
+    // avoiding a canvas allocation on every tick of acceleration.
+    const rig=s.overview&&!s.lens&&s.drive&&s.rig;
+    const extra=rig&&!s.reduced?.18:0;
+    const zoomScale=1+extra*(rig?.speed||0);
+    const nw=Math.round(width/unit*zoomScale),nh=Math.round(height/unit*zoomScale);
+    const outW=Math.round(width/unit*(1+extra)),outH=Math.round(height/unit*(1+extra));
+    if(canvas.width!==outW||canvas.height!==outH){
+      canvas.width=outW;canvas.height=outH;c.imageSmoothingEnabled=false;
     }
+    if(nw!==w||nh!==h){w=nw;h=nh;atlas=null;}
+    c.setTransform(outW/w,0,0,outH/h,0,0);
     const p=s.player,rise=bypassHeight(s),[pu,pv]=iso(p.x,p.y,rise),follow=s.reduced?1:1-Math.exp(-dt*12);
     const playerPoint=rise?(x,y,z=0)=>point(x,y,z+rise):point;
     if(fx==null||Math.abs(fx-pu)+Math.abs(fy-pv)>420){fx=pu;fy=pv;}
     fx+=(pu-fx)*follow;fy+=(pv-fy)*follow;
-    const arrival=Math.max(0,1-Math.hypot(p.x-1,p.y-27)/65);
+    const arrival=rig?0:Math.max(0,1-Math.hypot(p.x-1,p.y-27)/65);
+    const ahead=rig?.lookahead||0;
+    const [ax,ay]=iso(p.fx*ahead,p.fy*ahead);
     const focus=s.lens&&iso(s.lens.x,s.lens.y,0);
-    const nextX=Math.round(w*.50-(focus?focus[0]:fx+arrival*(width<600?49:42)));
-    const nextY=Math.round(focus?h*.5-focus[1]:h*.61-fy+arrival*15);
+    const nextX=Math.round(w*.50-(focus?focus[0]:fx+ax+arrival*(width<600?49:42)));
+    const nextY=Math.round(focus?h*.5-focus[1]:h*(rig?.53:.61)-fy-ay+arrival*15);
     if(!atlas||ox!==nextX||oy!==nextY){
       ox=nextX;oy=nextY;
       atlas=nearby(grid,box(-ox,-oy,w,h+550,20));
@@ -242,6 +252,7 @@ export function cityRenderer(canvas,map){
     s.screen=[pu+ox,pv+oy];
     const friends=(s.peers||[]).filter(q=>!q.room&&!q.passenger&&!q.offline&&!q.transit&&visible(q.x,q.y,40));
     s.playerScreens=[s.screen,...friends.map(q=>point(q.x,q.y))];
+    if(ahead)s.playerScreens.push(point(p.x+p.fx*ahead,p.y+p.fy*ahead,rise));
     const layers=[],decks=[];
     function add(x,y,draw,world,fade=1,order){
       const [u,v]=iso(x,y);layers.push({y:order?iso(...order)[1]:v,left:u,right:u,fade,draw});
@@ -263,6 +274,7 @@ export function cityRenderer(canvas,map){
     // centre column alone left the bonnet hidden at narrow entrances.
     const reach=s.bus?.coach?5.4:s.mode==='car'||s.taxi?2.25:s.drive?1.1:0;
     const sight=[[pu,pv],...friends.map(q=>iso(q.x,q.y))];
+    if(ahead)sight.push(iso(p.x+p.fx*ahead,p.y+p.fy*ahead,rise));
     if(reach){
       for(const d of [-reach,reach])sight.push(iso(p.x+p.fx*d,p.y+p.fy*d,rise));
     }
@@ -297,7 +309,7 @@ export function cityRenderer(canvas,map){
       c.setLineDash([9,6]);line(c,edge,'#f7ce77',3,true);c.setLineDash([]);
     }
     if(s.route.length&&!s.photo){
-      const pts=[s.screen,...s.route.map(([x,y])=>point(x,y))];
+      const pts=[s.screen,...s.route.map(([x,y,z])=>point(x,y,z||0))];
       line(c,pts,'#302034c9',5);line(c,pts,'#ffcd6a',2.5);
       const [x,y]=pts.at(-1);
       c.strokeStyle='#ffe7a3';c.lineWidth=2;c.beginPath();c.ellipse(x,y,10,5,0,0,7);c.stroke();
@@ -305,12 +317,14 @@ export function cityRenderer(canvas,map){
     const ride=taxiFrame(s);
     flyover(c,point,s,add,null,rise);
     paintAtmosphere(c,point,s,atlas,add,visible,ride);
+    driveMarkers(c,point,s,add,visible);
     if(s.bus?.coach)wetMotion(c,point,s,p.x,p.y,p.fx,p.fy,'bus',-82,s.bus.coach,rise);
     s.neighborhood?.paint(c,point,s,add,visible);
     streets(c,atlas.roads,point,s,s.night,add,glow,visible,ride);
     gardens(c,point,s,add,visible,atlas.buildings);
     hillWalk(c,point,s,add,visible,grid,map.terrain);
     busStops(c,point,s,add,visible);
+    paintParked(c,point,s,add);
     if(ride&&visible(ride.x,ride.y,52)){
       const project=(x,y,z)=>[...playerPoint(x,y,z*1.7),100+ride.x+ride.y-x-y];
       add(ride.x,ride.y,()=>paintCab(c,project,s,ride,false),true,1,rise?[ride.x+6,ride.y+6]:undefined);
@@ -379,6 +393,7 @@ export function cityRenderer(canvas,map){
     }
     markGates(c,point,s);
     if(!s.photo&&s.network?.labels?.length)drawNames(c,s.network.labels,s.screen,w,h);
+    c.setTransform(1,0,0,1,0,0);
   }
   function hit(x,y){
     const u=x*w-ox,v=y*h-oy;

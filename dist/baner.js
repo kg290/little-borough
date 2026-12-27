@@ -6,16 +6,20 @@ import {createBanerSound} from './baner-sound.js';
 import {icon} from './play-art.js';
 import {drawTools,paintClock} from './baner-hud.js';
 import {bindSurface,bindTabKeys,pointLabels,routeBearing} from './baner-navigation.js';
-import {makeStops,placesForMap,nearestDining,prepareDiningBlock,streetName,areaName,metres,distance,routeLength,travelTime,rides,clamp,travelSpeed,gameLength,mapLength,entryAt} from './baner-world.js';
+import {makeStops,placesForMap,nearestDining,prepareDiningBlock,streetName,areaName,nearby,metres,distance,routeLength,travelTime,rides,clamp,travelSpeed,gameLength,mapLength,entryAt} from './baner-world.js';
 import {drawDish} from './baner-dishes.js';
 import {createPaths} from './baner-path.js';
 import {perimeter} from './baner-forecourt.js';
 import {balconyLane} from './baner-balcony.js';
 import {boardRoute,advanceTaxi,taxiLabels} from './baner-trip.js';
 import {cityRenderer} from './baner-render.js';
+import {metroPiers} from './baner-roads.js';
 import {streetRenderer} from './baner-street.js';
-import {streetDirection,turnStreet,drivingBearing,setBearing,viewTurn,compassBearing} from './baner-camera.js';
+import {streetDirection,turnStreet,setBearing,viewTurn,compassBearing} from './baner-camera.js';
 import {createDriving,drawDashboard,congestion} from './baner-driving.js';
+import {views,driveView,nextView,viewName,changeView,updateLens,instruments,accessory} from './baner-drive-view.js';
+import {createPedals} from './baner-pedals.js';
+import {drivingPreferences,drivingOptions} from './baner-driving-options.js';
 import {createBusService} from './baner-bus.js';
 import {advanceWeather} from './baner-weather.js';
 import {createNeighborhood,workBarriers,vendingBays} from './baner-neighborhood.js';
@@ -29,7 +33,12 @@ import {chooseProfile} from './baner-welcome.js';
 import {portrait} from './baner-portrait.js';
 import {coffeeDialog} from './baner-coffee.js';
 import {profileStorage} from './baner-profiles.js';
-import {swatches} from './baner-car-meet.js';
+import {garage} from './baner-car-meet.js';
+import {createDriveRoutes} from './baner-drive-routes.js';
+import {driveMenu,driveResults,tripOptions} from './baner-drive-menu.js';
+import {startDrive,advanceDrive,progress,driveAction,atStop,saveResult,recordKey,raceTime,nearestTurn} from './baner-road-activities.js';
+import {carModels} from './baner-vehicles.js';
+import {setGPS,followGPS} from './baner-drive-gps.js';
 import {assignShopfronts} from './baner-buildings.js';
 import {prepareFrontages} from './baner-frontages.js';
 import {prepareInfill} from './baner-neighbour-infill.js';
@@ -37,7 +46,7 @@ import {prepareVeerbhadra} from './baner-neighbour-veerbhadra.js';
 import {prepareWorks} from './baner-neighbour-works.js';
 import {preparePlots} from './baner-neighbour-plots.js';
 import {createAtlas} from './baner-atlas.js';
-import {streetTemplate} from './baner-life.js';
+import {streetTemplate,updateTraffic} from './baner-life.js';
 import {createTraffic} from './baner-flow.js';
 import {createWalkers} from './baner-walkers.js';
 import {prepareShrines} from './baner-shrines.js';
@@ -105,6 +114,7 @@ prepareFrontages(map,overview.grid,places);
 const barriers=[...perimeter,...works.barriers,...vendingBays,...worksEquipment];
 const courtyardWalls=preparePlots(map,overview.grid,places,barriers);
 const paths=createPaths({...map,barriers:barriers.concat(courtyardWalls)});
+for(const r of map.roads)if(r.kind==='rail')metroPiers(r,overview.grid,paths);
 const service=createMetro(map,paths),pins=stationPins(service);
 // Keep the original passport IDs. A metro station and a neighbourhood or
 // café with the same name are separate destinations.
@@ -126,14 +136,16 @@ try{saved=JSON.parse(localStorage.getItem(storage));}catch{}
 const restored=paths.restore(saved?.pos),valid=!!restored;
 const [x,y]=restored||stops[0].approach;
 const modes={walk:'Walk',bike:'Cycle',auto:'Auto',car:'Car',scooter:'Scooter',motorcycle:'Motorbike'};
-const traffic=createTraffic(map.roads,streetTemplate,map.places,works.zones);
+const traffic=createTraffic(map.roads,streetTemplate,map.places,works.zones,overview.grid);
 const driving=createDriving(map,paths,traffic,works.blocked);
+const driveRoutes=createDriveRoutes(map,streetTemplate);
 const buses=createBusService(map,paths,traffic);
 const s={
   interiors:restoreInteriors(saved?.interiors),
   traffic,railTime:0,metro:null,stations:pins,diversions:works.zones,
   wet:saved?.rain?.35:0,dynamicWeather:!!saved?.dynamicWeather,regulars:{...saved?.regulars},
   peers:[],drive:null,dashboard:false,bus:null,roomId:null,passenger:null,
+  ...drivingPreferences(saved),
   carPaint:Number.isInteger(saved?.carPaint)?clamp(saved.carPaint,0,5):0,
   walkers:createWalkers(paths,streetTemplate,map.roads,traffic.stops,places),
   player:{x,y,fx:1,fy:.44},stops,t:0,time:valid&&Number.isFinite(saved.time)?saved.time:17.15,night:0,rain:!!saved?.rain,
@@ -168,15 +180,20 @@ const game={...ui,s,profile,map,places,paths,pos,atlas,canvas,dialog,keys,audio,
   openMap,weather,travel,photo,getRide,trip,openMetro,interact,congestion,release,
   doorAt:key=>key&&active?.key===key&&!room&&!s.tasting&&!['junction','outlook','sports','metro'].includes(active.kind)
     ?()=>{close();enter(active);}:null,
-  getRoom:()=>room,racing:()=>!!run,park,put,cancelRoute,cameraView,byId,
-  startOnline,stopOnline,restoreOnline};
+  getRoom:()=>room,racing:()=>!!(run||s.activity),park,put,cancelRoute,cameraView,byId,
+  driveCourses:()=>driveRoutes.courses,challengeDrive,boardPassenger(){
+    walkingView=driveView(s);cameraView(driveCamera);city.snap();
+  },startOnline,stopOnline,restoreOnline};
 s.neighborhood=createNeighborhood(game,works);
 s.shelters.push(...prepareShelters(traffic.serviceStops,overview.grid,paths));
 const studio=createStudio(game);
 const friends=createFriends(game,studio);
+game.online=()=>friends.realtime||friends.connected;
 const phone=createPhone(game,studio,friends);
 game.pins=phone;
-let originalBearing=0;
+let driveCamera=views.includes(saved?.driveCamera)?saved.driveCamera:'chase';
+let walkingView=driveView(s),rearFrom,mirrorCell;
+const pedals=createPedals({s,hud,horn:()=>{s.hornAt=s.t;},look:lookBehind});
 let solo;
 function startOnline(actor){
   save();
@@ -216,12 +233,14 @@ function save(){
   try{
     const {outfit,best,visits,tasted,clockRuns,sound,dynamicWeather,regulars}=s;
     const {rain,zoom,time}=studio.savedWeather()??s;
-    const where=run?.returnPos||savedGate(s)||s.bus?.savedPos||s.passenger?.from||pos();
+    const where=s.activity?.returnPos||run?.returnPos||savedGate(s)||s.bus?.savedPos||s.passenger?.from||pos();
     localStorage.setItem(storage,JSON.stringify({rain,zoom,outfit,best,visits,tasted,clockRuns,sound,time,dynamicWeather,regulars,interiors:s.interiors,
-      carPaint:s.carPaint,camera:studio.savedView()??(s.overview?'overview':'street'),pos:where,mode:run?.returnMode||(s.drive||s.bus?'walk':s.mode)}));
+      ...drivingPreferences(s),carPaint:s.carPaint,driveCamera,
+      camera:s.drive?walkingView:studio.savedView()??driveView(s),pos:where,mode:run?.returnMode||(s.drive||s.bus?'walk':s.mode)}));
   }catch{if(!s.storageWarning){s.storageWarning=true;message('This browser could not save progress.');}}
 }
 function release(){
+  pedals.release();lookBehind(false);s.draggingView=false;
   resetInput?.();
   keys.clear();taps.clear();stick=[0,0];sprint=false;$('pad').firstElementChild.style.transform='';
   friends.neutral();
@@ -311,20 +330,23 @@ function refreshRail(){
 }
 let previousDestination,initialMetres;
 function legInfo(dest){
+  if(s.activity)return progress(s);
   const left=s.route.length?routeLength(pos(),s.route):distance(pos(),dest.approach);
   if(dest!==previousDestination){previousDestination=dest;initialMetres=Math.max(1,left);}
   const done=Math.round(100*clamp(1-left/initialMetres,0,1));
   const time=travelTime(s.mode,s.sprinting?left/1.55:left);
-  const status=run?'LEG '+run.index+' / '+(run.course.ids.length-1)+'  ·  '+duration(run.elapsed):
+  const turn=s.drive&&nearestTurn(pos(),s.route);
+  const status=s.driveTarget?.near?'PARK · WALK '+metres(distance(pos(),dest.approach)):
+    run?'LEG '+run.index+' / '+(run.course.ids.length-1)+'  ·  '+duration(run.elapsed):
     s.taxi?.waiting?'AT RED LIGHT':s.taxi?.phase==='pickup'?'PICKUP IN '+pickupTime()+'s':
-    s.taxi?taxiLabels[s.taxi.phase]:s.metro?'TO METRO · '+time:s.drive?'GPS · STEER TO PIN':modes[s.mode].toUpperCase()+' · '+time;
+    s.taxi?taxiLabels[s.taxi.phase]:s.metro?'TO METRO · '+time:turn?turn.side+' in '+metres(turn.metres):dest.convoy?'CONVOY':s.drive?'GPS · STEER TO PIN':modes[s.mode].toUpperCase()+' · '+time;
   return {left,done,status};
 }
 function routeStatus(){
   const dest=s.destination;
   $('route-strip').hidden=$('trip').hidden=!dest;
   if(!dest){previousDestination=null;return;}
-  $('stop-route').hidden=!!(run||s.bus||s.taxi||s.metro||s.passenger);
+  $('stop-route').hidden=!!(run||s.activity||s.bus||s.taxi||s.metro||s.passenger);
   const bearing=routeBearing(s);
   $('trip').title=dest.name+' · Trip options (Esc)';
   const heading=$('heading');
@@ -345,6 +367,9 @@ function routeStatus(){
   $('length').textContent=metres(left);
 }
 function refresh(){
+  hud.classList.toggle('at-speed',Math.abs(s.drive?.speed||0)>2);
+  hud.classList.toggle('cockpit',s.dashboard);
+  pedals.refresh();
   $('rail').hidden=!onRail(s);
   if(onRail(s)){refreshRail();return;}
   const {x,y}=s.player;
@@ -362,10 +387,17 @@ function refresh(){
     $('conditions').textContent=label;$('clock').title=label+' · Time and weather (T)';
   }
   $('world').dataset.scene=room?'inside':'baner';
-  const transit=!!(s.bus||s.metro||s.taxi||s.passenger);
+  const transit=!!(s.bus||s.metro||s.taxi||s.passenger||s.activity);
   $('bar').querySelector('nav').hidden=!!(room||run);
   $('trails').hidden=$('metro').hidden=transit;
-  $('phone').hidden=!!run;
+  for(const [id,label,key] of [['trails','Street runs','R'],['metro','Pink Line metro','L'],['photo','Photo mode','C']]){
+    const b=$(id);
+    b.querySelector('kbd').hidden=!!s.drive;
+    b.title=s.drive?label:label+' ('+key+')';
+    if(s.drive)b.removeAttribute('aria-keyshortcuts');
+    else b.setAttribute('aria-keyshortcuts',key);
+  }
+  $('phone').hidden=!!(run||s.activity);
   hud.classList.toggle('racing',!!run);
   $('radar').hidden=$('zoom').hidden=!!room;
   $('turn-left').hidden=$('turn-right').hidden=s.overview||s.dashboard;
@@ -393,9 +425,16 @@ function refresh(){
   $('view-mode').hidden=!!s.drive;
   const view=s.overview?'Street':'Overview';
   if($('view-mode').lastElementChild.textContent!==view)$('view-mode').lastElementChild.textContent=view;
-  $('drive-view').firstElementChild.textContent=s.dashboard?'Overview':s.overview?'Street':'Dashboard';
+  $('drive-view').firstElementChild.textContent=viewName(nextView(s));
   $('speed').hidden=!s.drive||s.dashboard;
-  if(s.drive)$('speed').textContent=(s.drive.speed<-.15?'R':s.drive.braking?'B':'D')+'  '+Math.round(Math.abs(s.drive.speed)*3.6)+' km/h';
+  if(s.drive){
+    const v=s.drive,display=$('speed');
+    const gear=v.speed<-.15?'R':v.braking?'B':v.gear?'D'+v.gear:'N';
+    display.textContent=(s.mode==='bike'?'':gear+'  ')+Math.round(Math.abs(v.speed)*3.6)+' km/h';
+    const flash=s.reduced||s.t%.74<.37;
+    display.classList.toggle('signal-left',!!(flash&&(v.hazards||v.indicator<0)));
+    display.classList.toggle('signal-right',!!(flash&&(v.hazards||v.indicator>0)));
+  }
   hud.classList.toggle('driving',!!s.drive);
   hud.classList.toggle('dash',s.dashboard);
   $('meter').hidden=!run;
@@ -408,13 +447,14 @@ function refresh(){
   }
   const counter=nearbyCounter(),station=atGate(),local=s.neighborhood.near(s);
   const place=room||active||counter||local||s.taxi||s.bus||s.drive?null:guideApp.near([x,y]);
-  const action=run?'Boost':room?room.prompt:s.passenger?'Leave car':s.drive?'Park':transit||s.destination?'':station?'Metro · '+station.short:
+  const action=s.activity?(atStop(s)?s.activity.onboard?'Drop off':'Pick up':'Trip'):run?'Boost':room?room.prompt:s.passenger?'Leave car':s.drive?'Park':transit||s.destination?'':station?'Metro · '+station.short:
     s.tasting?'':local?.label?local.label:counter?.menu?'Menu · '+counter.name:counter?.food[0]||
     (active?(['junction','outlook','sports','metro'].includes(active.kind)?'Explore ':'Enter ')+active.name+
       (active.id==='amar'&&entryAt(active,[x,y]).side==='rear'?' · Rear entrance':''):
     buses.near(x,y)?'Bus stop':place?'Info · '+place.name:'');
   $('action').hidden=!action||!!room?.atExit;$('action').querySelector('span').textContent=action;
   $('action').title=action||'';
+  $('action').querySelector('kbd').textContent=s.drive&&!s.passenger?'F':'E';
   const rideTool=$('ride').querySelector('[data-tool]');
   const tool=s.bus?'bus':s.taxi?'taxi':s.metro?'metro':s.mode==='walk'?'auto':s.mode;
   if(rideTool.dataset.tool!==tool){rideTool.dataset.tool=tool;drawTools($('ride'));}
@@ -435,7 +475,7 @@ function pickupTime(){
   const route=s.route.slice(0,Math.max(0,s.route.length-s.taxi.driveAt));
   return Math.max(1,Math.ceil(gameLength(routeLength(pos(),route))/travelSpeed('walk')));
 }
-function cancelRoute(){s.route=[];s.destination=null;s.taxi=null;s.metro=null;s.navAt=0;previousDestination=null;}
+function cancelRoute(){s.activity=null;s.driveTarget=null;s.route=[];s.destination=null;s.taxi=null;s.metro=null;s.navAt=0;previousDestination=null;}
 function outdoor(door){
   const exit=streetExit(byId(s.roomId),room?.entry,door);
   room?.dispose?.();
@@ -448,14 +488,14 @@ function outdoor(door){
   city.snap();cancelRoute();refresh();save();
 }
 function travel(stop,plan=null,preview=null){
-  if(s.passenger||s.bus||onRail(s)){trip();return false;}
+  if(s.activity||s.passenger||s.bus||onRail(s)){trip();return false;}
   const goal=stop.approach;
   if(!goal||!paths.canWalk(...goal)){message('Choose a spot nearer a public street.');return false;}
   if(s.drive&&!plan){
-    const road=atlas.cab(pos(),goal);
+    const road=atlas.cab(pos(),goal,s,stop.roadPin);
     if(!road){message('No driving route here. Park to walk.');return false;}
-    close();cancelRoute();s.destination=stop;s.route=[...road.drive,...road.dropoff];
-    s.navAt=s.t;refresh();message('GPS on · You control the vehicle');return true;
+    close();cancelRoute();s.destination=stop;setGPS(s,road);
+    refresh();message('GPS on · You control the vehicle');return true;
   }
   if(s.drive)park();
   const route=plan?null:preview??paths.route(pos(),goal);
@@ -475,12 +515,12 @@ function travel(stop,plan=null,preview=null){
 function openMap(initial,options={}){
   if(onRail(s)){trip();return;}
   sheet(options.cab?'Book a cab':'Baner & Balewadi','atlas');
-  const locked=!!(run||s.taxi||s.bus||s.passenger||s.metro);
+  const locked=!!(run||s.activity||s.taxi||s.bus||s.passenger||s.metro);
   atlas.open(body,initial,{favorite:phone.favorite,guide:guideApp,onClose:ui.onClose,
     currentTrip:locked?trip:null,doorAt:game.doorAt,...options});
 }
 function openMetro(station){
-  if(run||s.taxi||s.metro||s.bus||s.passenger){trip();return;}
+  if(run||s.activity||s.taxi||s.metro||s.bus||s.passenger){trip();return;}
   planMetro(station);
 }
 function boardMetro(from,to){
@@ -523,30 +563,43 @@ function railView(){
   else if(m.phase!=='platform')m.reverse=!m.reverse;
   refresh();
 }
-function park(){
+function park(animate=false){
   if(s.passenger){friends.leaveCar();return;}
   if(!s.drive)return;
-  if(s.dashboard)cameraView('street');
-  driving.leave(s);cancelRoute();city.snap();
+  lookBehind(false);cameraView(walkingView);pedals.release();
+  driving.leave(s,animate);cancelRoute();city.snap();
+}
+function recoverVehicle(){
+  if(!s.drive||s.passenger)return;
+  if(s.activity){trip();return;}
+  close();pedals.release();updateTraffic(s);
+  if(!driving.recover(s)){message('No clear lane nearby. Reverse or park to reposition.');return;}
+  instruments(s);city.snap();refresh();save();message('Back on the road');
+}
+function driveSettings(){
+  drivingOptions(game,recoverVehicle);
 }
 function motor(mode){
-  if(s.mode===mode&&s.drive){close();return;}
+  if(s.mode===mode&&s.drive&&(mode!=='car'||s.drive.model===s.carModel)){close();return;}
   park();cancelRoute();
+  walkingView=driveView(s);updateTraffic(s);
   if(!driving.enter(s,mode)){
     close();message('Walk closer to an open lane to start your ride.');refresh();return;
   }
-  city.snap();close();save();refresh();audio.play('go');
-  message(matchMedia('(pointer:coarse)').matches?'Steer and accelerate with the pad · Brake to stop':'W/S accelerate & reverse · A/D steer · Space brakes · V camera',4200);
+  instruments(s);cameraView(driveCamera);close();save();refresh();audio.play(mode==='bike'?'bell':'go');
+  const touch=matchMedia('(pointer:coarse)').matches;
+  if(!s.dashboard)message(mode==='bike'?(touch?'Pedal, coast or brake · Tap Park to get off':'W to pedal · S to brake · H rings the bell · F to get off'):touch?'Steer with arrows · Hold brake to reverse · Handbrake to slide':
+    'W/S drive · A/D steer · Space handbrake · V view · C look back · F park',4200);
 }
 function busPlanner(stop){
-  if(s.taxi||s.metro||s.bus||run||s.passenger){trip();return;}
+  if(s.activity||s.taxi||s.metro||s.bus||run||s.passenger){trip();return;}
   buses.open(s,{...ui,beforeBoard(){
     if(room)outdoor();
     park();cancelRoute();
   }},stop);
 }
 function getRide(){
-  if(s.taxi||s.metro||s.bus||run||s.passenger){trip();return;}
+  if(s.activity||s.taxi||s.metro||s.bus||run||s.passenger){trip();return;}
   if(room){message('Go outside to choose a ride.');return;}
   sheet('Choose your ride','rides');
   const grid=el('div','',body,'ride-grid');
@@ -558,25 +611,29 @@ function getRide(){
     el('span','',b).dataset.tool=type;
     el('strong',name,b);el('small',detail,b);
   }
-  for(const [mode,desc] of [['walk','On foot'],['bike','Pedal'],['auto','Rickshaw']]){
-    choice(mode,modes[mode],desc,()=>{
-      park();s.mode=mode;save();close();refresh();audio.play('bell');
-    });
-  }
+  const easy=mode=>{park();s.mode=mode;save();close();refresh();audio.play('bell');};
+  choice('walk','Walk','On foot',()=>easy('walk'));
+  const model=carModels.find(([id])=>id===s.carModel)[1];
   for(const [mode,name,desc] of [
-    ['car','Car','2 seats'],['scooter','Scooter','City ride'],['motorcycle','Motorcycle','Fast ride']
+    ['bike','Cycle','Pedal'],['auto','Auto','Rickshaw'],
+    ['car','Car',model],['scooter','Scooter','City ride'],['motorcycle','Motorcycle','Fast ride']
   ])choice(mode,name,desc,()=>motor(mode));
   choice('taxi','Taxi','Call a cab',back(()=>openMap(null,{cab:true,traffic:true})));
   choice('bus','Public bus','PMPML',back(()=>busPlanner()));
   choice('metro','Metro','Pink Line',back(()=>openMetro()));
   drawTools(grid);
-  if(s.drive)option(s.dashboard?'Street camera':'Dashboard camera','Switch view · V',()=>{
-    cameraView(s.dashboard?'street':'dashboard');close();save();refresh();
-  },false,'camera');
-  swatches(game,save);
-  el('p','Pick a destination on the map or steer with the arrows or touch pad.',body,'detail');
+  option('Garage',model+' · Change car and colour',back(()=>garage(game,()=>motor('car'))),false,'car');
+  option('Driving options','Traffic, steering, cars'+(s.drive?' & recovery':''),back(driveSettings),false,'car');
+  if(s.drive)option('Camera & lights',viewName(driveView(s))+' · Switch view with V',back(driveTools),false,'camera');
+  option('Driving activities','Time trials, taxi trips and free drives',back(challenges),false,'flag');
+  if(studio.replayLength?.()&&!game.online())option('Instant replay','Watch your last drive · I',()=>studio.replay(),false,'camera');
+  const easyRow=el('div','',body,'row');
+  button('Cycle on paths',()=>easy('bike'),easyRow);
+  button('Easy auto',()=>easy('auto'),easyRow);
+  el('small','Use these two for walking controls and automatic routes.');
 }
 function weather(){
+  if(s.activity){trip();return;}
   sheet('Time & weather');
   const row=el('div','',body,'row');
   for(const [name,h] of [['Morning',8],['Noon',12.5],['Sunset',17.5],['Night',20.3]]){
@@ -668,8 +725,10 @@ function gameMenu(section){
     }
     button('Resume game',close,panel,'gold');
   }else if(section==='Settings'){
-    if(!room)item(s.dashboard?'Overview':s.overview?'Street view':s.drive?'Dashboard':'Overview','Switch camera · V',switchView,'camera');
+    if(!room)item(viewName(nextView(s)),'Switch camera · V',switchView,'camera');
     item('Time & weather',clock(s.time)+(s.rain?' · Rain':' · Clear'),fromMenu(weather),s.night>.5?'moon':'sun');
+    if(s.drive)item('Camera & lights',viewName(driveView(s))+' · Headlights and signals',fromMenu(driveTools),'camera');
+    if(!room)item('Driving options','Traffic, steering, cars'+(s.drive&&!s.passenger?' & recovery':''),fromMenu(driveSettings),'car');
     const minimal=hud.classList.contains('minimal');
     const visibility=item(minimal?'Show controls':'Hide controls','Toolbar and camera · U',()=>{fold();close();});
     const eye=$('fold').firstElementChild.cloneNode(true);
@@ -695,26 +754,63 @@ function gameMenu(section){
   }
 }
 function cameraView(view){
-  if(s.dashboard&&view!=='dashboard')setBearing(originalBearing);
-  if(view==='dashboard'&&!s.dashboard)originalBearing=viewTurn;
-  s.dashboard=view==='dashboard'&&!!s.drive;
-  s.overview=view==='overview';
+  changeView(s,view);
   city=s.overview?overview:street;
   city.snap();lastUpdate=-1;
 }
-function switchView(){
-  if(room)return;
-  cameraView(s.dashboard?'overview':s.overview?'street':s.drive?'dashboard':'overview');
+function lookBehind(active){
+  if(active){
+    if(!s.drive||rearFrom||s.photo)return;
+    rearFrom=driveView(s);s.rearView=true;
+    cameraView('chase');
+  }else if(rearFrom){
+    s.rearView=false;
+    cameraView(rearFrom);rearFrom=null;
+  }
+}
+function switchView(view){
+  if(room||s.rearView)return;
+  const id=typeof view==='string'?view:nextView(s);
+  cameraView(id);
+  if(s.drive)driveCamera=id;
   if(dialog.open)close();
   save();refresh();
-  message(s.dashboard?'Dashboard':s.overview?'Overview':s.drive&&matchMedia('(pointer:fine)').matches?'Street view · V for dashboard':'Street view');
+  if(s.dashboard)$('toast').hidden=true;
+  else message(viewName(id),1000);
+}
+function driveTools(){
+  sheet('Camera & lights','driving-options');
+  const near=el('div','',body,'row'),far=el('div','',body,'row');
+  for(const id of ['chase','dashboard','street','overview','aerial']){
+    const b=button(viewName(id),()=>switchView(id),['overview','aerial'].includes(id)?far:near);
+    b.setAttribute('aria-pressed',String(id===driveView(s)));
+  }
+  if(!s.passenger){
+    const v=s.drive;
+    const lamps=el('div','',body,'row'),turns=el('div','',body,'row'),switches=[];
+    for(const [part,title,lit] of [
+      ['headlights','Headlights',()=>v.headlights],['wipers','Wipers',()=>v.wipers],
+      ['left','Signal left',()=>v.indicator<0],['right','Signal right',()=>v.indicator>0],['hazards','Hazards',()=>v.hazards]
+    ]){
+      if(s.mode==='bike'&&part==='wipers')continue;
+      const b=button(title,()=>{accessory(s,part);for(const update of switches)update();},['wipers','headlights'].includes(part)?lamps:turns);
+      const update=()=>b.setAttribute('aria-pressed',String(!!lit()));
+      switches.push(update);update();
+    }
+  }
+  el('small','Hold C to look back. Drag in Chase or Aerial to look around.');
+  button('Resume game',close,body,'gold');
 }
 function guide(){
   sheet('How to play');
   for(const [title,desc] of [
     ['Move','WASD, arrow keys or the touch pad. Tap a street to walk there. Hold Shift to go faster.'],
     ['Phone','P opens your phone. Save places, call a cab, take a selfie, meet friends or record a film.'],
-    ['Drive','B opens rides. W accelerates, S brakes then reverses, A and D steer. Space brakes. E parks. H sounds the horn. V cycles through cameras.'],
+    ['Drive','B opens rides. Visit Garage to pick a car and paint. W accelerates, S brakes then reverses, A and D steer. Hold Space to slide. F parks. H asks for room. R recovers a stuck vehicle.'],
+    ['Ride','Cycle and Auto use road steering. Cycle on paths and Easy auto use walking controls and automatic routes. A bicycle coasts when you stop pedalling. Press H for the bell.'],
+    ['Activities','Open Runs for timed drives, taxi trips and quick starts. F picks up or drops off a passenger. Esc opens trip options. Press I to replay a solo drive.'],
+    ['Driving views','V cycles Chase, Dashboard, Overview, Aerial and Street. Hold C to look back. Drag the road in Chase or Aerial to look around.'],
+    ['Lights','L headlights, J wipers, Q and E signal while moving, X hazards. On touch use Ride → Camera & lights.'],
     ['Buses','Stand by a bus stop and press E, or choose Public bus in Rides. Tap the journey card to get off.'],
     ['Camera','V switches views. In Street view, open the magnifier to rotate or zoom. Use [ and ] to turn, and 0 to reset zoom and rotation. U hides or shows the controls.'],
     ['Explore','Tap a building to find it on the map. Search by name or BNR number. Press E to enter. Inside, F or Floors opens the directory. At Amar choose B for parking and R for the terrace.'],
@@ -756,16 +852,19 @@ function lens(open){
 }
 function resetCamera(){
   if(room||s.dashboard||onRail(s))return;
-  s.zoom=1;setBearing(0);city.snap();city.draw(s,0);refresh();save();
+  s.zoom=1;s.lookAngle=0;setBearing(0);updateLens(s,0);city.snap();city.draw(s,0);refresh();save();
 }
 function zoom(factor){
+  if(studio.replaying())return;
   if(room||s.dashboard||onRail(s))return;
   if(s.lens){studio.zoom(factor);return;}
   s.zoom=clamp(Math.round(s.zoom*factor*100)/100,.65,1.6);lastUpdate=-1;
 }
 function turn(step){
   if(room||s.overview||s.dashboard)return;
-  turnStreet(step);city.draw(s,0);atlas.mini();routeStatus();
+  if(s.chase||s.aerial){s.lookAngle=step*Math.PI/2;s.draggingView=true;updateLens(s,0);s.draggingView=false;}
+  else turnStreet(step);
+  city.draw(s,0);atlas.mini();routeStatus();
 }
 function photo(value){studio.photo(value);}
 function snap(){studio.snap(true);}
@@ -795,9 +894,22 @@ function order(place){
   if(place===active)button('Go inside',()=>{close();enter(place);});
 }
 function interact(){
+  if(s.activity){
+    const action=driveAction(s);
+    if(action==='boarded'){
+      audio.play('door');refresh();message('Passenger aboard · Follow the gold line');
+    }else if(action==='finish')finishDrive();
+    else trip();
+    return;
+  }
   if(s.taxi||s.metro||s.bus||s.destination&&!s.drive&&!run){trip();return;}
   if(run){boost();return;}
-  if(s.drive){park();save();refresh();audio.play('door');return;}
+  if(s.drive){
+    const walk=s.driveTarget?.near&&s.destination;
+    park(true);save();refresh();audio.play('door');
+    if(walk)travel(walk);
+    return;
+  }
   if(room){
     const result=room.interact();
     if(result==='exit'){outdoor(room.exitDoor);audio.play('door');}
@@ -892,9 +1004,60 @@ function plan(course){
   }
   return length;
 }
+const activityChoices=driveMenu(game,driveRoutes,{challenge:challengeDrive,free:route=>challengeDrive(route,null,true),
+  legacy:boostRuns,car:driveSettings,controls:driveSettings,weather});
 function challenges(){
-  if(run||s.taxi||s.metro||s.bus||s.passenger){trip();return;}
-  sheet('Street runs');
+  if(s.activity||run||s.taxi||s.metro||s.bus||s.passenger){trip();return;}
+  activityChoices();
+}
+function challengeDrive(course,startAt=null,free=false,origin=null){
+  if(!course||s.activity||run||s.taxi||s.metro||s.bus||s.passenger||s.photo||s.guestOutfit){
+    message('Finish the current trip before starting a drive.');return false;
+  }
+  if(room)outdoor();
+  park();cancelRoute();
+  const old=pos(),back=origin||old,[x,y,fx,fy]=course.start;
+  const before={...s.player},mode=s.mode;
+  walkingView=driveView(s);
+  Object.assign(s.player,{x,y,fx,fy});
+  updateTraffic(s);
+  if(!driving.enter(s,'car',false,!!course.pickup)){
+    Object.assign(s.player,before);s.mode=mode;updateTraffic(s);
+    message('Start is blocked. Try again after traffic clears.');return false;
+  }
+  if(!free){
+    const a=startDrive(s,course,back,startAt);
+    if(a.startAt!=null){
+      a.countdown=Math.max(0,Math.ceil((a.startAt-performance.now())/1000));
+      s.drive.door=0;
+    }
+    if(!a.taxi)friends.startRun(course);
+  }
+  instruments(s);cameraView(driveCamera);close();release();refresh();save();
+  audio.play('go');
+  if(free)message('Free drive · '+locationName);
+  else if(course.pickup)message('Brake at the pickup · Press F or tap Pick up');
+  else if(startAt==null)message('Accelerate to start · Follow the gold gates');
+  return true;
+}
+function returnFromDrive(where){
+  park();cancelRoute();put(where);close();save();refresh();
+}
+function activityMenu(){
+  const {course,returnPos}=s.activity;
+  tripOptions(game,{resume:close,views:child('trip',trip,driveTools),cancel:()=>returnFromDrive(returnPos),
+    restart:()=>{cancelRoute();challengeDrive(course,null,false,returnPos);}});
+}
+function finishDrive(){
+  const {course,returnPos,taxi}=s.activity,result=saveResult(s);
+  if(!taxi)friends.finishRun(course,result.elapsed);
+  cancelRoute();save();refresh();audio.play('finish');
+  const fares=driveRoutes.fares;
+  driveResults(game,course,result,{again:()=>challengeDrive(taxi?fares[(fares.indexOf(course)+1)%fares.length]:course,null,false,returnPos),
+    back:()=>returnFromDrive(returnPos),replay:!game.online()&&studio.replayLength?.()?()=>studio.replay():null});
+}
+function boostRuns(){
+  sheet('Boost runs');
   el('p','Follow the route. Hit Boost as the needle crosses the gold stripe to cut your time. Each run returns you to where you started.');
   for(const course of rides){
     const dist=plan(course),best=s.best[course.name];
@@ -937,6 +1100,7 @@ function trip(){
   if(s.bus){buses.trip(s,ui);return;}
   if(s.metro){railTrip();return;}
   if(!s.destination)return;
+  if(s.activity){activityMenu();return;}
   sheet(run?run.course.name:s.destination.name,'journey-panel');
   const {left,done,status}=legInfo(s.destination);
   const row=el('div','',body,'trip-summary');
@@ -948,6 +1112,7 @@ function trip(){
   const bar=el('div','',row,'trip-distance');
   el('i','',bar).style.width=done+'%';
   button('Resume',close,body,'gold');
+  if(s.driveTarget?.near)button('Park and walk',()=>{close();interact();});
   if(!run)button('View on map',child('trip',trip,()=>openMap(s.destination)));
   button(run?'End run':s.taxi?'End taxi ride':'Stop route',()=>{
     if(run){end(false);return;}
@@ -968,18 +1133,15 @@ function arrive(){
 }
 
 function followRoad(){
-  if(!s.destination)return;
-  if(distance(pos(),s.destination.approach)<11){arrive();return;}
-  // The ribbon is guidance only. Trim passed bends and re-plan only when
-  // the driver has left the corridor for long enough to make a new turn.
-  while(s.route.length>1&&distance(pos(),s.route[0])<8)s.route.shift();
-  if(s.t-s.navAt<2.5)return;
-  s.navAt=s.t;
-  const path=atlas.cab(pos(),s.destination.approach);
-  if(path)s.route=[...path.drive,...path.dropoff];
+  if(!s.driveTarget)return;
+  const event=followGPS(s,atlas.cab);
+  if(event==='arrived')arrive();
+  if(event==='park')message('Park here to walk to '+s.destination.name);
+  if(event==='rerouted')message('GPS · Route updated',1100);
 }
 function advance(dt,realDt=dt){
   s.t+=dt;
+  if(s.parkedCar&&s.t-s.parkedCar.at>=1)s.parkedCar=null;
   advanceWeather(s,dt,studio.clockDelta(realDt));
   s.neighborhood.step(dt);
   if(onRail(s)){
@@ -990,6 +1152,7 @@ function advance(dt,realDt=dt){
     return;
   }
   s.railTime+=dt;
+  if(s.drive&&!s.passenger)updateTraffic(s);
   if(studio.drone()&&!s.taxi){
     if(s.drive)driving.step(s,dt,0,0,true);
     s.moving=false;return;
@@ -1010,8 +1173,29 @@ function advance(dt,realDt=dt){
     return;
   }
   if(s.drive){
-    driving.step(s,dt,horizontal,-vertical,keys.has(' ')||sprint);
-    followRoad();return;
+    const previous=s.drive.impact;
+    if(s.activity?.countdown){
+      advanceDrive(s,0,performance.now());
+      if(s.activity.countdown)return;
+      audio.play('go');message('Go!',650);
+    }
+    const touch=pedals.read(keys.has(' ')||vertical>0);
+    const gas=touch.gas<0||vertical>0?-1:Math.max(-vertical,touch.gas);
+    driving.step(s,dt,clamp(horizontal+touch.steer,-1,1),gas,touch.brake||keys.has(' ')||sprint);
+    const hit=s.drive.impact;
+    if(hit&&hit!==previous){
+      if(hit.strength>.26)audio.play('impact');
+      if(!s.reduced&&hit.strength>.38){
+        const d=hit.strength*3;
+        canvas.animate([{translate:'0 0'},{translate:d+'px '+d+'px'},{translate:-d+'px 0'},{translate:'0 0'}],160);
+      }
+    }
+    if(s.activity){
+      const event=advanceDrive(s,dt,performance.now());
+      if(event==='finish')finishDrive();
+      else if(event==='gate'&&!s.activity.taxi)audio.play('pickup');
+    }else followRoad();
+    return;
   }
   if(s.taxi){
     const phase=s.taxi.phase,step=s.step;
@@ -1065,13 +1249,27 @@ function advance(dt,realDt=dt){
 }
 function frame(now){
   const realDt=Math.max(0,Math.min(.1,(now-lastFrame)/1000));lastFrame=now;
+  if(studio.replaying()){
+    if(!document.hidden)studio.renderReplay(realDt,street,overview.grid);
+    requestAnimationFrame(frame);return;
+  }
   const dt=studio.delta(realDt);
   friends.tick(now,realDt);
   if(!dialog.open&&!guideApp.active&&!document.hidden){
     if(friends.realtime)friends.advance(realDt,advance);
     else advance(dt,realDt);
     studio.track(realDt);
-    if(s.dashboard)setBearing(drivingBearing(s.player.fx,s.player.fy));
+    if(s.drive){
+      instruments(s);updateLens(s,dt);
+      if(s.dashboard){
+        const {x,y}=s.player;
+        if(!mirrorCell||Math.hypot(x-mirrorCell.x,y-mirrorCell.y)>12){
+          mirrorCell={x,y};
+          const mirror=nearby(overview.grid,{left:x-78,right:x+78,top:y-78,bottom:y+78});
+          s.mirrorRoads=mirror.roads;s.mirrorBuildings=mirror.buildings;
+        }
+      }
+    }
     if(onRail(s)){street.windowView(s);drawCarriage(canvas,s);}
     else if(room)room.draw(canvas,s);
     else city.draw(s,dt);
@@ -1116,7 +1314,7 @@ function pointAt(x,y){
   return room?room.describe?.(x,y):pickStreet(x,y)?.name;
 }
 function tap(x,y){
-  if(s.taxi||s.metro||s.bus||s.passenger){trip();return;}
+  if(s.activity||s.taxi||s.metro||s.bus||s.passenger){trip();return;}
   if(room){room.tap(x,y);return;}
   if(run){boost();return;}
   const picked=pickStreet(x,y);
@@ -1133,7 +1331,7 @@ function tap(x,y){
     const gate=entryAt(gateStop,goal);
     travel({...gateStop,approach:gate.approach,name:gateStop.name+' · '+gate.label});return;
   }
-  if(s.drive){travel({name:'Dropped pin',pos:goal,approach:goal});return;}
+  if(s.drive){travel({name:'Dropped pin',pos:goal,approach:goal,roadPin:true});return;}
   const path=paths.route(pos(),goal);
   if(!path.length){message('Tap a clear section of street.');return;}
   cancelRoute();s.route=path;
@@ -1147,7 +1345,7 @@ function setControls(){
   $('district').onclick=$('radar').onclick=$('map').onclick=()=>openMap();
   $('fold').onclick=fold;
   $('stop-route').onclick=()=>{
-    if(s.taxi||s.bus||s.metro||s.passenger||run)return;
+    if(s.activity||s.taxi||s.bus||s.metro||s.passenger||run)return;
     cancelRoute();save();refresh();message('Route stopped',1100);canvas.focus({preventScroll:true});
   };
   const lensButton=$('lens-tools');
@@ -1226,9 +1424,16 @@ function setControls(){
   fast.onclick=e=>{if(e.detail===0)hold(!sprint);};
   const clearPoint=pointLabels(canvas,$('point-label'),pointAt);
   const cancelTap=bindSurface(canvas,{
-    slop:9,start:()=>canvas.focus({preventScroll:true}),zoom:inside=>zoom(inside?1.1:.91),
+    slop:9,start:()=>{canvas.focus({preventScroll:true});return s.lookAngle||0;},
+    pan:(angle,x)=>{
+      if(!(s.chase||s.aerial)||s.photo||s.rearView)return;
+      s.draggingView=true;
+      s.lookAngle=clamp(angle-x*5/canvas.clientWidth,-Math.PI,Math.PI);
+    },
+    zoom:inside=>zoom(inside?1.1:.91),
     tap:(x,y,r)=>{if(!s.photo&&!dialog.open&&!guideApp.active)tap(x/r.width,y/r.height);}
   });
+  canvas.addEventListener('lostpointercapture',()=>{s.draggingView=false;});
   resetInput=()=>{
     cancelTap();clearPoint();neutral();accelerator=null;hold(false);lens(false);
   };
@@ -1255,6 +1460,19 @@ function setControls(){
     if(['arrowleft','arrowright','arrowup','arrowdown','w','a','s','d','shift',' '].includes(k)){e.preventDefault();keys.add(k);}
     if(!e.repeat&&friends.realtime&&['arrowleft','arrowright','arrowup','arrowdown','w','a','s','d'].includes(k))taps.add(k);
     if(e.repeat)return;
+    if(s.drive){
+      if(k==='i'&&!s.passenger&&!run&&!s.roomId&&!s.activity){e.preventDefault();studio.replay();return;}
+      if(k==='c'){e.preventDefault();lookBehind(true);return;}
+      if(k==='f'&&!s.passenger){interact();return;}
+      const part={q:'left',e:'right',l:'headlights',j:'wipers',x:'hazards'}[k];
+      if(part&&!s.passenger&&(k!=='e'||Math.abs(s.drive.speed)>.3)){
+        e.preventDefault();accessory(s,part);
+        const v=s.drive;
+        if(k==='l'||k==='j')message((k==='l'?'Headlights':'Wipers')+(v[part]?' on':' off'),900);
+        else message(v.hazards?'Hazard lights':v.indicator<0?'← Left indicator':v.indicator?'Right indicator →':'Indicators off',850);
+        return;
+      }
+    }
     if(k==='escape'){
       // The same key would otherwise immediately cancel the newly opened dialog.
       e.preventDefault();
@@ -1263,23 +1481,27 @@ function setControls(){
     }
     else if(k==='['||k===']')turn(k==='['?-1:1);
     else if(k==='m')openMap();
-    else if(k==='g'&&!run)guideApp.open();
+    else if(k==='g'&&!run&&!s.activity)guideApp.open();
     else if(k==='l'&&!room)openMetro();
     else if(k==='v'&&!room)switchView();
     else if(k==='e'||(k===' '&&!s.drive))interact();
-    else if(k==='p'&&!run)phone.open();
+    else if(k==='p'&&!run&&!s.activity)phone.open();
     else if(k==='h'&&s.drive&&!s.passenger)s.hornAt=s.t;
     else if(k==='f'&&room)directory();
     else if(k==='b')getRide();
+    else if(k==='r'&&s.drive)recoverVehicle();
     else if(k==='r'&&!room)challenges();
     else if(k==='c'&&!run)photo(true);
-    else if(k==='t')weather();
+    else if(k==='t'&&!s.activity)weather();
     else if(k==='u')fold();
     else if(k==='0')resetCamera();
     else if(k==='+'||k==='=')zoom(1.15);
     else if(k==='-')zoom(1/1.15);
   });
-  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+  window.addEventListener('keyup',e=>{
+    const k=e.key.toLowerCase();keys.delete(k);
+    if(k==='c')lookBehind(false);
+  });
   window.addEventListener('blur',release);
   for(const event of ['pagehide','borough:before-update'])window.addEventListener(event,save);
   document.addEventListener('visibilitychange',()=>{release();if(document.hidden){studio.stopRecording();room?.dispose?.();audio.street(null);save();}});

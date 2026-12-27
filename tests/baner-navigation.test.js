@@ -49,7 +49,8 @@ test('Sanjot defaults to the walk, with a separate longer cab path and no pickup
   assert.ok(cab.length>walk.length*3);
   assert.equal(walk.eta,travelTime('walk',walk.length));
   assert.deepEqual(cab.points,[...plan.pickup,...plan.drive,...plan.dropoff]);
-  assert.deepEqual(drive.points,[...plan.drive,...plan.dropoff]);
+  assert.deepEqual(drive.points,plan.drive);
+  assert.equal(drive.length,routeLength(origin,plan.drive));
   assert.deepEqual(atlas.routePreview(origin,direct,null,'drive').points,[]);
 });
 

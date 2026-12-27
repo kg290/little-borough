@@ -91,6 +91,9 @@ test('rush hours create tighter traffic queues and slower traffic than daytime o
   };
   const [day,speed]=sample(13);
   assert.equal(congestion(3),0);
+  assert.ok(congestion(9,'light')<.33);
+  assert.ok(congestion(9,'balanced')>.33&&congestion(9,'balanced')<.75);
+  assert.ok(congestion(9,'realistic')>.75);
   for(const hour of [9,18.5]){
     const [count,average]=sample(hour);
     assert.ok(count>day&&average<speed*.7);

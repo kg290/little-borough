@@ -6,7 +6,7 @@ import {createTraffic} from '../dist/baner-flow.js';
 import {createPaths} from '../dist/baner-path.js';
 import {streetTemplate} from '../dist/baner-life.js';
 import {perimeter,west} from '../dist/baner-forecourt.js';
-import {amarLayout} from '../dist/baner-amar.js';
+import {amarLayout,roadExtent} from '../dist/baner-amar.js';
 import {plazaObstacles} from '../dist/baner-plaza.js';
 import {indexWorld,makeStops,nearby,placesForMap,segment} from '../dist/baner-world.js';
 
@@ -22,7 +22,7 @@ test('a minute of foot traffic near Amar uses continuous paths clear of walls, b
   let samples=0,rests=0;
   const {lane,half}=amarLayout(map.roads);
   const previous=new Map(),paces=new Set();
-  const parked=[[9,36],[25,43],[5,58],[-25,-31],[-28.4,-84],[-25.1,-99],[-23.2,-105]];
+  const parked=[[9,35.31],[25,42.44],[5,58],[-25,-31],[-28.4,-84],[-25.1,-99],[-23.2,-105]];
   for(let frame=0;frame<1200;frame++){
     for(const road of roads)walkers(road,frame/20,visible,(x,y,dx,dy,kind,id,motion)=>{
       const prev=previous.get(id);
@@ -65,7 +65,8 @@ test('the western Baner footways stop at busy side lanes and leave bus doors cle
     samples++;
     for(const {a,b,r} of segments){
       if(x<Math.min(a[0],b[0])-8||x>Math.max(a[0],b[0])+8)continue;
-      assert.ok(segment(x,y,a,b)[2]>r.width/2+.16,'walks into '+r.id+' at '+[x,y]);
+      const side=(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
+      assert.ok(segment(x,y,a,b)[2]>roadExtent(r,y,side)+.16,'walks into '+r.id+' at '+[x,y]);
     }
     for(const p of platforms)if(road.id===p.roadId){
       const along=(x-p.x)*p.dx+(y-p.y)*p.dy;
@@ -161,8 +162,8 @@ test('shopfront traffic clears parked scooters, stallholders, other walkers and 
     .filter(r=>r.kind!=='rail'&&r.width>=4.5&&r.poly.some(p=>east(...p)));
   const segments=lanes.flatMap(r=>r.poly.slice(1).map((b,i)=>({a:r.poly[i],b,r})))
     .filter(({a,b})=>Math.min(a[0],b[0])<380&&Math.max(a[0],b[0])>110);
-  const stalls=[[143,92.1],[145,92.9],[148.8,94.3],[151.3,94],[154.8,96.4],
-    [171,100.8],[176.6,103],[178.2,104.9],[196.1,112.5],[198,113],[240.2,125.6],
+  const stalls=[[143,91.45],[145.6,92.42],[148.8,93.8],[151.3,94],[154.8,95.35],
+    [171,100.8],[176.6,103],[178.2,104.6],[179.8,105.24],[196.1,111.79],[198,112.47],[240.2,125.6],
     [334.8,165.7,1.6],...plazaObstacles()];
   let samples=0;
   for(let i=0;i<1200;i++){
@@ -175,7 +176,8 @@ test('shopfront traffic clears parked scooters, stallholders, other walkers and 
       }
       for(const {a,b,r} of segments){
         if(x<Math.min(a[0],b[0])-7||x>Math.max(a[0],b[0])+7)continue;
-        assert.ok(segment(x,y,a,b)[2]>r.width/2+.13,'on '+r.id+' at '+[x,y]);
+        const side=(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
+        assert.ok(segment(x,y,a,b)[2]>roadExtent(r,y,side)+.13,'on '+r.id+' at '+[x,y]);
       }
       others.push([x,y]);samples++;
     });

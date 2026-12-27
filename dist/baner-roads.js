@@ -1,8 +1,9 @@
-import {segment,metroHeight} from './baner-world.js';
+import {segment,metroHeight,nearby,publicWay} from './baner-world.js';
 import {onDeck,bypassShade} from './baner-bypass.js';
 import {amarCrossing} from './baner-junction.js';
-import {overviewShoulder} from './baner-amar.js';
+import {baner,roadExtent,roadShoulder} from './baner-amar.js';
 import {paintSetbacks} from './baner-neighbour-paving.js';
+import {stations,roadPatch,streetKinds} from './baner-road-surface.js';
 
 // Baner ground uses one world-aligned pattern space for every tile. Eight
 // material samples per metre keeps thin paint and kerbs readable at native zoom.
@@ -232,22 +233,6 @@ function dryLots(c,view){
   }
 }
 
-// Stations along a polyline use cumulative chainage, including the portions
-// outside the cache tile. A median or viaduct pier never jumps at a tile edge.
-function stations(poly,view,spacing,start,paint){
-  let at=start;
-  for(let i=1;i<poly.length;i++){
-    const [x,y]=poly[i-1],[u,v]=poly[i],len=Math.hypot(u-x,v-y);
-    if(!len)continue;
-    const dx=(u-x)/len,dy=(v-y)/len;
-    for(;at<len;at+=spacing){
-      const a=x+at*dx,b=y+at*dy;
-      if(!view||a>=view.left-20&&a<=view.right+20&&b>=view.top-20&&b<=view.bottom+20)
-        paint(a,b,dx,dy);
-    }
-    at-=len;
-  }
-}
 function local(c,x,y,dx,dy,paint){
   c.save();c.transform(dx,dy,-dy,dx,x*S,y*S);
   paint((u,v,w,h,col)=>{c.fillStyle=col;c.fillRect(u*S,v*S,w*S,h*S);});
@@ -255,7 +240,6 @@ function local(c,x,y,dx,dy,paint){
 }
 const arterial=k=>['trunk','primary','secondary','tertiary'].includes(k);
 const trail=k=>['footway','path','track','steps','cycleway','construction'].includes(k);
-const baner=r=>r.name==='Gopal Hari Deshmukh Marg'||r.name==='Baner Road';
 const loose=r=>['dirt','ground','unpaved','clay'].includes(r.surface);
 
 function sidewalks(c,r,shoulder){
@@ -280,8 +264,8 @@ function sidewalks(c,r,shoulder){
       stripe(c,p,.26,'#d2c3ab',[.98,.09],s*(edge+.22));
     }
   }else if(!outside){
-    stripe(c,p,w+.48,k==='trunk'?'#61584a':'#ac9980');
-    if(k==='trunk')for(const s of [-1,1])stripe(c,p,.33,'#ddaa54',[1.05,1.05],s*(w/2+.15));
+    stripe(c,p,w+shoulder+.48,k==='trunk'?'#61584a':'#ac9980',[],-shoulder/2);
+    if(k==='trunk')for(const s of [-1,1])stripe(c,p,.33,'#ddaa54',[1.05,1.05],s*(w/2+.15)-(s<0?shoulder:0));
   }
   stripe(c,p,w+.11+shoulder,'#544f4a',[],-shoulder/2);
 }
@@ -293,19 +277,52 @@ function surface(c,r,view,shoulder){
   if(k==='steps')stripe(c,p,w,'#f8eacd85',[.12,.32]);
   if(key!=='concrete'||w<3.5)return;
   // Saw cuts in poured panels, independent of painted lane lines.
-  const panels=Math.max(1,Math.round(w/4.5));
-  for(let i=1;i<panels;i++)stripe(c,p,.12,'#47474677',[],w*(i/panels-.5));
+  const panels=Math.max(1,Math.round(w/4.5)),panel=(w+shoulder)/panels;
+  for(let i=1;i<panels;i++)stripe(c,p,.12,'#47474677',[],panel*i-w/2-shoulder);
   stations(p,view,5.1,hash(r.id,5)*5,(x,y,dx,dy)=>{
     const shade=hash(x,y);
     local(c,x,y,dx,dy,rect=>{
       rect(0,-w/2-shoulder,.18,w+shoulder,shade>.23?'#47474483':'#454445b8');
       rect(.19,-w/2-shoulder,.10,w+shoulder,'#eee6ce70');
       for(let i=0;i<panels;i++){
-        const extra=i===0?shoulder:0,v=w*(i/panels-.5)-extra;
-        rect(.28,v,4.82,w/panels+extra,hash(x,i)<.5?'#4e4f520c':'#f6edd20c');
+        const v=panel*i-w/2-shoulder;
+        rect(.28,v,4.82,panel,hash(x,i)<.5?'#4e4f520c':'#f6edd20c');
         if(hash(y,i)<.32)rect(-.13,v+.2,.44,.24+shade*.73,'#48423c80');
       }
     });
+  });
+}
+
+function localSurface(c,r,view){
+  const p=roadPatch(r);
+  if(!p||p.x<view.left-4||p.x>view.right+4||p.y<view.top-4||p.y>view.bottom+4)return;
+  const {x,y,dx,dy,half,width}=p;
+  local(c,x,y,dx,dy,rect=>{
+    if(p.kind==='hump'){
+      // Paired approach bars and rubber modules with a worn amber crown.
+      for(const sign of [-1,1])for(const d of [1.65,2.18])
+        rect(sign*d-.08,-width+.16,.16,width*2-.32,'#f5e9c991');
+      rect(-half,-width,half*2,width*2,'#39393a');
+      const sections=Math.round(width*4),gap=width*2/sections;
+      for(let i=0;i<sections;i++){
+        const v=i*gap-width;
+        rect(-half+.11,v+.025,half*2-.27,gap-.05,i%2?'#514e48':'#d9a344');
+        rect(-half+.2,v+.04,.16,gap-.08,i%2?'#747067':'#f7d87c');
+        rect(.25,v+.06,.13,gap-.12,'#2f2e303f');
+      }
+      return;
+    }
+    // One row per material sample. Keep the gravel edge broken and its
+    // scatter seeded by the road rather than the camera or cache tile.
+    const rows=Math.round(width*2*S);
+    for(let i=0;i<rows;i++){
+      const v=(i+.5)*2/rows-1,extent=half*Math.sqrt(1-v*v),b=v*width-.5/S;
+      rect(-extent,b,extent*2,1/S,'#b49975be');
+      for(let j=0;j<5;j++){
+        const u=(hash(r.id+i,j)-.5)*(extent*2-.24);
+        rect(u-.12,b,.24,1/S,j%2?'#806d578f':'#d9c4a29e');
+      }
+    }
   });
 }
 
@@ -358,8 +375,8 @@ function amarApproach(c,r,view,shoulder){
   stations(r.poly,view,6.4,2,(x,y,dx,dy)=>{
     if(x<(east?-22:-16)||x>(east?36:17))return;
     local(c,x,y,dx,dy,rect=>{
-      rect(-1.32,-.1,2.64,.2,'#f4ecd6aa');
-      rect(hash(x,y)*2-1,-.1,.37,.15,'#8581798f');
+      rect(-1.32,-.1-shoulder/2,2.64,.2,'#f4ecd6aa');
+      rect(hash(x,y)*2-1,-.1-shoulder/2,.37,.15,'#8581798f');
     });
   });
 }
@@ -368,10 +385,11 @@ function markings(c,r,view,joins,shoulder){
   const {width:w,kind:k,poly:p}=r,big=arterial(k);
   if(trail(k)||loose(r))return;
   const lanes=Math.max(1,Math.min(6,Number(r.lanes)||Math.round(w/3.5))),half=w/2;
+  const laneOffset=i=>(w+shoulder)*(i/lanes-.5)-shoulder/2;
   c.lineCap='butt';
   if(big){
     for(let i=0;i<lanes;i++){
-      const v=w*((i+.5)/lanes-.5);
+      const v=laneOffset(i+.5);
       for(const edge of [-.7,.7])stripe(c,p,.74,'#25282c0e',[],v+edge);
     }
     wear(c,r,view,shoulder);
@@ -382,9 +400,9 @@ function markings(c,r,view,joins,shoulder){
     // Only two running lanes fit between the stands. Keep the divider
     // but resume the outer dashes only past the wide end of the taper.
     const lines=sideStreet?p.slice(2,14):p;
-    for(const side of [-1,1])stripe(c,lines,.12,'#f1dcc554',[],side*(half-.37));
+    for(const side of [-1,1])stripe(c,lines,.12,'#f1dcc554',[],side*(half-.37)-(side<0?shoulder:0));
     for(let i=1;i<lanes;i++){
-      const offset=w*(i/lanes-.5);
+      const offset=laneOffset(i);
       if(!r.oneway&&offset===0&&lanes>=4){
         stripe(c,lines,.6,'#3f4443');stripe(c,lines,.5,'#cf9f47',[1.15,1.15]);
       }else{
@@ -397,7 +415,7 @@ function markings(c,r,view,joins,shoulder){
     }
     if(r.oneway&&k==='trunk')stations(p,view,54,19,(x,y,dx,dy)=>{
       local(c,x,y,dx,dy,rect=>{
-        const v=half/lanes-half;
+        const v=laneOffset(.5);
         rect(-1.45,v-.09,2.0,.18,'#e7dfccbe');
         for(let j=0;j<6;j++)rect(.3+j*.16,v-.48+j*.08,.18,.96-j*.16,'#e7dfccbe');
       });
@@ -430,8 +448,8 @@ function markings(c,r,view,joins,shoulder){
       const sign=i>0?1:-1,dx=sign*(x-bx)/l,dy=sign*(y-by)/l;
       const d=-(other.width*.5+3.45);
       local(c,x,y,dx,dy,rect=>{
-        for(let v=-half+.52;v<half-.5;v+=.93)rect(d,v,2.36,.47,'#e9e1ccbf');
-        rect(d-1.6,-half+.34,.28,w-.68,'#e8e2cbaf');
+        for(let v=-half-shoulder+.52;v<half-.5;v+=.93)rect(d,v,2.36,.47,'#e9e1ccbf');
+        rect(d-1.6,-half-shoulder+.34,.28,w+shoulder-.68,'#e8e2cbaf');
       });
       last=run;
     }
@@ -446,12 +464,12 @@ function median(c,view,roads){
   if(pair.length<2)return;
   // Amar Paradigm has a worn crossing east of the junction, before the
   // short divider nose. Its faded paint runs across both carriageways.
-  const junction=pair.some(r=>r.id===239844585);
+  const junction=pair.find(r=>r.id===239844585);
   if(junction&&view.left< -24&&view.right> -40&&view.top<41&&view.bottom>18){
     const angle=Math.atan2(10.6,23.8);
     local(c,-31.8,29.2,Math.cos(angle),Math.sin(angle),rect=>{
       for(let i=0;i<20;i++){
-        const v=-8.7+i*.9+(view.overview?overviewShoulder*(2*i/19-1):0);
+        const v=-8.7+i*.9+roadShoulder(junction)*(2*i/19-1);
         const wear=hash(i,9);
         rect(-1.44,v,2.78,.36,'#eee9d69c');
         rect(-1.38+wear*1.7,v,.32+wear*.46,.36,'#7b78747a');
@@ -506,12 +524,47 @@ function median(c,view,roads){
 // Carry spacing across every bend. The span outside Krushnai starts just
 // beyond the shops, between the two carriageways. Both cameras share it.
 const supports=new WeakMap();
-export function metroPiers(road){
-  if(!supports.has(road)){
+// A track can run over a lane, but its columns must stand beside it.
+// Lay them out once against the whole road grid, independent of the
+// camera and tile bounds. Keep the deck attachment for offset beams.
+function footing(x,y,dx,dy,grid,paths){
+  const edges=[];
+  const box={left:x-22,right:x+22,top:y-22,bottom:y+22};
+  for(const r of nearby(grid,box,'roads').roads){
+    if(!streetKinds.has(r.kind)||!publicWay(r))continue;
+    for(let i=1;i<r.poly.length;i++){
+      const a=r.poly[i-1],b=r.poly[i];
+      if(segment(x,y,a,b)[2]<22)edges.push([r,a,b]);
+    }
+  }
+  function clear(u,v){
+    for(const [r,a,b] of edges){
+      const side=(v-a[1])*(b[0]-a[0])-(u-a[0])*(b[1]-a[1]);
+      // The inside kerbs of paired roads share a narrow centre divider.
+      const margin=r.oneway&&side>0&&r.width>=8?-.28:1.08;
+      if(segment(u,v,a,b)[2]<roadExtent(r,v,side)+margin)return false;
+    }
+    return paths.canWalk(u,v);
+  }
+  for(const along of [0,4,-4,8,-8]){
+    const a=x+dx*along,b=y+dy*along;
+    for(let i=0;i<=70;i++){
+      const across=(i%2?1:-1)*Math.ceil(i/2)*.25;
+      const u=a-dy*across,v=b+dx*across;
+      if(clear(u,v))return [u,v,a,b];
+    }
+  }
+  // Leave a longer span across a junction if both verges are occupied.
+}
+
+export function metroPiers(road,grid,paths){
+  if(grid||!supports.has(road)){
     const points=[];
     if(!road.name?.includes('Shivajinagar')){
       stations(road.poly,null,27,road.id===1481571381?23:11,(x,y,dx,dy)=>{
-        points.push([x-dy*2.22,y+dx*2.22]);
+        const a=x-dy*2.22,b=y+dx*2.22;
+        const pier=grid&&paths.region.contains(a,b)?footing(a,b,dx,dy,grid,paths):[a,b];
+        if(pier)points.push(pier);
       });
     }
     supports.set(road,points);
@@ -530,7 +583,7 @@ function metro(c,view,lines,depth,overlay,deckHeight){
     c.restore();
   };
   for(const road of lines){
-    for(const [x,y] of metroPiers(road)){
+    for(const [x,y,ax=x,ay=y] of metroPiers(road)){
       if(x<view.left-20||x>view.right+20||y<view.top-20||y>view.bottom+20)continue;
       const u=x*S,v=y*S;
       const concrete=(l,r,a,b,h,k,col)=>{
@@ -540,16 +593,22 @@ function metro(c,view,lines,depth,overlay,deckHeight){
         c.fill();
       };
       const band=(left,right,y0,y1,color)=>concrete(left,right,left,right,y0,y1,color);
-      band(-1.24,1.26,-.31,.29,'#55534f');
-      band(-1.04,1.04,.27,7.9+lift,'#716e69');
-      band(-1.01,.27,.27,7.62+lift,'#bdb7a7');
-      band(-.94,-.69,.3,7.61+lift,'#d8d0ba');
-      band(-.63,-.57,.8,7.61+lift,'#a29b90');
-      band(-1.02,.95,1.76,1.9,'#857f74');
-      band(-1.02,1.02,.36,1.14,'#555050');
-      band(-1.02,.36,.65,1.07,'#d19e49');
-      concrete(-1,1,-3.13,3.13,6.03+lift,7.94+lift,'#837f75');
-      concrete(-1,.28,-3.13,.44,6.03+lift,7.94+lift,'#c5beab');
+      const column=(l,r,a,b,color)=>band(l*.65,r*.65,a,b,color);
+      column(-1.24,1.26,-.31,.29,'#55534f');
+      column(-1.04,1.04,.27,7.9+lift,'#716e69');
+      column(-1.01,.27,.27,7.62+lift,'#bdb7a7');
+      column(-.94,-.69,.3,7.61+lift,'#d8d0ba');
+      column(-.63,-.57,.8,7.61+lift,'#a29b90');
+      column(-1.02,.95,1.76,1.9,'#857f74');
+      column(-1.02,1.02,.36,1.14,'#555050');
+      column(-1.02,.36,.65,1.07,'#d19e49');
+      if(Math.hypot(ax-x,ay-y)>1){
+        const arm=[[x,y],[ax,ay]];
+        deck(arm,7.64,1.88,'#686461');
+        deck(arm,8.24,1.88,'#aaa69d');
+      }
+      concrete(-.65,.65,-3.13,3.13,6.03+lift,7.94+lift,'#837f75');
+      concrete(-.65,.2,-3.13,.44,6.03+lift,7.94+lift,'#c5beab');
       band(-3.32,3.32,7.9+lift,8.62+lift,'#635f5b');
       band(-3.33,2.83,8.02+lift,8.27+lift,'#afaa9e');
     }
@@ -604,14 +663,12 @@ export function drawGround(c,view,point,roads,areas,night,overlay,buildings){
       joins.get(key).add(r);
     }
   }
-  // Both halves of the divided road run with traffic. Their outside kerb is
-  // always to the left. Keep the divider and the centre of each lane fixed.
-  const shoulder=r=>view.overview&&r.oneway&&baner(r)?overviewShoulder:0;
   for(const raised of [false,true]){
     const level=ways.filter(r=>r.kind!=='rail'&&!!r.bridge===raised);
-    for(const r of level)sidewalks(c,r,shoulder(r));
-    for(const r of level)surface(c,r,view,shoulder(r));
-    for(const r of level)markings(c,r,view,joins,shoulder(r));
+    for(const r of level)sidewalks(c,r,roadShoulder(r));
+    for(const r of level)surface(c,r,view,roadShoulder(r));
+    for(const r of level)markings(c,r,view,joins,roadShoulder(r));
+    for(const r of level)if(r.kind==='residential')localSurface(c,r,view);
     median(c,view,level);
   }
   if(rails.length){

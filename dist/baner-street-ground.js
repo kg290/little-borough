@@ -63,7 +63,7 @@ export function streetGround(grid,allRoads){
     const {w,h,center,eye,horizon,origin,right,focal,far}=cam;
     const first=Math.floor(horizon);
     let row,images=[];
-    const source=cam.dashboard?dashboardSource(cam):null;
+    const source=cam.moving?dashboardSource(cam):null;
     for(let v=Math.max(first,0);v<h;v++){
       const depth=focal*eye/(v+.5-horizon);
       if(depth<0||depth>far)continue;

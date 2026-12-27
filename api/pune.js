@@ -3,6 +3,7 @@ import {deploymentStore,memoryStore} from '../server/pune-store.js';
 import {issueTicket} from '../server/online-ticket.js';
 import {profileName,nameKey,validKey} from '../dist/baner-profiles.js';
 import {getAvatar} from '../dist/baner-avatars.js';
+import {carModels} from '../dist/baner-vehicles.js';
 
 const capacity=6,lifetime=18;
 const roomKey=(code,i)=>'pune-v1-'+code+'-'+i;
@@ -10,7 +11,7 @@ const hash=key=>createHash('sha256').update(key).digest('hex').slice(0,16);
 const validCode=code=>typeof code==='string'&&/^(BANER|[A-F0-9]{8})$/.test(code);
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{16}$/.test(id);
 const number=(x,lo,hi)=>Number.isFinite(x)?Math.max(lo,Math.min(hi,x)):0;
-const courses=[17,42,35,78]; // Absolute lower bounds even with uninterrupted boosts.
+const courses=[17,42,35,78,9,14,29]; // Existing ride indices, then the three driving trials.
 function check(ok,message,status=400){
   if(!ok)throw Object.assign(Error(message),{status});
 }
@@ -19,14 +20,25 @@ export function pose(input,id,time){
   check(p&&Number.isFinite(p.x)&&Number.isFinite(p.y),'Missing position');
   const mode=['walk','auto','bike','car','motorcycle','scooter'].includes(p.mode)?p.mode:'walk';
   const room=typeof p.room==='string'&&/^[a-z0-9-]{1,30}$/.test(p.room)?p.room:null;
+  const model=carModels.some(([id])=>id===p.model)?p.model:'sedan';
+  const [course,start]=Array.isArray(p.challenge)?p.challenge:[];
+  const challenge=Number.isInteger(course)&&course>=4&&course<courses.length&&
+    Number.isSafeInteger(start)&&start>time&&start<=time+14000?[course,start]:null;
   return {id,at:time,room,floor:Math.floor(number(p.floor,0,90)),mode,
-    paint:Math.floor(number(p.paint,0,5)),
+    paint:Math.floor(number(p.paint,0,5)),model,challenge,
+    lamps:Math.floor(number(p.lamps,0,63)),level:Math.round(number(p.level,0,7)*100)/100,
     x:number(p.x,-2070,3730),y:number(p.y,-2080,2690),
     fx:number(p.fx,-1,1),fy:number(p.fy,-1,1),moving:!!p.moving,seated:!!p.seated,
     outfit:['red','teal','gold','violet'].includes(p.outfit)?p.outfit:'red',
     speed:number(p.speed,-16,60),steer:number(p.steer,-1,1),braking:!!p.braking,
     seat:mode==='car'&&!room&&!!p.seat,ready:!!p.ready,
     passenger:validId(p.passenger)&&p.passenger!==id?p.passenger:null};
+}
+// The rider sends the seat request. Only the driver supplies the vehicle pose.
+export function followDriver(rider,driver){
+  const {x,y,fx,fy,moving,speed,braking,steer,paint,model,lamps,level}=driver;
+  Object.assign(rider,{x,y,fx,fy,moving,speed,braking,steer,paint,model,lamps,level,
+    mode:'car',seat:false,seated:false,passenger:driver.id,transit:null});
 }
 export function createService(db=memoryStore(),clock=Date.now,online={
   endpoint:process.env.PUNE_GAME_URL,secret:process.env.PUNE_GAME_SECRET
@@ -133,13 +145,13 @@ export function createService(db=memoryStore(),clock=Date.now,online={
         self.shot=now+4000;
       }else if(existing?.shot>now-2000)self.shot=existing.shot;
       if(self.passenger){
-        const driver=members.find(m=>m?.id===self.passenger&&m.seat&&!m.passenger);
+        const driver=members.find(m=>m?.id===self.passenger&&m.mode==='car'&&m.seat&&!m.passenger);
         const riding=existing?.passenger===self.passenger;
         const full=members.filter(p=>p?.passenger===self.passenger).length>=3;
         if(!driver||!riding&&(full||Math.abs(driver.speed)>1.5||Math.hypot(driver.x-self.x,driver.y-self.y)>14||self.room)){
-          self.passenger=null;
+          Object.assign(self,{passenger:null,seat:false,mode:'walk',speed:0,moving:false,lamps:0,level:0});
         }else{
-          self.seat=false;self.mode='car';self.x=driver.x;self.y=driver.y;
+          followDriver(self,driver);
         }
       }
       let reserved=false;

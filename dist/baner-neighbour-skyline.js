@@ -1,5 +1,6 @@
 import {roofPlan} from './baner-neighbour-roofs.js';
 import {horizonColor} from './baner-sky.js';
+import {clamp,metroHeight} from './baner-world.js';
 
 // Match the overview's plan, including the same stepped wings. Store metres,
 // never a projected position, so turning or zooming cannot move a fixture.
@@ -27,11 +28,11 @@ function mix(a,b,t){
 
 // Project and shade only when the wall queue changes. The cached closures
 // replay integer paths with no projection, texture reads or scene mutation.
-function paint(ctx,marks,palette,haze,fog){
+function paint(ctx,marks,palette,haze,fog,opacity=1){
   const colours=palette.map(v=>'#'+mix(v,fog,haze).toString(16).padStart(6,'0'));
   return ()=>{
     // Distance haze is already included, as on the adjacent wall columns.
-    ctx.globalAlpha=1;
+    ctx.globalAlpha=opacity;
     for(const {points,color,width} of marks){
       const p=points[0],shift=width===1?.5:0;
       ctx.beginPath();ctx.moveTo(p[0]+shift,p[1]+shift);
@@ -224,22 +225,80 @@ function fixture(cam,plot,at,night){
   return marks;
 }
 
+// Clip in camera space before dividing by depth. A footprint may surround
+// the camera even though a wing of its roof still meets a visible wall.
+function clip(poly,inside){
+  const out=[];
+  let a=poly.at(-1),u=inside(a);
+  for(const b of poly){
+    const v=inside(b);
+    if((u<0)!==(v<0)){
+      const t=u/(u-v);
+      out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);
+    }
+    if(v>=0)out.push(b);
+    a=b;u=v;
+  }
+  return out;
+}
+
+function aerialSlab(cam,b,z){
+  const {eye,focal,horizon,center,distance,w,h,near,far,project}=cam;
+  const rise=(eye-z)*focal;
+  const from=Math.max(near,rise/(h-horizon)),to=horizon<0?Math.min(far,-rise/horizon):far;
+  if(rise<=0||from>=to)return;
+  let poly=[],front=Infinity,back=0,left=Infinity,right=-Infinity;
+  for(const [x,y] of b.poly){
+    const [u,,d]=project(x,y,z),r=(u-center)*Math.max(.1,d);
+    front=Math.min(front,d);back=Math.max(back,d);
+    left=Math.min(left,r-center*d);right=Math.max(right,r+center*d);
+    poly.push([r,d]);
+  }
+  if(back<=from||front>=to||right<=0||left>=0)return;
+  if(front<from)poly=clip(poly,p=>p[1]-from);
+  if(back>to)poly=clip(poly,p=>to-p[1]);
+  poly=clip(poly,p=>center*p[1]+p[0]);
+  if(poly.length<3)return;
+  poly=clip(poly,p=>center*p[1]-p[0]);
+  if(poly.length<3)return;
+  let min=w,max=0,depth=0,bottom=0;
+  const points=poly.map(([r,d])=>{
+    const u=Math.round(center+r/d),v=Math.round(horizon+rise/d);
+    min=Math.min(min,u);max=Math.max(max,u);
+    bottom=Math.max(bottom,v);depth=Math.max(depth,d);
+    return [u,v];
+  });
+  if(max-min<1)return;
+  // Let the road show through the same foreground cutaway as the wall.
+  // Adjacent rooftops outside the driving corridor remain fully opaque.
+  const clearance=Math.max(0,min-center,center-max)*distance/focal;
+  const cover=clamp((6-clearance)/3,0,1)*clamp((distance-front)/5,0,1)*clamp((bottom/h-.26)*5,0,1);
+  const marks=[{points,color:2}];
+  for(let i=0;i<points.length;i++){
+    const a=points[i],p=points[(i+1)%points.length];
+    if(a[0]===p[0]&&(!a[0]||a[0]===w)||a[1]===p[1]&&(!a[1]||a[1]===h))continue;
+    marks.push({points:[a,p],color:3,width:1});
+  }
+  return {marks,depth:Math.min(far-.01,depth+.1),opacity:1-.88*cover};
+}
+
 // Called immediately after streetWalls.collect. It emits the visible wall
 // strips near-to-far, in column order. A fixture below an opaque skyline
 // cannot contribute a pixel; neither can one over a cutaway with no wall.
 export function streetRoofs(c,cam,buildings,s,queue){
-  if(!queue.length)return;
-  const {near,far,w,h,project,focal,horizon,eye,distance}=cam;
-  const start=new Int32Array(w).fill(-1),end=queue.length;
-  for(let i=0;i<end;i++){
+  const {near,far,w,h,project,focal,horizon,eye,distance,aerial}=cam;
+  if(!queue.length&&!aerial)return;
+  const start=aerial?null:new Int32Array(w).fill(-1),end=queue.length;
+  if(!aerial)for(let i=0;i<end;i++){
     const p=queue[i];
     if(p.image&&start[p.x]===-1)start[p.x]=i;
   }
   const fog=parseInt(horizonColor(s).slice(1),16),night=s.night>.72?1:s.night>.27?.5:0;
   const palette=day.map((v,i)=>mix(v,dark[i],night));
-  const safe=Math.max(near+2,distance*.94,8),limit=Math.min(far-6,166);
+  const safe=aerial?near:Math.max(near+2,distance*.94,8),limit=aerial?far:Math.min(far-6,166);
   function visible(left,right,top,depth){
     if(top>=h)return false;
+    if(aerial)return left<w&&right>=0;
     for(let x=Math.max(0,Math.floor(left));x<Math.min(w,right);x++){
       if(start[x]<0)continue;
       let edge=h;
@@ -251,9 +310,9 @@ export function streetRoofs(c,cam,buildings,s,queue){
     }
     return false;
   }
-  function push(depth,marks){
+  function push(depth,marks,opacity){
     const haze=Math.min(1,Math.max(0,(depth-23)/(far-23)))*(s.rain?1:.8);
-    queue.push({depth,draw:paint(c,marks,palette,haze,fog)});
+    queue.push({depth,draw:paint(c,marks,palette,haze,fog,opacity)});
   }
   function exposed(marks,depth){
     // Most of a plant room or tank bank can sit below its own roof lip.
@@ -265,12 +324,19 @@ export function streetRoofs(c,cam,buildings,s,queue){
     return bottom>0&&visible(l,r+1,top-1,depth);
   }
   for(const b of buildings){
-    if(!b.frontages&&b.landmark!=='amar'||b.landmark==='highstreet')continue;
-    const z=b.height;
+    const furnished=(b.frontages||b.landmark==='amar')&&b.landmark!=='highstreet';
+    if(!aerial&&!furnished)continue;
+    const z=aerial&&b.kind==='train_station'?Math.max(b.height,metroHeight+5.5):b.height;
     // Above the eaves (for example, on the metro) the exposed roof must
     // meet the wall. Keep any slab crossing the near plane out of this pass.
-    let slab,roofDepth;
-    if(eye>z){
+    let slab,roofDepth,opacity;
+    if(aerial){
+      const roof=aerialSlab(cam,b,z);
+      if(!roof)continue;
+      roofDepth=roof.depth;opacity=roof.opacity;
+      push(roofDepth,roof.marks,opacity);
+      if(!furnished)continue;
+    }else if(eye>z){
       slab=b.poly.map(([x,y])=>project(x,y,z));
       if(slab.some(p=>p[2]<safe||p[2]>limit))continue;
       roofDepth=Math.max(...slab.map(p=>p[2]))+.1;
@@ -300,7 +366,7 @@ export function streetRoofs(c,cam,buildings,s,queue){
         slab=null;
       }
       const marks=fixture(cam,p,at,night);
-      if(marks.length&&exposed(marks,depth))push(depth,marks);
+      if(marks.length&&exposed(marks,depth))push(aerial?Math.min(depth,roofDepth-.01):depth,marks,opacity);
     }
   }
 }

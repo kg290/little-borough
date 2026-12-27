@@ -1,6 +1,7 @@
 import {clamp,exterior} from './baner-world.js';
 import {bypassHeight,roadLevel} from './baner-bypass.js';
-import {westHalf} from './baner-amar.js';
+import {roadExtent} from './baner-amar.js';
+import {bodies} from './baner-vehicles.js';
 export {paintRailLights} from './baner-trains.js';
 export {animateBuilding} from './baner-window-light.js';
 export {stormLight} from './baner-sky.js';
@@ -33,11 +34,10 @@ function drains(road){
       // The mapped side streets run through the centre of both lanes.
       // The physical kerbs end earlier, at the two rounded corners.
       if(road.id===103404832&&y>7.1||road.id===473560019&&y<46.8)continue;
-      // The west approach narrows alongside the scooter rank.
-      const half=road.id===103404832&&y<7.1?westHalf(y,road.width):road.width/2;
       const z=roadLevel(road,x,y);
       if(z>.1)continue;
       for(const sign of road.oneway?[-1]:[-1,1]){
+        const half=roadExtent(road,y,sign);
         const seed=random(),length=Math.min(span*.45,.85+random()*2.6);
         const width=Math.min(half*.34,.38+random()*.98);
         const inset=width+.19+random()*Math.max(0,half-width*2-.42);
@@ -159,13 +159,140 @@ function trail(s,id,x,y,dx,dy,walk,speed,z,reverse){
 }
 
 const paired=[-1,1],single=[0];
+
+// Trace a small fan from each lamp against only the local road segments.
+// A turn at a junction can spill onto the next road but not onto the pavement.
+function headlampPools(c,project,s,roads,wet){
+  const {player:{x,y,fx,fy},drive}=s;
+  const z=bypassHeight(s),body=bodies[drive.model]||bodies.sedan;
+  const night=s.night||0,reach=9+Math.round(5*night);
+  const edges=[];
+  for(const road of roads){
+    if(road.width<3||road.kind==='rail'||road.kind==='construction'||road.kind==='footway')continue;
+    const pad=reach+body.half+road.width/2+2;
+    for(let i=1;i<road.poly.length;i++){
+      const [a,b]=road.poly[i-1],[u,v]=road.poly[i];
+      if(x<Math.min(a,u)-pad||x>Math.max(a,u)+pad||y<Math.min(b,v)-pad||y>Math.max(b,v)+pad)continue;
+      const len=Math.hypot(u-a,v-b);
+      if(len)edges.push({a,b,dx:(u-a)/len,dy:(v-b)/len,len,road});
+    }
+  }
+  if(!edges.length)return;
+  function surface(u,v){
+    for(const {a,b,dx,dy,len,road} of edges){
+      const side=dx*(v-b)-dy*(u-a),half=roadExtent(road,v,side);
+      if(Math.abs(side)>half)continue;
+      const d=(u-a)*dx+(v-b)*dy,over=Math.max(-d,d-len,0);
+      if(over*over+side*side>half*half)continue;
+      const h=roadLevel(road,u,v);
+      if(Math.abs(h-z)<2.2)return h;
+    }
+  }
+  c.save();
+  c.globalAlpha=unit(.09+.86*night+.28*wet);
+  for(const side of s.mode==='car'?paired:single){
+    const lateral=side*body.width*.77;
+    const a=x+fx*body.half-fy*lateral,b=y+fy*body.half+fx*lateral;
+    const [u,v,d]=project(a,b,z);
+    if(d<1)continue;
+    const far=project(a+reach*fx,b+reach*fy,z);
+    let beam;
+    if(s.dashboard){
+      // Centre a soft pool on the lit asphalt. A linear falloff from each
+      // bulb creates an X on the windscreen as the two fans intersect.
+      const [cx,cy]=project(a+fx*3.8+fy*lateral*.4,b+fy*3.8-fx*lateral*.4,z);
+      const radius=Math.max(1,Math.hypot(cx-far[0],cy-far[1])*1.25);
+      beam=c.createRadialGradient(cx,cy,0,cx,cy,radius);
+      beam.addColorStop(0,'#fff1be34');beam.addColorStop(.55,'#ffe29c1a');
+    }else{
+      beam=c.createLinearGradient(u,v,far[0],far[1]);
+      beam.addColorStop(0,'#fff3b85e');beam.addColorStop(.34,'#ffe29844');
+      beam.addColorStop(.68,'#ffe29c22');
+    }
+    beam.addColorStop(1,'#ffd38000');
+    c.fillStyle=beam;c.beginPath();c.moveTo(u,v);
+    for(let ray=-3;ray<=3;ray++){
+      const slope=s.dashboard?ray*.147-side*.033:ray*.075+side*.04;
+      let tip;
+      for(let i=1;i<=reach-Math.abs(ray);i++){
+        const offset=ray*(s.dashboard?.168:.055)+slope*i;
+        const px=a+i*fx-offset*fy,py=b+i*fy+offset*fx;
+        const h=surface(px,py);
+        if(h==null)break;
+        const pt=project(px,py,h);
+        if(pt[2]<1)break;
+        tip=pt;
+      }
+      if(tip)c.lineTo(tip[0],tip[1]);
+    }
+    c.closePath();c.fill();
+  }
+  c.restore();
+}
+
+// Keep rear axle positions in metres, even while the dashboard hides them.
+// Each segment follows the swept wheel path, including when reversing.
+const tyrePaths=new WeakMap();
+function tyreTracks(c,project,s,wet,cam){
+  const {player:p,drive:v,t}=s;
+  let path=tyrePaths.get(p);
+  if(s.reduced||s.windowSeat){
+    if(path)tyrePaths.delete(p);
+    return;
+  }
+  const speed=Math.abs(v?.speed||0);
+  const skid=v?.handbrake?unit(v.skid||0)*unit((speed-2)/6):0;
+  const rolling=wet>.02&&speed>.35;
+  if(!path){
+    if(!rolling&&skid<.04)return;
+    path={points:[]};
+    tyrePaths.set(p,path);
+  }
+  const marks=path.points;
+  if(t<marks.at(-1)?.t)marks.length=0;
+  while(marks.length&&t-marks[0].t>6)marks.shift();
+  if(rolling||skid>=.04){
+    const bike=s.mode!=='car'&&s.mode!=='auto',body=bodies[v.model]||bodies.sedan;
+    const rear=bike?.78:s.mode==='auto'?1.1:body===bodies.hatch?1.37:1.49,track=bike?0:body.width*.79;
+    const x=p.x-rear*p.fx,y=p.y-rear*p.fy;
+    const last=marks.at(-1),gap=last&&Math.hypot(x-last.x,y-last.y);
+    // Recovery replaces the drive without resetting distance. Never draw
+    // across that jump, a missed stretch of road or a break between slides.
+    const join=last&&path.drive===v&&t-last.t<.5&&gap<5;
+    if(!join||gap>=.48){
+      marks.push({x,y,z:bypassHeight(s),u:-p.fy*track,v:p.fx*track,t,join,bike,wet,skid});
+      if(marks.length>72)marks.shift();
+    }
+    path.drive=v;
+  }else path.drive=null;
+  if(!marks.length){tyrePaths.delete(p);return;}
+  c.save();
+  for(let i=1;i<marks.length;i++){
+    const a=marks[i-1],b=marks[i];
+    if(!b.join)continue;
+    const age=t-b.t;
+    const rubber=b.skid*unit(1-b.wet*3)*unit(1-age/6);
+    const water=b.wet*unit(1-age/1.9);
+    const alpha=rubber*.63+water*(.43+.2*b.skid);
+    if(alpha<.015)continue;
+    c.globalAlpha=alpha;
+    for(const side of b.bike?single:paired){
+      const start=project(a.x+a.u*side,a.y+a.v*side,a.z);
+      const end=project(b.x+b.u*side,b.y+b.v*side,b.z);
+      const scale=cam?cam.focal/Math.max(1,end[2]):6;
+      stroke(c,start,end,Math.max(.85,scale*(.14+.09*b.skid)),rubber>water?'#201e22':'#122e45');
+    }
+  }
+  c.restore();
+}
+
 export function wetMotion(c,project,s,x,y,dx,dy,kind,id,motion,z=0){
   const wet=wetness(s);
   if(!wet||s.windowSeat||motion?.opacity===0)return;
   const [u,v,depth]=project(x,y,z);
   // The vehicle centre is behind the dashboard, but its headlight beams
   // start beyond the bonnet on the visible part of the road.
-  const cockpit=s.dashboard&&id==='player/'+s.mode;
+  const player=id==='player/'+s.mode,cockpit=s.dashboard&&player;
   if(!cockpit&&(depth<2||depth>78||u< -85||u>c.canvas.width+85||v>c.canvas.height+80))return;
   const norm=Math.hypot(dx,dy);
   if(!norm)return;
@@ -173,14 +300,15 @@ export function wetMotion(c,project,s,x,y,dx,dy,kind,id,motion,z=0){
   const scale=cockpit?12:v-project(x,y,z+1)[1];
   const walk=kind==='walk',bus=kind==='bus',auto=kind==='auto';
   const bike=kind==='bike'||kind==='scooter'||kind==='motorcycle';
-  const half=bus?5.8:bike?1.18:auto?1.7:2.28;
-  const axle=bus?1.18:auto?.7:.8,sides=bike?single:paired;
+  const drive=player&&s.drive,body=kind==='truck'?bodies.truck:drive&&bodies[drive.model];
+  const half=body?.half??motion?.half??(bus?5.8:bike?1.18:auto?1.7:2.28);
+  const axle=body?body.width*.79:bus?1.18:auto?.7:.8,sides=bike?single:paired;
   const alpha=wet*(motion?.opacity??1);
   const speed=Math.abs(motion?.speed??0),t=clock(s);
   const reverse=motion?.speed<0?-1:1;
   const p=(a,b,h=0)=>project(x+dx*a-dy*b,y+dy*a+dx*b,z+h);
   c.save();
-  if(!cockpit&&scale>=3){
+  if(!drive&&!cockpit&&scale>=3){
     const marks=trail(s,id,x,y,dx,dy,walk,speed,z,reverse);
     const width=Math.max(.85,scale*(walk?.115:.145));
     for(const mark of marks){
@@ -188,7 +316,7 @@ export function wetMotion(c,project,s,x,y,dx,dy,kind,id,motion,z=0){
       c.globalAlpha=alpha*fade;
       const offset=walk?-.31:-half*.66*mark.reverse;
       const X=mark.x+offset*mark.dx,Y=mark.y+offset*mark.dy;
-      const len=walk?.23:1.1;
+      const len=walk?.23:1.1*mark.reverse;
       for(const side of walk?[mark.side]:sides){
         const dist=side*(walk?.135:axle),a=X-mark.dy*dist,b=Y+mark.dx*dist;
         stroke(c,project(a,b,mark.z),project(a-mark.dx*len,b-mark.dy*len,mark.z),width,
@@ -196,10 +324,11 @@ export function wetMotion(c,project,s,x,y,dx,dy,kind,id,motion,z=0){
       }
     }
   }
-  if(!walk&&s.night>.22&&kind!=='bike'){
+  const lights=drive?.headlights??(s.night>.22);
+  if(!walk&&lights&&kind!=='bike'){
     // Each headlamp leaves a widening, broken reflection. Project both ends
     // so a car turning across the camera never paints a screen-space stripe.
-    c.globalAlpha=alpha*s.night;
+    c.globalAlpha=alpha*Math.max(s.night||0,.32);
     for(const side of auto?single:sides){
       const b=side*axle;
       const [x0,y0,d0]=p(half,b),[x1,y1,d1]=p(half+5.8,b*1.35);
@@ -216,20 +345,29 @@ export function wetMotion(c,project,s,x,y,dx,dy,kind,id,motion,z=0){
         const w=Math.max(1,Math.round(scale*(.16+.095*fraction(x*.52+y*.4+i*.73))));
         c.fillRect(Math.round(u-w*.5),Math.round(v),w,1);
       }
-      if(motion?.braking)stroke(c,p(-half,b),p(-half-1.32,b),Math.max(1,scale*.24),'#ff6d50a6');
+    }
+  }
+  if(motion?.braking&&!walk&&(drive||lights)){
+    c.globalAlpha=alpha*Math.max(s.night||0,.38);
+    for(const side of auto?single:sides){
+      const b=side*axle;
+      stroke(c,p(-half,b),p(-half-1.32,b),Math.max(1,scale*.24),'#ff6d50a6');
     }
   }
   if(!walk&&!cockpit&&speed>1.4&&wet>.2&&scale>2&&!s.reduced){
-    const splash=unit(speed/9)*wet;
+    const skid=unit(drive?.skid||0);
+    const splash=unit((speed-1.4)/15+skid*.38)*wet;
+    const drift=clamp(drive?.slip||0,-.7,.7)*splash;
+    const drops=2+Math.round(5*splash);
     c.fillStyle='#deeffc';
     for(const side of paired){
-      for(let i=0;i<5;i++){
+      for(let i=0;i<drops;i++){
         const age=fraction(t*2.7+i*.363+x*.018+y*.022);
-        const a=-reverse*(half*.52+age*(.73+splash));
-        const b=side*((bike?.12:axle)+splash*(.21+age*(.46+i*.12)));
+        const a=-reverse*(half*.64+age*(.73+splash));
+        const b=side*((bike?.12:axle)+splash*(.21+age*(.46+i*.12)))-age*drift;
         const [sx,sy,d]=p(a,b,splash*age*(1-age)*(1.4+.34*i));
         if(d<1)continue;
-        c.globalAlpha=alpha*(1-age)*.93;
+        c.globalAlpha=alpha*(1-age)*(.4+splash*.53);
         c.fillRect(Math.round(sx),Math.round(sy),Math.max(1,Math.round(scale*.1)),Math.max(1,Math.round(scale*.07)));
       }
     }
@@ -298,6 +436,10 @@ export function paintAtmosphere(c,project,s,atlas,add,visible,ride,cam){
       }
     }
     c.restore();
+  }
+  tyreTracks(c,project,s,wet,cam);
+  if(s.drive?.headlights&&!s.windowSeat)headlampPools(c,project,s,atlas.roads,wet);
+  if(wet>.02){
     const p=s.player,rise=cam?.rise??bypassHeight(s);
     if(!ride?.occupied&&!s.bus?.coach&&!s.windowSeat){
       const speed=s.drive?.speed??(s.moving?s.mode==='walk'?1:13:0);

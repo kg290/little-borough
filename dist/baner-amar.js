@@ -3,9 +3,18 @@ import {rearPaving} from './baner-rear.js';
 // Local survey coordinates in metres east and south of Amar Paradigm.
 // The frontage follows the compound wall, the kerbs follow the road survey.
 export const front=x=>24+.39*x;
-// Extra visual clearance at the outside edge of each Baner Road carriageway.
-// The actual road survey is still used by traffic and the street camera.
-export const overviewShoulder=.6;
+// The marked centreline stays put. On the divided roads only the outer
+// (left) kerb has space for a wider shoulder, away from the median.
+export const baner=r=>r.name==='Gopal Hari Deshmukh Marg'||r.name==='Baner Road';
+const openApproaches=new Set([
+  52875949,60884951,944756385,944756614,944756617, // Baner flyover approaches
+  276154595,327073035, // northern Balewadi High Street
+  345742758,345742759,345742762,345742763 // Baner – Balewadi Road
+]);
+// Three farther stretches already meet the shopfronts at the old kerb.
+const tightFrontages=new Set([52876683,1057239131,1483724519]);
+export const roadShoulder=r=>r.oneway&&!r.bridge&&r.width>=8&&
+  (baner(r)&&!tightFrontages.has(r.id)||openApproaches.has(r.id))?.6:0;
 // Leave a full scooter length and a clear aisle outside the wall. The
 // short southern return still meets the southwest corner of the compound.
 export const westSlope=y=>y< -54?.275:y>0?.225:.17;
@@ -19,18 +28,25 @@ const mix=(a,b,t)=>[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])];
 
 // The mapped width includes both shoulders. Ease back to the full
 // section at the end of the scooter stand, before the restaurant lane.
-export const westHalf=(y,width)=>4.25+(width/2-4.25)*Math.max(0,Math.min(1,(-y-98)/10));
+export const westHalf=(y,width)=>4.25+(width/2-4.25)*Math.max(0,Math.min(1,(-y-98)/10))
+  +Math.min(.9,Math.max(0,(y-8.6)*.15)); // Flare into Baner Road beyond the last stand.
+export const roadExtent=(road,y,side)=>road.id===103404832?westHalf(y,road.width):
+  road.width/2+(side<0?roadShoulder(road):0);
 
 // Sample a cross section at a given x on Baner Road, or y on the side
 // street. Convert normal distance to a horizontal/vertical offset, so a
 // bend never changes the effective width of a lane.
 function section(road,vertical,sign){
   const axis=vertical?1:0;
-  const points=vertical?road.poly.slice():road.poly.filter(p=>p[0]>=-80&&p[0]<=90);
+  const points=road.poly.slice();
   if(points[0][axis]>points.at(-1)[axis])points.reverse();
   return (t,d=0)=>{
-    let i=1;
-    while(i<points.length-1&&points[i][axis]<t)i++;
+    let i=1,end=points.length-1;
+    while(i<end){
+      const mid=(i+end)>>1;
+      if(points[mid][axis]<t)i=mid+1;
+      else end=mid;
+    }
     const a=points[i-1],b=points[i];
     const slope=(b[1-axis]-a[1-axis])/(b[axis]-a[axis]);
     const v=a[1-axis]+(t-a[axis])*slope+sign*d*Math.hypot(1,slope);
@@ -47,7 +63,22 @@ export function amarLayout(roads){
     const north=section(main,false,-1),south=section(opposite,false,1),lane=section(side,true,1);
     const half=y=>westHalf(y,side.width);
     const layout={north,south,lane,half,mainWidth:main.width/2,oppositeWidth:opposite.width/2};
-    layout.surface=planSurface(layout);
+    // Shop aprons were drawn against a simplified median. Trim their
+    // outer corners at the surveyed kerb without moving the buildings.
+    const lip=.42; // Keep the painted kerbstones visible between apron and asphalt.
+    const nearWidth=roadExtent(main,0,-1)+lip,farWidth=roadExtent(opposite,0,-1)+lip;
+    const start=Math.max(main.poly[0][0],opposite.poly.at(-1)[0]);
+    const end=Math.min(main.poly.at(-1)[0],opposite.poly[0][0]);
+    layout.trimApron=point=>{
+      const [x,y]=point;
+      if(x<start||x>end)return point;
+      const near=north(x,nearWidth);
+      if(y>near[1]&&y<north(x)[1])return near;
+      const far=south(x,farWidth);
+      if(y<far[1]&&y>south(x)[1])return far;
+      return point;
+    };
+    layout.surface=planSurface(layout,roadShoulder(main));
     layouts.set(roads,layout);
   }
   return layouts.get(roads);
@@ -59,10 +90,7 @@ export function amarGround(view,roads,brush){
   if(!front&&!rear)return;
   const layout=amarLayout(roads);
   if(!layout)return;
-  if(front){
-    const layers=view.overview?(layout.overhead??=planSurface(layout,overviewShoulder).layers):layout.surface.layers;
-    for(const [kind,points] of layers)brush[kind](...points);
-  }
+  if(front)for(const [kind,points] of layout.surface.layers)brush[kind](...points);
   if(rear)for(const [kind,points] of layout.surface.rear)brush[kind](...points);
 }
 
@@ -86,8 +114,8 @@ export function streetKerbs(c,cam,roads){
   c.restore();
 }
 
-// Compute the intersections and paving runs once per camera and map.
-function planSurface({north,south,lane,half,mainWidth,oppositeWidth},shoulder=0){
+// Compute the intersections and paving runs once per map.
+function planSurface({north,south,lane,half,mainWidth,oppositeWidth},shoulder){
   const layers=[],edges=[];
   const record=kind=>(...points)=>layers.push([kind,points]);
   const line=record('line'),slab=record('slab'),path=record('path');
@@ -240,13 +268,13 @@ function planSurface({north,south,lane,half,mainWidth,oppositeWidth},shoulder=0)
     const gate=mid> -21.6&&mid< -14.45||mid>13.65&&mid<20.7;
     const bay=inset(mid),cross=mid> -30.1&&mid< -26.35;
     const n=Math.max(1,Math.round((b-a)*1.18));
-    const inner=x=>frontEdge(x,bay?2.44:0);
+    const inner=x=>frontEdge(x,bay?2.44+shoulder:0);
     const back=x=>frontEdge(x,guide(x)+1.32);
     path(frontEdge(a),frontEdge(b),back(b),back(a),4,n,gate?'#ba977d':stone);
     if(bay){
       slab(frontEdge(a),frontEdge(b),inner(b),inner(a),'#847e77');
       for(const x of [a,b]){
-        line(frontEdge(x,.06),frontEdge(x,2.4),cream,1.1);
+        line(frontEdge(x,.06),frontEdge(x,2.4+shoulder),cream,1.1);
         kerb(frontEdge(x),inner(x));
       }
       line(frontEdge(a,.2),frontEdge(b,.2),'#d2bd96',.85);
@@ -291,9 +319,9 @@ function planSurface({north,south,lane,half,mainWidth,oppositeWidth},shoulder=0)
     }
   }
   slab(east(7.1),wall(7.1),wall(12),wall(12),stone);
-  slab(shop(7.1),outside(7.1),[-51.5,11],[-50,11],stone);
-  corner(east(7.1),[-38.2,16.85],frontEdge(-34),wall(12));
-  corner(shop(7.1),[-44.9,13.8],frontEdge(-50),outside(7.1));
+  slab(shop(7.1),outside(7.1),frontEdge(-51.5),frontEdge(-50),stone);
+  corner(east(7.1),[-35.6,15.85],frontEdge(-34),wall(12));
+  corner(shop(7.1),[-46,11.7],frontEdge(-50),outside(7.1));
   for(const [a,b,count] of autoRows){
     slab(park(a),park(b),wall(b),wall(a),'#908478');
     for(let i=0;i<=count;i++){
@@ -305,14 +333,14 @@ function planSurface({north,south,lane,half,mainWidth,oppositeWidth},shoulder=0)
   // zebra ends on the low section before the mouth of the showroom lane.
   const landing=(x,d=0)=>farEdge(x,d+Math.min(.58,(x+47)*.066)+Math.max(0,x+35)*.66);
   for(const [a,b] of [[-47,-39.7],[-39.7,-37.5],[-37.5,-35],[-35,-33.6]]){
-    slab(farEdge(a,-.22),farEdge(b,-.22),landing(b),landing(a),'#827e76');
+    slab(farEdge(a),farEdge(b),landing(b),landing(a),'#827e76');
     path(landing(a),landing(b),landing(b,2.55),landing(a,2.55),3,Math.ceil(b-a),stone);
     kerb(landing(a),landing(b),a>=-37.5);
     line(landing(a,1.28),landing(b,1.28),'#d6ab60',1.31);
   }
   for(const x of [-37.2,-34])line(landing(x,.3),landing(x,2.28),'#e7b153',2.2);
   // Round the facing corner to clear the swept path of the left turn.
-  slab([-29.55,46.8],farEdge(-27.6,-.23),farEdge(-23,-.23),[-25,47.8],'#83817c');
+  slab([-29.55,46.8],farEdge(-27.6),farEdge(-23),[-25,47.8],'#83817c');
   corner([-28.8,46.8],farEdge(-26.55),farEdge(-23),[-25,47.8],false);
   path(farEdge(-23),farEdge(-9),[-9.7,55.9],[-25,47.8],6,17,'#ae9985');
   for(const [a,b] of [[-23,-17],[-17,-3],[-3,16.8]]){

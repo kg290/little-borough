@@ -106,4 +106,31 @@ test('real sockets share one room, own movement, enforce seats, and release memb
   const [m1,m2]=await Promise.all([join(9,'BANER'),join(10,'BANER')]);
   await until(()=>m1.peers.has(m2.id)&&m2.peers.has(m1.id),'public meet still works');
   assert.equal(m1.peers.size,2);
+  const origin=m1.peers.get(m1.id);
+  const car={x:origin.x,y:origin.y,fx:1,fy:0,mode:'car',model:'sport',paint:4,seat:true,lamps:3};
+  m1.step(1,0,0,{pose:car});
+  await until(()=>m2.peers.get(m1.id).seat,'passenger seat opens');
+  const seat={...car,seat:false,passenger:m1.id};
+  m2.step(1,0,0,{pose:seat});
+  await until(()=>m1.peers.get(m2.id).passenger===m1.id,'passenger boards');
+  const fast={...car,x:car.x+2.08,speed:150/3.6,steer:.45,braking:true,lamps:23,moving:true,level:5.7};
+  m1.step(2,0,0,{pose:fast});
+  await until(()=>m2.peers.get(m2.id).speed>41,'passenger reaches full speed');
+  for(const p of m2.peers.values())for(const k of ['model','paint','lamps','level','speed','steer','braking']){
+    assert.ok(typeof fast[k]==='number'?Math.abs(p[k]-fast[k])<.001:p[k]===fast[k],k);
+  }
+  m1.step(3,0,0,{pose:{...car,seat:false}});
+  await until(()=>!m2.peers.get(m2.id).passenger,'driver closes passenger seats');
+  assert.equal(m1.peers.get(m2.id).mode,'walk');
+  assert.equal(m2.peers.get(m2.id).speed,0);
+  m2.step(2,0,0,{pose:{x:origin.x,y:origin.y,mode:'walk'}});
+  m1.step(4,0,0,{pose:car});
+  await until(()=>m2.peers.get(m1.id).seat,'driver opens seats again');
+  m2.step(3,0,0,{pose:seat});
+  await until(()=>m2.peers.get(m2.id).passenger===m1.id,'passenger boards again');
+  await m1.leave();
+  await until(()=>!m2.peers.has(m1.id),'driver leaves the room');
+  assert.equal(m2.peers.get(m2.id).passenger,null);
+  assert.equal(m2.peers.get(m2.id).mode,'walk');
+  assert.equal(m1.corrections+m2.corrections,0);
 });

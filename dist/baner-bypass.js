@@ -18,6 +18,10 @@ const near=(x,y)=>x>-752&&x< -556&&y> -512&&y< -168;
 const level=new WeakMap();
 export function bypassHeight(s){
   const p=s.player;
+  if(Number.isFinite(s.drive?.level)){
+    level.set(p,s.drive.level>0);
+    return s.drive.level;
+  }
   if(!near(p.x,p.y)){
     level.delete(p);
     return 0;

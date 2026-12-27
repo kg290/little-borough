@@ -3,7 +3,7 @@ import test from 'node:test';
 import {guideSnapshot} from '../scripts/baner-guide-snapshot.mjs';
 import {availability,puneNow,searchGuide,walks} from '../dist/baner-guide.js';
 import {publicWay,segment} from '../dist/baner-world.js';
-import {westHalf} from '../dist/baner-amar.js';
+import {roadExtent} from '../dist/baner-amar.js';
 
 const {guide,map,paths}=guideSnapshot();
 const {all,byId,buildings}=guide;
@@ -16,8 +16,11 @@ test('every core route arrives on walkable ground clear of traffic and walls',()
   const failures=[];
   for(const p of core){
     const [x,y]=p.approach;
-    const road=roads.find(r=>r.poly.some((b,i)=>i&&segment(x,y,r.poly[i-1],b)[2]<
-      (r.id===103404832?westHalf(y,r.width):r.width/2)));
+    const road=roads.find(r=>r.poly.some((b,i)=>{
+      if(!i)return false;
+      const a=r.poly[i-1],side=(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
+      return segment(x,y,a,b)[2]<roadExtent(r,y,side);
+    }));
     if(road)failures.push(p.name+' on '+road.id);
     assert.ok(paths.canWalk(x,y),p.name);
     for(const {id,approach:start} of amar.gates){

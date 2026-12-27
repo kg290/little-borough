@@ -26,7 +26,7 @@ import {blockWalls,blockGround} from './baner-blocks.js';
 import {rearWalls,rearFixtures} from './baner-rear.js';
 import {counterFixtures,counterGround} from './baner-core-boards.js';
 
-import {amarGround,front,west,westSlope,parkingRows,scooterRows,autoRows} from './baner-amar.js';
+import {amarGround,amarLayout,front,west,westSlope,parkingRows,scooterRows,autoRows} from './baner-amar.js';
 export {west};
 const onFront=x=>[x,front(x)];
 const onWest=y=>[west(y),y];
@@ -101,7 +101,10 @@ export function pavingBrush(c,p){
 }
 
 export function forecourtGround(c,p,view,roads){
-  const brush=pavingBrush(c,p),{path,slab}=brush;
+  const ground=pavingBrush(c,p),trim=amarLayout(roads)?.trimApron;
+  const fit=paint=>(a,b,d,e,...style)=>paint(trim(a),trim(b),trim(d),trim(e),...style);
+  const brush=trim?{...ground,path:fit(ground.path),slab:fit(ground.slab)}:ground;
+  const {path,slab}=brush;
   blockGround(view,path,slab);
   orchidGround(c,p,view);
   worksGround(c,p,view);
@@ -125,7 +128,7 @@ export function forecourtGround(c,p,view,roads){
   westernGround(view,brush);
   if(view.right< -92||view.left>133||view.top>116)return;
   path([-63,28],[-34,40],[-37,49],[-66,39],8,24,'#aba193');
-  amarGround(view,roads,brush);
+  amarGround(view,roads,ground);
   // The shopfronts have a dusty shoulder and a red paved parking apron.
   path([52,42],[85,58],[84,70],[50,55],8,34,'#ad987d');
   path([95,63],[128,72],[127,88],[92,74],11,28,'#ac957e');
@@ -404,7 +407,7 @@ export function forecourt(c,p,s,add,visible,person){
   if(!paintMeet(c,p,s,add,visible)){
     for(let i=0;i<6;i++)vehicle(...meetBay(i),-.39,1,'car',[1,6,0,5,12,3][i]);
   }
-  for(const [x,y,dx,dy,id] of [[west(-31.35)-1.62,-31.35,-.17,1,4],[9,36,.92,.4,0],[25,43,.92,.4,5],[5,58,1,.42,2]]){
+  for(const [x,y,dx,dy,id] of [[west(-31.35)-1.62,-31.35,-.17,1,4],[9,35.31,.92,.408,0],[25,42.44,.92,.406,5],[5,58,1,.42,2]]){
     vehicle(x,y,dx,dy,'car',id);
   }
   for(const [x,y,kind,variant] of [[-17.7,17.5,'post',1],[-26,16,'reader',0],[-22.2,-39,'post',1],[-18,-41,'walker',3],[19,31,'walker',2]]){

@@ -1,4 +1,4 @@
-// Run against a local preview. Usage: node scripts/test-hud.cjs http://127.0.0.1:4173 <output> [controls|map|indoor|phone|travel|rail|bus|sizes|guest]
+// Run against a local preview. Usage: node scripts/test-hud.cjs http://127.0.0.1:4173 <output> [controls|map|indoor|phone|travel|driving|rail|bus|sizes|guest]
 const assert=require('node:assert/strict');
 const {join}=require('node:path');
 const {existsSync,mkdirSync}=require('node:fs');
@@ -7,7 +7,7 @@ const url=new URL(process.argv[2]),out=process.argv[3];
 assert(out&&url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname),'Local URL and screenshot directory required');
 mkdirSync(out,{recursive:true});
 const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
-const suites=['controls','map','indoor','phone','travel','rail','bus','sizes','guest'];
+const suites=['controls','map','indoor','phone','travel','driving','rail','bus','sizes','guest'];
 const desktop=[1248,702,false],phone=[390,844,true],small=[320,600,true],wide=[568,320,true];
 async function run(browser,suite,[width,height,touch]){
   const context=await browser.newContext({viewport:{width,height},isMobile:touch,hasTouch:touch,reducedMotion:'reduce',acceptDownloads:false});
@@ -252,6 +252,56 @@ async function run(browser,suite,[width,height,touch]){
         await title('Pune');
       }
       await click('#close');await controls('returned');
+    }else if(suite==='driving'){
+      await game({time:9,dynamicWeather:false});
+      const option=name=>click($('#body .option').filter({hasText:name}).first());
+      const turn=()=>touch?click('#drive-view'):key('v');
+      const atSpeed=async min=>page.waitForFunction(limit=>{
+        const match=document.getElementById('speed').textContent.match(/(\d+) km\/h/);
+        return match&&Number(match[1])>=limit;
+      },min,{timeout:22000});
+      if(touch){
+        await click('#ride');await option('Driving options');
+        await click(btn('Auto-accelerate'));await click(btn('Resume game'));
+      }
+      await click('#ride');await option('Garage');
+      await click(btn('Coupé'));await click(btn('Paprika'));await shot('garage');
+      await click(btn('Drive Coupé'));await $('#speed').waitFor();
+      if(touch)await click('#pedal-gas');else await page.keyboard.down('w');
+      await atSpeed(112);
+      await controls('driving at speed');await shot('chase');
+      if(touch){
+        await click('#pedal-brake');
+        assert.equal(await $('#pedal-gas').getAttribute('aria-pressed'),'false');
+      }else await page.keyboard.up('w');
+      await turn();await $('#hud.cockpit').waitFor();await controls('dashboard');await shot('dashboard');
+      await turn();await $('#speed').waitFor();await shot('overview');
+      await turn();await shot('aerial');
+      await turn();await turn();
+      assert.equal(await $('#drive-view span').textContent(),'Dashboard');
+      if(touch){
+        const b=await $('#pedal-hand').boundingBox();
+        await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();
+      }else await page.keyboard.down('Space');
+      await $('#speed').filter({hasText:/\s0 km\/h/}).waitFor({timeout:12000});
+      if(touch)await page.mouse.up();else await page.keyboard.up('Space');
+      await settle();
+      if(touch){await click('#ride');await option('Instant replay');}
+      else await key('i');
+      await $('#studio .shot-seek').waitFor();await click(btn('Pause'));
+      // Reduced motion starts with one camera, without automatic cuts.
+      await click(btn('Chase'));await btn('Roadside').waitFor();
+      await controls('replay','#studio button');await shot('replay');
+      await click(btn('Exit'));await hidden('#studio');
+      if(touch){await click('#ride');await option('Driving options');await option('Recover vehicle');}
+      else await key('r');
+      await $('#toast').filter({hasText:'Back on the road'}).waitFor();
+      if(touch)await click('#action');
+      else{
+        await page.keyboard.down('s');await $('#speed').filter({hasText:/^R\s/}).waitFor();
+        await page.keyboard.up('s');await key('f');
+      }
+      await hidden('#speed');await controls('parked');
     }else if(suite==='travel'){
       await game();await click('#ride');await shot('rides');
       assert.equal(await $('.ride-choice').count(),9);
@@ -281,7 +331,17 @@ async function run(browser,suite,[width,height,touch]){
       for(let i=0;i<3;i++){await click('#drive-view');await controls('drive'+i);await shot('drive'+i);}
       await click('#stop-route');await hidden('#trip');
       await click('#action');await hidden('#speed');
-      await click('#trails');await click($('#body .option').first());await $('#trip').waitFor();
+      const choose=label=>click($('#body .option').filter({hasText:label}).first());
+      await click('#trails');await choose('Time trials');await choose('Amar Straight');
+      await $('#trip').waitFor();await controls('trial start');await shot('time-trial');
+      assert.equal(await $('#target').textContent(),'Amar Straight');
+      await click('#trip');await click(btn('End time trial'));await hidden('#trip');
+      await click('#trails');await choose('Taxi driver');await choose('Taste of Indore');
+      await $('#trip').waitFor();await controls('taxi pickup');
+      await click('#action');await settle();
+      await page.waitForFunction(()=>document.getElementById('target').textContent==='Taste of Indore');
+      await click('#trip');await click(btn('End taxi trip'));await hidden('#trip');
+      await click('#trails');await choose('Boost runs');await choose('Baner breakfast');await $('#trip').waitFor();
       await controls('street run');await shot('run');await click('#action');await click('#trip');
       await click(btn('End run'));await hidden('#trip');await controls('finished');
     }else if(suite==='bus'){
@@ -331,7 +391,7 @@ async function run(browser,suite,[width,height,touch]){
   try{
     for(const suite of process.argv.length>4?process.argv.slice(4):suites){
       assert(suites.includes(suite),'Unknown suite '+suite);
-      const screens=suite==='sizes'?[phone,desktop]:suite==='rail'?[small]:['guest','bus'].includes(suite)?[phone]:[desktop,phone,small,wide];
+      const screens=['sizes','driving'].includes(suite)?[phone,desktop]:suite==='rail'?[small]:['guest','bus'].includes(suite)?[phone]:[desktop,phone,small,wide];
       for(const size of screens)try{await run(browser,suite,size);}
       catch(error){console.error(suite,size[0],error.stack?.slice(0,680));failures++;}
     }

@@ -83,16 +83,16 @@ export function eastMarket(c,p,s,add,visible,panel,sprite){
     r(7,-7,4,7,'#718b28');r(6,-7,6,1,'#aaba4e');
   },.8,.55);
   // The boards face approaching pedestrians along Baner Road.
-  panel(66.8,62.15,14,g=>board(g,false),.96,-.29,20,'front-antarasnacks');
-  panel(75.4,65.95,14,g=>board(g,true),.95,-.33,20,'local-dalcha-rice');
-  for(const [x,y,variant,kind,fx] of [[63,55,2,'neighbor',1],[65,57.2,3,'student',1],[66.2,62,5,'reader',-1],
+  panel(66.8,61.5,14,g=>board(g,false),.96,-.29,20,'front-antarasnacks');
+  panel(75.4,65.24,14,g=>board(g,true),.95,-.33,20,'local-dalcha-rice');
+  for(const [x,y,variant,kind,fx] of [[63,55,2,'neighbor',1],[65,57.2,3,'student',1],[66.2,61.3,5,'reader',-1],
     [64.2,59.9,3,'walker',-1],[64.7,61,2,'student',-1],[81,62,3,'reader',1],[83,61,3,'neighbor',-1],
     [115,70.7,2,'server',1],[114.5,72,3,'reader',-1],[120.2,72,1,'neighbor',1],[121,72.8,2,'student',-1]]){
     sprite(x,y,()=>drawPerson(c,[0,0],{kind,variant,fx,fy:-.4,t,reduced:s.reduced,umbrella:s.rain&&y>61}));
   }
   for(const [x,y,dx,dy,id,kind] of [[58,57,-.44,-1,2],[59.3,57.6,-.34,-1,4],[60.8,58,-.3,-1,1],
-    [61.9,58.6,.22,-1,5],[78.8,66.55,.1,-1,2],[83,68.5,.82,.52,0,'auto'],
-    [95,73,.5,-1,3],[109,77,.91,.38,2,'car'],[115,80,.45,-1,1],[125,84,.33,-1,2]]){
+    [61.9,58.6,.22,-1,5],[79.9,66.95,.93,.4,2],[83,67.8,.9,.36,0,'auto'],
+    [95,72.5,.5,-1,3],[109,77,.91,.38,2,'car'],[115,80,.45,-1,1],[125,84,.33,-1,2]]){
     if(add.vehicle)add.vehicle(x,y,dx,dy,kind||'parked',id);
     else if(visible(x,y,55))add(x,y,()=>drawVehicle(c,p,x,y,dx,dy,kind||'parked',id));
   }

@@ -1,14 +1,10 @@
 import {Room} from '@colyseus/core';
-import {pose} from '../api/pune.js';
+import {pose,followDriver} from '../api/pune.js';
 import {WALK_HZ} from '../dist/baner-online-walk.js';
 import {carMeet} from '../dist/baner-car-meet.js';
 
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
 const differentScene=(a,b)=>a.room!==b.room||a.floor!==b.floor;
-const following=(rider,driver)=>Object.assign(rider,{
-  x:driver.x,y:driver.y,fx:driver.fx,fy:driver.fy,mode:'car',moving:driver.moving,
-  speed:driver.speed,braking:driver.braking,steer:driver.steer,seat:false
-});
 
 // Static identity travels on membership changes. Movement frames only carry
 // changed actors. Nothing in the simulation reads or writes persistent storage.
@@ -42,7 +38,7 @@ export class BanerRoom extends Room {
     const friend=others.find(p=>!p.offline&&!p.moving&&!p.passenger&&p.mode==='walk');
     const near=this.roomId==='BANER'?carMeet.approach:friend;
     const spawn=this.geometry.spawn(slot,near,others);
-    const actor={...spawn,id,slot,mode:'walk',outfit:'red',paint:0,seat:false,passenger:null,
+    const actor={...spawn,id,slot,mode:'walk',outfit:'red',paint:0,model:'sedan',lamps:0,level:0,seat:false,passenger:null,
       speed:0,braking:false,steer:0,ready:false,shot:0,revision:0,seq:0,offline:false};
     this.active.set(id,client.sessionId);
     this.players.set(client.sessionId,{client,actor,identity:{id,name,avatar,slot},
@@ -60,6 +56,7 @@ export class BanerRoom extends Room {
     this.roster();
   }
   roster(){
+    for(const p of this.players.values())if(p.actor.passenger)this.follow(p);
     const members=[...this.players.values()].filter(p=>p.online||p.actor.offline).map(p=>({...p.identity,...p.actor}));
     const at=performance.now(),now=Date.now();
     for(const p of this.players.values())if(p.online){
@@ -107,7 +104,23 @@ export class BanerRoom extends Room {
     }
     p.queue.length=0;
     p.actor.seq=p.accepted;
-    p.actor.moving=false;p.actor.sprinting=false;p.actor.speed=0;p.dirty=true;
+    if(!p.actor.passenger){p.actor.moving=false;p.actor.sprinting=false;p.actor.speed=0;}
+    p.dirty=true;
+  }
+  follow(p){
+    const a=p.actor,driver=[...this.players.values()].find(v=>v.actor.id===a.passenger);
+    if(driver?.online&&driver.actor.seat){
+      if(driver.dirty){followDriver(a,driver.actor);p.dirty=true;}
+      return;
+    }
+    this.disembark(p);
+  }
+  disembark(p){
+    const a=p.actor;
+    // The next client pose completes the short step from the car to the
+    // pavement. Until then a dropped driver must not leave a second moving car.
+    Object.assign(a,{passenger:null,seat:false,mode:'walk',speed:0,steer:0,moving:false,braking:false,lamps:0,level:0});
+    a.revision++;p.exiting=true;p.dirty=true;
   }
   control(p,state,transit){
     const a=p.actor;
@@ -119,20 +132,21 @@ export class BanerRoom extends Room {
       a.revision++;
     }
     a.paint=state.paint;a.outfit=state.outfit;a.ready=state.ready;
+    a.model=state.model;a.challenge=state.challenge;
     if(state.passenger){
       const list=[...this.players.values()].map(v=>v.actor);
       const driver=list.find(v=>v.id===state.passenger);
-      if(!driver?.seat||driver.offline||driver.passenger||driver.room||a.room)return false;
+      if(!driver?.seat||driver.mode!=='car'||driver.offline||driver.passenger||driver.room||a.room)return false;
       if(a.passenger!==driver.id&&(distance(a,driver)>14||Math.abs(driver.speed)>1.5||
         list.filter(v=>v.passenger===driver.id).length>=3))return false;
-      a.passenger=driver.id;
-      following(a,driver);
+      followDriver(a,driver);p.exiting=false;
       return true;
     }
     // Existing vehicles, trip animations and seats use the bounded legacy pose.
     // Walk / run never accept absolute coordinates for an ordinary step.
     const special=state.mode!=='walk'||transit||state.seated;
-    if(special||a.mode!=='walk'||a.seated||a.transit){
+    if(special||a.mode!=='walk'||a.seated||a.transit||p.exiting){
+      if(p.exiting&&!special&&distance(a,state)>24)return false;
       if(a.room&&state.mode!=='walk'||transit==='garage'&&(a.room!=='amar'||a.floor!==9)||
         transit&&transit!=='garage'&&a.room)return false;
       if(transit==='garage'&&!this.geometry.validPose({...state,transit}))return false;
@@ -140,7 +154,8 @@ export class BanerRoom extends Room {
       if(state.seated&&distance(a,state)>3)return false;
       Object.assign(a,{x:state.x,y:state.y,fx:state.fx,fy:state.fy,speed:state.speed,
         steer:state.steer,braking:state.braking,moving:state.moving,seated:state.seated,
-        mode:state.mode,seat:state.seat,transit,passenger:null});
+        mode:state.mode,seat:state.seat&&!transit,lamps:state.lamps,level:state.level,transit,passenger:null});
+      p.exiting=false;
     }
     return true;
   }
@@ -163,11 +178,7 @@ export class BanerRoom extends Room {
     }
     for(const p of this.players.values()){
       const a=p.actor;
-      if(a.passenger){
-        const driver=[...this.players.values()].find(v=>v.actor.id===a.passenger);
-        if(!driver?.actor.seat||driver.actor.offline){a.passenger=null;p.dirty=true;}
-        else if(driver.dirty){following(a,driver.actor);p.dirty=true;}
-      }
+      if(a.passenger)this.follow(p);
       if(p.dirty)changed.push(p);
     }
     // Publish starts/stops and turns on the next simulation tick. Cap regular
@@ -188,7 +199,8 @@ export class BanerRoom extends Room {
     const p=this.players.get(client.sessionId);
     if(!p?.online||p.client!==client)return;
     this.stop(client);
-    p.online=false;p.actor.offline=true;p.actor.seat=false;p.actor.passenger=null;
+    if(p.actor.passenger)this.disembark(p);
+    p.online=false;p.actor.offline=true;p.actor.seat=false;p.actor.challenge=null;
     this.roster();
     this.allowReconnection(client,15).catch(()=>{}); // expiry invokes onLeave
   }

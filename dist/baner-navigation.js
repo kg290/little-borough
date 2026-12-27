@@ -79,7 +79,8 @@ export function savedPin(spot){
   return {
     id:id??'pin:'+approach.join('/'),guideId,key,pin,stationId:station?.id??spot.stationId,
     name:name==='Dropped pin'?'Pin '+Math.round(approach[0])+' / '+Math.round(approach[1]):name,
-    subtitle:spot.subtitle||'Saved place',approach:approach.slice(),pos:(pos||approach).slice()
+    subtitle:spot.subtitle||'Saved place',approach:approach.slice(),pos:(pos||approach).slice(),
+    ...(spot.roadPin?{roadPin:true}:{})
   };
 }
 

@@ -77,7 +77,7 @@ export function createPhone(game,studio,friends){
   }
   function maps(){
     app('Maps');
-    const jam=congestion(s.time);
+    const jam=congestion(s.time,s.trafficDensity);
     el('h3',jam>.75?'Rush hour':jam>.33?'Traffic building':'Light traffic');
     el('p',jam>.75?'Expect queues on main roads. Try a metro connection.':'Explore the district. Use the star on the map to save any destination.');
     const bays=s.interiors?.fixtures?.amar;
@@ -91,7 +91,7 @@ export function createPhone(game,studio,friends){
     }
     if(onboard('Maps'))return;
     button('Open street map',game.child('Maps',maps,()=>openMap(null,{traffic:true})),body,'gold');
-    const here={name:location(),approach:pos()};
+    const here={name:location(),approach:pos(),roadPin:!!s.drive};
     const pinned=s.savedPlaces.some(p=>samePin(p,here));
     button(pinned?'Remove current pin':'Save current location',()=>{favorite(here);maps();});
     if(s.diversions?.length){

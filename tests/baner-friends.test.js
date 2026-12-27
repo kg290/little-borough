@@ -48,6 +48,39 @@ test('a passenger needs an open, nearby, stationary car and follows its departur
   assert.equal((await call(b,ride)).passenger,null);
 });
 
+test('the fallback meet carries vehicle details, a short challenge and the complete driver pose to riders',async()=>{
+  const {send,advance,now}=world(),sync=(key,extra)=>send({action:'sync',code:'BANER',key,pose:{...pose,...extra}});
+  const car={mode:'car',model:'sport',paint:5,seat:true,lamps:11,level:6.4};
+  const host=await sync(a,car),ride={passenger:host.id};
+  const rider=await sync(b,ride);
+  assert.equal(rider.peers[0].model,'sport');
+  const challenge=[5,now()+12000],moving={...car,challenge,steer:-.6,speed:150/3.6,moving:true};
+  await sync(a,moving);
+  assert.deepEqual((await sync(b,ride)).peers[0].challenge,challenge);
+  const copy=(await sync(a,moving)).peers[0];
+  for(const field of ['model','paint','lamps','level','speed','moving','steer'])assert.equal(copy[field],moving[field],field);
+  advance(13000);
+  await sync(a,{...moving,lamps:Infinity,model:'not a model'});
+  const clean=(await sync(b,ride)).peers[0];
+  assert.ok(!clean.challenge);
+  assert.equal(clean.model,'sedan');
+  assert.ok(!clean.lamps);
+});
+
+test('drive trials append to existing boards and retain distinct minimum times',async()=>{
+  const {send,advance}=world();
+  for(const [i,minimum] of [9,14,29].entries()){
+    const course=4+i,request={key:a,course};
+    const {ticket}=await send({...request,action:'start'});
+    advance(minimum*1000);
+    await assert.rejects(send({...request,action:'finish',ticket,elapsed:minimum-.01}),/Unverified/);
+    const board=await send({...request,action:'finish',ticket,elapsed:minimum});
+    assert.equal(board.scores[0].ms,minimum*1000);
+  }
+  assert.equal((await send({action:'board',key:a,course:3})).scores.length,0);
+  await assert.rejects(send({action:'board',key:a,course:7}),/Unknown run/);
+});
+
 test('the public meet caps simultaneous arrivals and releases vacated seats',async()=>{
   const {send}=world();
   const keys=Array.from({length:7},(_,n)=>n.toString(16).repeat(32));

@@ -144,6 +144,9 @@ nav{display:flex;align-items:center}
 #hud:has(#lens-tools[aria-expanded=true]) #speed{display:none}
 #speed{display:block;position:absolute;right:0;top:calc(100% + 11px);width:100%;padding:6px 0;text-align:center;
   font:18px/1 Pixel,monospace;color:var(--cream);background:var(--sign);box-shadow:var(--frame)}
+#speed.signal-left::before,#speed.signal-right::after{content:"";position:absolute;top:50%;margin-top:-5px;border:5px solid transparent}
+#speed.signal-left::before{left:1px;border-right:7px solid var(--sun)}
+#speed.signal-right::after{right:1px;border-left:7px solid var(--sun)}
 #tip,#toast{max-width:min(520px,65vw);left:50%;transform:translateX(-50%);padding:9px 14px;text-align:center;
   font-size:14px;font-weight:600;pointer-events:none}
 #tip{bottom:calc(var(--base) + 96px);display:flex;align-items:center;gap:18px;width:max-content}
@@ -597,6 +600,17 @@ select,input{min-height:44px;min-width:0;max-width:100%;padding:9px 12px;border-
 .shot-status{font:16px Pixel,monospace;color:#7f352c;min-height:21px;padding:2px}
 .shot-tools .rec{background:#9f4642;color:white}
 #studio .rec[aria-pressed=true]{background:#cb3f35;color:white}
+#studio .shot-tools.replay{display:flex;flex-wrap:wrap}
+#studio .replay button{min-height:44px}
+#studio .shot-seek{width:min(100%,480px);accent-color:var(--sign);margin:0}
+#sheet.drive-menu #body{grid-template-columns:minmax(0,1fr);gap:10px}
+#sheet.drive-menu .option{background:#fff8e5;border-color:#c79468;box-shadow:0 2px #d19a69}
+#sheet.drive-menu .option strong{font:18px/1.15 Pixel,system-ui}
+#sheet.drive-menu #body .row>button{flex:1;min-width:75px;padding-inline:7px}
+#sheet.drive-menu #body .option:is(:hover,:focus-visible){background:#ffe09b}
+.drive-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.drive-stats>div{display:grid;gap:7px;padding:10px 4px;background:#ffe29f;border-bottom:3px solid #cd9e53;text-align:center}
+.drive-stats strong{font:clamp(14px,3.8vw,20px)/1 Pixel,monospace}
 @media(max-width:550px){
  .shot-tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
  .shot-tools button{padding:4px;font-size:12px}
@@ -635,6 +649,20 @@ select,input{min-height:44px;min-width:0;max-width:100%;padding:9px 12px;border-
 .rank b:last-child{flex:none}
 #body .tuner strong{user-select:text;-webkit-user-select:text}
 .garage-colors{display:grid;gap:5px}
+.garage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#sheet.garage #body{grid-template-columns:minmax(0,1fr);gap:12px}
+#body .garage-grid button{display:grid;justify-items:center;gap:2px;min-width:0;position:relative;
+  border:2px solid #d2b790;border-radius:6px;background:#fff7e1;box-shadow:0 2px #ceb58c;padding:4px 6px 8px}
+#body .garage-grid button[aria-pressed=true]{background:#ffdf95;border-color:var(--ink);color:var(--ink);box-shadow:0 2px var(--ink)}
+#body .garage-grid button[aria-pressed=true]:after{content:'✓';position:absolute;top:6px;right:6px;background:var(--ink);
+  color:var(--gold);font-size:13px;line-height:18px;min-width:18px;border-radius:2px}
+.garage-grid strong{font:19px/1.2 Pixel,system-ui}
+.garage-grid canvas{width:min(100%,165px);height:auto;image-rendering:pixelated}
+.garage-grid small{font-variant-numeric:tabular-nums}
+@media(max-width:395px){
+  #sheet.driving-options #body .row[aria-label$=car],#sheet.driving-options #body .row[aria-label="Car model"]{
+    display:grid;grid-template-columns:1fr 1fr}
+}
 .garage-colors>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 #body .garage-colors button{padding:0;min-width:0;border:1px solid #2c203533;background:#eae1cc}
 #body .garage-colors button:before{content:"";width:25px;height:25px;background:var(--finish);border-radius:5px;box-shadow:inset 0 2px #fff4d852,inset 0 -4px #2c203533,0 0 0 1px #392a3d44}
@@ -1062,4 +1090,78 @@ select,input{min-height:44px;min-width:0;max-width:100%;padding:9px 12px;border-
 @media(max-height:640px),(max-width:680px){
   #profiles #browse-guide{margin-top:14px;font-size:17px;min-height:44px;padding:3px 11px 5px}
   #profiles #browse-guide canvas{width:30px;height:25px}
+}
+
+/* The driving controls stay under the same fingers when the toolbar folds. */
+#pedals{display:none}
+@media(min-width:761px) and (min-height:521px) and (pointer:fine){
+  #hud.driving:not(.at-speed,.cockpit,.minimal) #bar{grid-auto-flow:column;align-items:center;width:max-content}
+}
+#hud.driving:is(.at-speed,.cockpit) #bar nav{display:none}
+#hud.driving:is(.at-speed,.cockpit) #bar{left:auto;right:var(--right);transform:none;bottom:var(--base)}
+#hud.driving.cockpit #bar{bottom:calc(var(--base) + min(24dvh,130px))}
+#hud.driving:is(.at-speed,.cockpit) #bar #action{position:static}
+#sheet.driving-options #body{gap:14px;padding:16px;grid-template-columns:minmax(0,1fr)}
+#sheet.driving-options #body .row{margin:4px 0;gap:8px}
+#sheet.driving-options #body .row button{padding:6px 4px}
+#sheet.driving-options #body h3{font:19px/1.15 Pixel,system-ui}
+@media(max-width:760px),(pointer:coarse),(max-height:520px){
+  #hud.driver-input{--pedal:clamp(48px,14vw,72px);--pedal-height:clamp(54px,16vw,72px);--pedal-gap:10px;
+    --upper:calc(var(--base) + var(--pedal-height) + var(--pedal-gap))}
+  #hud.driver-input :is(#pad,#sprint){display:none}
+  #hud.driver-input #bar{display:contents}
+  #hud.driver-input #bar nav{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--upper) + 60px)}
+  #hud.driver-input #pedals{position:absolute;bottom:var(--base);left:var(--side);right:var(--right);display:grid;
+    grid-template-columns:var(--pedal) var(--pedal) 1fr var(--pedal) var(--pedal);
+    grid-template-rows:44px var(--pedal-height);gap:var(--pedal-gap);touch-action:none}
+  #hud.driver-input #pedals button,#hud.driving.driver-input #bar #action{
+    min-width:0;max-width:none;margin:0;gap:3px;padding:0 0 2px;touch-action:none;-webkit-touch-callout:none;
+    background:var(--paper);color:var(--ink);box-shadow:var(--frame),var(--case);font:14px/1 Pixel,system-ui;flex-direction:column}
+  #hud.driving.driver-input #bar #action{position:absolute;bottom:var(--upper);left:auto;right:var(--right);width:var(--pedal);height:44px}
+  #hud.driver-input #pedals svg{width:20px;height:20px}
+  #pedal-horn{grid-area:1/1}
+  #pedal-look{grid-area:1/2}
+  #pedal-hand{grid-area:1/4}
+  #pedal-left{grid-area:2/1}
+  #pedal-right{grid-area:2/2}
+  #pedal-brake{grid-area:2/4}
+  #pedal-gas{grid-area:2/5}
+  #hud.driver-input #pedals button:where(#pedal-horn,#pedal-look,#pedal-hand){
+    background:var(--sign);color:var(--paper);box-shadow:var(--frame),inset 0 2px #6a5260;gap:1px;font-size:12px}
+  #hud.driver-input #pedals :is(#pedal-horn,#pedal-look,#pedal-hand):focus-visible{outline-color:var(--gold)}
+  #hud.driver-input #pedals :is(#pedal-left,#pedal-right) svg{width:26px;height:26px}
+  #hud.driver-input #pedals button:where(#pedal-gas){background:var(--sun);box-shadow:var(--frame),var(--key)}
+  #hud.driver-input #pedals #pedal-brake svg{color:var(--accent)}
+  #hud.driver-input #pedals button[aria-pressed=true]{background:#ffb252;color:var(--ink);filter:none;
+    box-shadow:var(--frame),inset 0 4px #b75a37;transform:translateY(2px)}
+  #hud.driver-input .crew-badge{bottom:calc(var(--upper) + 134px)}
+  #hud.driver-input:is(.at-speed,.cockpit,.minimal) .crew-badge{bottom:calc(var(--upper) + 59px)}
+}
+@media(pointer:coarse) and (min-width:700px),(max-height:520px) and (min-width:700px),
+ (max-width:760px) and (min-width:700px){
+  #hud.driver-input #bar nav{bottom:var(--base)}
+  #hud.driver-input #bar nav button{width:clamp(44px,calc((100vw - var(--side) - var(--right) - 370px)/6),70px)}
+  #hud.driver-input .crew-badge{bottom:calc(var(--upper) + 59px)}
+}
+@media(max-height:520px) and (max-width:699px){
+  #hud.driver-input{--pedal:clamp(48px,calc((100vw - 268px)/4),72px)}
+  #hud.driver-input #bar nav{bottom:var(--base)}
+  #hud.driver-input #bar nav button{width:44px}
+  #hud.driver-input .crew-badge{bottom:calc(var(--upper) + 59px)}
+}
+@media(max-height:520px) and (max-width:659px){
+  #hud.driver-input #bar nav [role=group]:last-child{display:none}
+}
+@media(max-height:520px) and (max-width:449px){
+  #hud.driver-input #bar nav :is(#nearby,#metro){display:none}
+}
+@media(max-height:520px) and (max-width:359px){
+  #hud.driver-input #bar nav{display:none}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #hud.driver-input{--pedal-height:clamp(50px,16dvh,65px)}
+  #hud.driver-input #zoom #adjust-view{top:0;right:calc(100% + 12px);width:auto;grid-template-columns:repeat(5,44px)}
+  #hud.driver-input #zoom #adjust-view button{grid-column:auto;border-bottom:0}
+  #hud.driver-input:has(#lens-tools[aria-expanded=true]) #route-strip{visibility:hidden;pointer-events:none}
+  #hud.driver-input .crew-badge,#hud.driver-input:is(.at-speed,.cockpit,.minimal) .crew-badge{bottom:auto}
 }

@@ -10,7 +10,7 @@ export const eastWalls=[
   [[127,109],[153,119.6],'blue'],
   [[209,146.8],[229.3,155.3],'tin'],
   [[247,166],[264.5,172.9],'ivory'],
-  [[226,124.9],[237.1,126],'planter'],
+  [[226.75,124.14],[237.1,126],'planter'],
   [[241.5,126.4],[253.4,127.7],'planter']
 ];
 
@@ -63,8 +63,8 @@ export function eastBlock(c,p,s,add,visible,panel,sprite){
     add.light?.(x,y,4.6,'#ffe4af',.53);
   }
   // Sacks beside the covered delivery three-wheeler and the puncture shop.
-  panel(137.3,89.6,38,cargo,.94,.35);
-  panel(134.8,89.1,19,g=>{
+  panel(137.3,88.9,38,cargo,.94,.35);
+  panel(134.8,88.3,19,g=>{
     const r=rect(g);
     for(let i=0;i<5;i++){
       const x=i<3?-9+i*6:-6+(i-3)*6,y=i<3?0:-6;
@@ -73,12 +73,14 @@ export function eastBlock(c,p,s,add,visible,panel,sprite){
     }
   },.99,.15);
   panel(156.9,94.7,25,tyreStand,.93,.32);
-  person(135.4,89.5,'neighbor',4);person(151.3,94,'reader',2);
-  for(const [x,y,id] of [[143,92.1,5],[145,92.9,4],[148.8,94.3,3],[154.8,96.4,9],
-    [169.2,102.1,12],[170.5,102.6,7],[178.2,104.9,5],[179.8,105.8,9],[196.1,112.5,5],[198,113,1]]){
-    park(x,y,.5+Math.sin(id)*.25,-1,id);
+  person(135.4,88.7,'neighbor',4);person(151.3,94,'reader',2);
+  // Parallel parking where the shop wall runs close to the kerb.
+  for(const [x,y,id] of [[143,91.45,5],[145.6,92.42,4],[148.8,93.8,3],[154.8,95.35,9],
+    [169.2,101.03,12],[170.5,101.56,7],[178.2,104.6,5],[179.8,105.24,9],[196.1,111.79,5],[198,112.47,1]]){
+    if(x<150)park(x,y,.93,.37,id);
+    else park(x,y,.5+Math.sin(id)*.25,-1,id);
   }
-  for(const x of [144.2,147.7,149.8,153.6])plant(x,92.6+(x-144)*.35,Math.floor(x),1.2,'bush');
+  for(const x of [144.2,147.7,149.8,153.6])plant(x,91.1+(x-144)*.35,Math.floor(x),1.2,'bush');
   plant(153.8,95,32,.68);plant(137.7,77.1,34,2.27,'palm');
   // Stall canopy on the near side of the food hall.
   if(visible(166.4,99.4,65)&&!behind(166.4,99.4))stall(c,p,add,panel,166.4,99.4,'tent',t);

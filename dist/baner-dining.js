@@ -12,8 +12,8 @@ export const diningWalls=[
   [[638.9,229.4],[660.4,229.1],'divider'],[[664,228.96],[678.3,228.25],'divider'],
   [[618.8,251],[625.7,251],'compound'],
   [[1,-136],[1,-158],'compound'],[[1,-158],[2,-204],'compound'],
-  [[661,218.8],[674.6,218.8],'planter'],
-  [[661,212],[661,218.8],'rail']
+  [[661,217.5],[674.6,216.94],'planter'],
+  [[661,212],[661,217.5],'rail']
 ];
 
 // Follow the surveyed lane through the two bends at Modi Square. A pair of
@@ -122,7 +122,7 @@ export function diningGround(view,brush,roads){
     for(let x=636;x<691;x+=3.1)strip(x,238.5-(x-636)*.037,.11,4.7,'#f2e4cd8c');
     for(let i=0;i<9;i++)strip(583.2+i*2.75,237.6+i*.14,.13,5,'#ebe2d0af');
     strip(583.6,247.7,22.8,.32,'#807767');
-    strip(638.8,220.25,19.4,.27,'#7b6d61');strip(638.8,220.24,19.4,.12,'#ecddc6');
+    strip(638.8,219.1,19.4,.27,'#7b6d61');strip(638.8,219.09,19.4,.12,'#ecddc6');
   }
 }
 
@@ -421,7 +421,7 @@ function shops({park,person,plant,t},panel,add){
   person(616.6,246.3,'student',3,-1);person(614.5,246.7,'student',7,-1);
   plant(606.35,248.8,43,.85,'pot');
   for(const x of [609,615])add.light?.(x,249.35,4,'#ffc985',.7);
-  for(const x of [660.1,661.7,663.4,665.1])panel(x,218.25,17,g=>{
+  for(const x of [660.1,661.7,663.4,665.1])panel(x,216.9-(x-661)*.041,17,g=>{
     const r=rect(g);r(-9,-9,18,9,'#cb997b');r(-9,-10,18,1,'#d4b99d');
     r(-9,-14,1.8,14,'#61564c');r(-8,-14,16,.8,'#352f29');
   },1,0);
@@ -438,14 +438,14 @@ function shops({park,person,plant,t},panel,add){
   },-1,0);
   person(649,242.7,'reader',6);person(664.3,244.5,'student',2);person(684.5,244.3,'neighbor',4,-1);
   plant(690.5,242.6,223,1.1);
-  park(641.6,219.65,-.15,-1,6);park(650.7,219.75,1,0,0,'auto');
-  person(643.5,219.4,'student',3);person(655.2,219.4,'server',2,-1);
-  for(const x of [645.2,655.1])panel(x,220.1,6,g=>{
+  park(641.6,219.2,1,.01,6);park(634,218.4,1,.01,0,'auto');
+  person(643.5,219.03,'student',3);person(654.1,219.03,'server',2,-1);
+  for(const x of [645.2,655.1])panel(x,219.15,6,g=>{
     const r=rect(g);r(-.5,-11,1,11,'#675a49');r(-2.8,-12,5.6,8,'#f4e9d0');
     r(-2.5,-11,5,1.5,'#b8593e');for(let j=0;j<4;j++)r(-2,-9+j,4,.4,'#926c51');
   },1,0);
   panel(668.5,216.4,158,hotel,1,0);
-  for(const x of [663,668,671,674,676])plant(x,217.6,x,.81,'palm');
+  for(const x of [663,668,671,674,676])plant(x,217.5-(x-661)*.041,x,.81,'palm');
   for(const x of [641,646.8,656.4,672,604,593,586])
     add.light?.(x,x>620?219.6:248.9,4,'#ffe0a8',.63);
   for(const x of [584.4,586,590.5,597,598.6,605])

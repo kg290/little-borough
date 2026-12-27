@@ -139,7 +139,7 @@ export async function production(directory) {
   // Prebuilt deployments share the Git integration's headers but skip its build step.
   const {headers} = JSON.parse(await readFile(join(root, 'vercel.json'), 'utf8'));
   for(const folder of ['api','server','dist'])await mkdir(join(directory,folder),{recursive:true});
-  for(const file of ['api/pune.js','server/pune-store.js','server/online-ticket.js','dist/baner-avatars.js','dist/baner-profiles.js']){
+  for(const file of ['api/pune.js','server/pune-store.js','server/online-ticket.js','dist/baner-avatars.js','dist/baner-profiles.js','dist/baner-vehicles.js']){
     await copyFile(join(root,file),join(directory,file));
   }
   const {dependencies}=JSON.parse(await readFile(join(root,'package.json'),'utf8'));

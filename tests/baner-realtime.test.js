@@ -58,3 +58,18 @@ test('movement stalls at the last confirmed position, then resets after reconnec
   track.push({...spawn,x:23,revision:1},340);
   assert.equal(track.sample(285).x,23);
 });
+
+test('a turning car interpolates its heading, speed, steering and deck height without shrinking',()=>{
+  const track=peerTrack(),car={...spawn,mode:'car',model:'sport',moving:true,speed:38,steer:-.4,level:6.8};
+  track.push(car,10);
+  track.push({...car,x:3,fx:0,fy:1,steer:.6,speed:42,level:7},60);
+  const p=track.sample(35);
+  assert.equal(p.x,2);
+  assert.ok(Math.abs(p.fx-Math.SQRT1_2)<1e-6&&Math.abs(p.fy-Math.SQRT1_2)<1e-6);
+  assert.ok(Math.abs(p.steer-.1)<1e-6);
+  assert.equal(p.speed,40);
+  assert.equal(p.level,6.9);
+  const late=track.sample(400);
+  assert.equal(late.speed,0);
+  assert.equal(late.x,3);
+});

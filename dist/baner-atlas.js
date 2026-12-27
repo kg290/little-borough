@@ -10,9 +10,10 @@ import {icon} from './play-art.js';
 export function routePreview(origin,direct,plan,mode){
   const car=mode==='cab'||mode==='drive';
   const points=!car?direct:!plan?[]:mode==='cab'
-    ?[...plan.pickup,...plan.drive,...plan.dropoff]:[...plan.drive,...plan.dropoff];
+    ?[...plan.pickup,...plan.drive,...plan.dropoff]:plan.drive.slice();
   const length=routeLength(origin,points);
-  return {points,length,eta:car?'':travelTime(mode,length)};
+  const walk=mode==='drive'&&points.length?routeLength(points.at(-1),plan.dropoff):0;
+  return {points,length,eta:walk>5?'Walk '+metres(walk):car?'':travelTime(mode,length)};
 }
 
 function path(c,poly){
@@ -93,9 +94,9 @@ function paint(c,map,k,outline,rect,mini=false){
 
 export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]}){
   let cabRoute;
-  function cab(from,to){
-    cabRoute??=createCabRoutes(map,paths);
-    return cabRoute(from,to);
+  function cab(from,to,driver,roadPin){
+    cabRoute??=createCabRoutes(map,paths,s.traffic?.diversion);
+    return cabRoute(from,to,driver,roadPin);
   }
   const stations=rail.pins;
   const corridors=map.roads.filter(r=>r.width>=7&&r.kind!=='rail'&&r.access!=='private');
@@ -192,7 +193,7 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
     }else if(small)drawPatch(c,cx,cy);
     else c.drawImage(base,...rect);
     if(!small&&conditions){
-      const peak=congestion(s.time);
+      const peak=congestion(s.time,s.trafficDensity);
       c.save();c.globalAlpha=.87;c.lineCap='round';
       for(const road of corridors){
         const load=peak*(road.kind==='trunk'||road.width>=12?1:road.width>=9?.74:.51);
@@ -445,7 +446,8 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
       ticket.onclick=station?()=>rail.plan(station):null;
       if(station)ticket.textContent=station===rail.nearest(...origin)?'Metro destinations':'Take metro to '+station.short;
       const mode=s.drive?'Drive':{walk:'Walk',bike:'Cycle',auto:'Auto'}[s.mode]||'Walk';
-      const route=routePreview(origin,direct,plan,s.drive?'drive':s.mode);
+      const driving=s.drive&&!here&&!options.currentTrip;
+      const route=routePreview(origin,direct,driving?cab(origin,approach,s,selected.roadPin):plan,s.drive?'drive':s.mode);
       const ride=routePreview(origin,direct,plan,'cab');
       const name=info.querySelector('h3');
       name.textContent=item.name+(item.stall?(item.stall.open>.65?' · Open':' · Closed'):'');
@@ -588,7 +590,7 @@ export function createAtlas(map,s,places,paths,travel,close,grid,rail={pins:[]})
           select(closest);
         }else if(paths.region.contains(...pos)){
           const approach=paths.canWalk(...pos)?pos:paths.nearest(...pos);
-          if(approach)select({name:'Dropped pin',subtitle:'Baner',pos,approach});
+          if(approach)select({name:'Dropped pin',subtitle:'Baner',pos,approach,roadPin:true});
         }
       }
     });

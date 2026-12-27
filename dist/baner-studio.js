@@ -1,4 +1,7 @@
 import {clamp,unproject} from './baner-world.js';
+import {driveView} from './baner-drive-view.js';
+import {drivingBearing,setBearing,viewTurn} from './baner-camera.js';
+import {createDriveFilm,driveShots} from './baner-drive-film.js';
 import {drawSelfie} from './baner-portrait.js';
 import {createGallery,download} from './baner-gallery.js';
 
@@ -21,16 +24,17 @@ export function createStudio(game){
   const {canvas,s,keys,paths,button,el,body,sheet,close,release,cameraView,audio,message,location,clock}=game;
   const get=id=>document.getElementById(id);
   const camera=get('camera'),controls=get('studio'),self=get('selfie'),fx=get('filter');
-  const gallery=createGallery(game),shots=[];
+  const gallery=createGallery(game),shots=[],tape=createDriveFilm();
   const layer=document.createElement('canvas');
   let selfie=false,filter=0,film=null,recording=null,clip=null,drag=null;
-  let needsFrame=false,queuedShot=null;
+  let needsFrame=false,queuedShot=null,reel=null;
   function overlay(active){
     s.photo=active;get('hud').hidden=active;get('toast').hidden=true;
-    controls.hidden=!film;camera.hidden=!active||!!film;
+    controls.hidden=!film&&!reel;camera.hidden=!active||!!film||!!reel;
     release();canvas.focus({preventScroll:true});
   }
   function photo(value){
+    if(reel){exitReplay();if(!value)return;}
     if(film)exit();
     overlay(value);
     if(!value){selfie=false;filter=0;sync();}
@@ -66,6 +70,7 @@ export function createStudio(game){
     message(permanent?(group?'Group photo':'Photo')+' saved · Phone → Gallery':'Gallery is available for this session only.');
   }
   function compose(){
+    if(s.filmActor)s.filmActor=null;
     if(!s.photo&&!recording)return;
     const {width:w,height:h}=canvas;
     const c=canvas.getContext('2d');
@@ -81,7 +86,7 @@ export function createStudio(game){
       const {output,ctx,start}=recording;
       ctx.drawImage(canvas,0,0,output.width,output.height);
       const seconds=Math.floor((performance.now()-start)/1000);
-      if(film)film.record.textContent='■ Stop '+seconds+'s';
+      (reel||film).record.textContent='■ Stop '+seconds+'s';
       if(seconds>=90)stopRecording();
     }
   }
@@ -89,6 +94,8 @@ export function createStudio(game){
     sheet('Film studio','handset app',back);
     el('h3','Pune on film');
     if(clip)button('Download last clip',()=>download(clip.blob,clip.name),body,'gold');
+    if(tape.duration()&&!locked())button('Replay last '+tape.duration().toFixed(1)+'s',replay,body,'gold');
+    else if(!locked())el('small','Drive for two seconds to unlock replay. Press I on the road or come back here.');
     if(game.getRoom()||s.metro||s.passenger||s.bus||game.racing()){
       el('p','Head outside and finish your trip to set up a city shot.');return;
     }
@@ -99,10 +106,102 @@ export function createStudio(game){
     const soundtrack=s.sound?'Game sounds and playing radio are included where supported.':'Sound is off. Your clip will be silent.';
     el('small',clipType()&&canvas.captureStream?'Record up to 90 seconds. '+soundtrack+' Stop to download.':'This browser supports live shots. Clip export needs canvas recording support.');
   }
+  const locked=()=>!!(s.roomId||s.taxi||s.metro||s.bus||s.passenger||game.getRoom?.()||game.racing?.()||game.online?.());
+  function replay(){
+    if(reel||film||s.photo||locked()){
+      message('Replay is available outside in solo play, between trips and timed runs.');
+      return false;
+    }
+    const video=tape.play(s);
+    if(!video){message('Drive for two seconds to start a replay.');return false;}
+    close();
+    const p=reel={...video,elapsed:0,first:true,paused:false,rate:1,view:s.reduced?1:0};
+    controls.replaceChildren();
+    p.status=el('div','',controls,'shot-status');
+    p.status.setAttribute('role','timer');
+    p.seek=el('input','',controls,'shot-seek');
+    p.seek.type='range';p.seek.min='0';p.seek.max=String(p.duration);p.seek.step='.05';p.seek.value='0';
+    p.seek.setAttribute('aria-label','Replay position in seconds');
+    p.seek.oninput=()=>seek(Number(p.seek.value));
+    const bar=el('div','',controls,'shot-tools replay');
+    const tool=(title,fn)=>button(title,()=>{fn();canvas.focus({preventScroll:true});},bar);
+    tool('Exit',exitReplay);
+    p.play=tool('Pause',pauseReplay);
+    p.reset=tool('Restart',()=>{seek(0);pauseReplay();});
+    p.mode=tool('',cycleShot);
+    p.speed=tool('',cycleRate);
+    p.record=tool('Export',exportReplay);
+    p.record.className='rec';
+    p.record.disabled=!clipType()||!canvas.captureStream;
+    p.record.title=p.record.disabled?'This browser cannot record canvas video':'Record from the beginning and download the clip';
+    overlay(true);replayLabels();return true;
+  }
+  function replayLabels(){
+    const p=reel;
+    p.mode.textContent=p.view?driveShots[p.view]:'Auto shots';
+    p.mode.title='Switch camera (V)';
+    p.play.textContent=p.elapsed>=p.duration?'Again':p.paused?'Play':'Pause';
+    p.speed.textContent=p.rate===1?'1×':p.rate===.5?'½×':'¼×';
+    p.speed.title='Change playback speed (S)';
+    p.speed.setAttribute('aria-pressed',String(p.rate<1));
+    p.seek.disabled=p.play.disabled=p.reset.disabled=p.speed.disabled=!!(recording||p.exporting);
+  }
+  function exitReplay(){
+    if(!reel)return;
+    stopRecording();reel.street?.snap();reel=null;
+    audio.street?.(null);overlay(false);controls.replaceChildren();
+  }
+  function seek(t){
+    if(recording||reel.exporting)return;
+    reel.elapsed=clamp(t,0,reel.duration);reel.paused=true;reel.first=false;
+    replayLabels();
+  }
+  function pauseReplay(){
+    if(recording||reel.exporting)return;
+    if(reel.elapsed>=reel.duration){reel.elapsed=0;reel.first=true;}
+    reel.paused=!reel.paused;replayLabels();
+  }
+  function cycleRate(){
+    if(recording||reel.exporting)return;
+    reel.rate=reel.rate===.25?1:reel.rate/2;replayLabels();
+  }
+  function cycleShot(){
+    reel.view=(reel.view+1)%driveShots.length;replayLabels();
+  }
+  function exportReplay(){
+    if(recording){stopRecording();return;}
+    if(reel.record.disabled||reel.exporting)return;
+    // Start the recorder only after the first replay frame has replaced
+    // the current image. A scrubbed preview never leaks into the export.
+    reel.exporting=true;reel.first=true;reel.paused=false;reel.elapsed=0;replayLabels();
+  }
+  function renderReplay(dt,street,grid){
+    if(!reel)return;
+    if(locked()){exitReplay();return;}
+    const p=reel,bearing=viewTurn,w=canvas.clientWidth,h=canvas.clientHeight;
+    if(p.paused&&p.pausedAt===p.elapsed&&p.lastView===p.view&&p.w===w&&p.h===h)return;
+    p.pausedAt=p.paused?p.elapsed:null;p.lastView=p.view;p.w=w;p.h=h;
+    if(!p.first&&!p.paused)p.elapsed=Math.min(p.duration,p.elapsed+dt*p.rate);
+    p.first=false;p.street=street;
+    const {state,shot,yaw}=p.frame(p.elapsed,driveShots[p.view],w&&h?w/h:16/9);
+    try{
+      setBearing(drivingBearing(Math.cos(yaw),Math.sin(yaw)));
+      street.draw(state);
+      audio.street?.(p.paused?null:state,grid);
+      p.seek.value=String(p.elapsed);
+      const label=shot+' · '+p.elapsed.toFixed(1)+' / '+p.duration.toFixed(1)+'s';
+      if(p.label!==label){p.status.textContent=label;p.label=label;}
+      if(p.exporting){p.exporting=false;record();replayLabels();}
+      compose();
+      if(!p.paused&&p.elapsed>=p.duration){
+        p.paused=true;stopRecording();replayLabels();
+      }
+    }finally{setBearing(bearing);}
+  }
   function enter(follow){
     close();
     film={follow,rate:1,elapsed:null,paused:false,sunset:false,before:{zoom:s.zoom,time:s.time,
-      rain:s.rain,wet:s.wet,night:s.night,view:s.dashboard?'dashboard':s.overview?'overview':'street'}};
+      rain:s.rain,wet:s.wet,night:s.night,view:driveView(s)}};
     cameraView('overview');s.lens={x:s.player.x,y:s.player.y};
     controls.replaceChildren();
     film.status=el('div','',controls,'shot-status');film.status.setAttribute('role','status');
@@ -158,6 +257,7 @@ export function createStudio(game){
     film=null;drag=null;cameraView(view);overlay(false);controls.replaceChildren();
   }
   function track(dt){
+    if(!s.photo&&s.drive&&!s.passenger&&!game.online?.())s.filmActor=tape.capture(s);
     if(!film)return;
     if(film.sunset&&s.time>=19.7){film.sunset=false;labels();}
     if(film.elapsed!==null){
@@ -200,6 +300,15 @@ export function createStudio(game){
   function key(e,k){
     if(k==='escape'||k==='c'){e.preventDefault();photo(false);return;}
     if(e.target.tagName==='BUTTON'&&(k==='enter'||k===' '))return;
+    if(reel){
+      if(k==='arrowleft'||k==='arrowright'){
+        e.preventDefault();seek(reel.elapsed+(k==='arrowleft'?-1:1));return;
+      }
+      if(e.repeat)return;
+      const action={i:exitReplay,v:cycleShot,s:cycleRate,r:exportReplay,' ':pauseReplay,enter:pauseReplay};
+      if(Object.hasOwn(action,k)){e.preventDefault();action[k]();}
+      return;
+    }
     if(film){
       if(['a','d','w','s','shift','arrowleft','arrowright','arrowup','arrowdown',' '].includes(k)){e.preventDefault();keys.add(k);}
       if(['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k))manual();
@@ -210,7 +319,8 @@ export function createStudio(game){
     }else if(k==='enter')snap(true);
   }
   function record(){
-    if(recording||!film)return;
+    const session=reel||film;
+    if(recording||!session)return;
     let stream,detach;
     try{
       const output=document.createElement('canvas');
@@ -236,33 +346,35 @@ export function createStudio(game){
         detach?.();
         stream.getTracks().forEach(track=>track.stop());
         if(!chunks.length){
-          if(film)film.status.textContent='No frames captured · Try a local video at Biz Bay B-102';
+          if(reel===session||film===session)session.status.textContent='No frames captured · Try recording again.';
           else message('No frames captured · Import a video at Biz Bay B-102.');
           return;
         }
         clip={blob:new Blob(chunks,{type:mimeType}),duration:(performance.now()-started)/1000,
           name:'Pune - '+Date.now()+(mimeType.includes('mp4')?'.mp4':'.webm')};
         download(clip.blob,clip.name);
-        if(film)film.status.textContent='Clip ready · Also available in Film';
+        if(reel===session||film===session)session.status.textContent='Clip ready · Also available in Film';
       };
       recorder.onerror=()=>{stopRecording();message('Recording stopped by this browser.');};
       recorder.start(1000);
       recording={recorder,start:performance.now(),output,ctx};
-      film.record.setAttribute('aria-pressed','true');
+      session.record.setAttribute('aria-pressed','true');
     }catch{
       detach?.();
       stream?.getTracks().forEach(track=>track.stop());
-      film.status.textContent='Recording is unavailable in this browser.';
+      session.status.textContent='Recording is unavailable in this browser.';
     }
   }
   function stopRecording(){
+    if(reel?.exporting){reel.exporting=false;replayLabels();}
     if(!recording)return;
     if(recording.recorder.state!=='inactive')recording.recorder.stop();
     recording=null;
     if(film){film.record.textContent='● Record';film.record.setAttribute('aria-pressed','false');}
+    if(reel){reel.record.textContent='Export';reel.record.setAttribute('aria-pressed','false');replayLabels();}
   }
   return {photo,snap,compose,track,key,zoom,openFilm,stopRecording,gallery:gallery.show,photos:gallery,
-    lastClip:()=>clip,
+    lastClip:()=>clip,replay,renderReplay,replaying:()=>!!reel,replayLength:tape.duration,
     delta:dt=>dt*(film?.rate??1),clockDelta:dt=>film?.sunset?dt*.16:undefined,
     drone:()=>film&&!film.follow,savedWeather:()=>film?.before,
     savedView:()=>film?(film.before.view==='overview'?'overview':'street'):null};

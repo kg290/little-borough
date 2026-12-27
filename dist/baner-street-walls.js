@@ -7,7 +7,7 @@ import {crosswindRoofCut} from './baner-crosswind.js';
 import {commerciaRoofCut} from './baner-commercia.js';
 import {imperiaRoofCut} from './baner-imperia.js';
 import {sumatiRoofCut} from './baner-sumati.js';
-import {viewAxes,viewTurn} from './baner-camera.js';
+import {viewAxes,viewTurn,overheadOpacity} from './baner-camera.js';
 import {cache,surface} from './baner-canvas.js';
 import {clamp,exterior,metroHeight} from './baner-world.js';
 
@@ -318,6 +318,7 @@ export function streetWalls(){
           // When the camera grazes an outside corner, the edge can project
           // down the middle of the screen without crossing the player ray.
           if(!base&&depth<distance*.61)opacity*=clamp((depth/distance-.46)/.15,0,1);
+          if(base)opacity*=overheadOpacity(cam,col,depth);
           opacity*=corner;
           if(opacity<.01)continue;
           const pos=(a*l+(z*m-a*l)*t)*depth;

@@ -27,7 +27,9 @@ import {highStreet} from './baner-highstreet.js';
 import {vendors} from './baner-vendors.js';
 import {shrineVerge} from './baner-shrines.js';
 import {blockVerge} from './baner-blocks.js';
-import {roadLevel} from './baner-bypass.js';
+import {roadLevel,bypassHeight} from './baner-bypass.js';
+import {roadShoulder} from './baner-amar.js';
+import {bodies,vehicles} from './baner-vehicles.js';
 
 const random=n=>{const a=Math.sin(n*.781)*41763.873;return a-Math.floor(a);};
 const templates=new WeakMap();
@@ -61,7 +63,7 @@ export function streetTemplate(road){
     const id=road.id+i*31,d=gap*(i+.15+.65*random(id));
     if(d>length-2)break;
     const side=road.oneway?-1:(i%2?1:-1);
-    const [x,y]=at(d,side*(road.width/2+1.2));
+    const [x,y]=at(d,side*(road.width/2+roadShoulder(road)+1.2));
     const k=random(id+1),light=wide&&i%4===1;
     // Leave some wide-road bays empty. Only surveyed blocks place vendors.
     if(light||!wide||k>=.14)props.push({x,y,id,kind:light?'lamp':k<.8?'tree':'scooter'});
@@ -127,26 +129,42 @@ export const customVerge=(x,y)=>shrineVerge(x,y)||blockVerge(x,y)||x>=-51&&x<49&
   x>=265&&x<=375&&Math.abs(y-61-.35*x)<26||
   x>=280&&x<=311&&y>=-459&&y<=-334||x>=327&&x<=337&&y>=-410&&y<=-372;
 
-export function updateTraffic({player,mode,traffic,t,reduced,time,drive,bus,walkers},cab){
+export function updateTraffic(state,cab){
+  const {player,mode,traffic,t,reduced,time,drive,bus,walkers,trafficDensity}=state;
+  const z=bypassHeight(state);
+  let focus;
   const moving=cab?[[cab.x,cab.y,1.07,2.5]]:[];
+  if(cab&&z)moving[0].push(z);
   walkers?.blockers?.(t,moving);
+  const parked=state.parkedCar;
+  if(parked&&mode==='walk'&&t-parked.at<1){
+    const body=bodies[parked.model]||bodies.sedan;
+    moving.push([parked.x,parked.y,body.width,body.half,parked.level,parked.fx,parked.fy]);
+  }
   const walker=cab?.person||(!cab?.occupied&&player);
   if(bus?.coach)moving.push([bus.coach.x,bus.coach.y,1.5,5.9]);
-  else if(drive)moving.push([player.x,player.y,...(mode==='car'?[1.12,2.55]:[.55,1.25])]);
+  else if(drive){
+    const body=vehicles[drive.model]||vehicles[mode]||vehicles.sedan;
+    const {x,y,fx,fy}=player;
+    focus={x,y,fx,fy,z,width:body.width,speed:drive.speed,top:body.top,
+      accel:drive.throttle>0&&!drive.braking?body.accel*drive.throttle:0,horn:t-state.hornAt<.7&&t>=state.hornAt};
+    moving.push([x,y,body.width+.04,body.half+.04,z,fx,fy]);
+  }
   else if(walker){
-    moving.push([walker.x,walker.y,!cab&&mode==='auto'?1.7:.7]);
+    const width=!cab&&mode==='auto'?1.7:.7;
+    moving.push(z?[walker.x,walker.y,width,width,z]:[walker.x,walker.y,width]);
     // Vehicles already on the stripes finish crossing before the beacon
     // grants a walk phase. A driver on this street never stops itself.
     if((mode==='walk'||mode==='bike')&&crossingActive(walker)&&crossingClear(traffic))
       moving.push(crossingZone);
   }
-  traffic.begin(reduced?0:t,moving,time);
+  traffic.begin(reduced&&!drive?0:t,moving,time,state.activity?.density??trafficDensity,focus,player);
 }
 
 export function streets(c,roads,point,state,night,add,glow,visible,cab){
   const players=state.playerScreens||[state.screen];
   const t=state.reduced?0:state.t;
-  updateTraffic(state,cab);
+  if(!state.drive||state.passenger)updateTraffic(state,cab);
   function streetlight(x,y){
     const [u,v]=point(x,y);
     if(players.some(([x,y])=>Math.abs(u+7-x)<=18&&Math.abs(v-y)<=55))return;
@@ -191,7 +209,7 @@ export function streets(c,roads,point,state,night,add,glow,visible,cab){
         if(kind==='walk')pedestrian(c,u,v,walker(state,id,dx,dy,motion));
         else{
           c.globalAlpha*=motion.opacity;
-          if(players.some(([x,y])=>Math.abs(u-x)<(kind==='bus'?48:20)&&v>y-5&&v<y+26))c.globalAlpha=.4;
+          if(players.some(([x,y])=>Math.abs(u-x)<(kind==='bus'?48:kind==='truck'?38:20)&&v>y-5&&v<y+26))c.globalAlpha=.4;
           paintTraffic(c,overviewVehicle(trafficPoint,x,y),x,y,dx,dy,kind,id,night,null,
             state.reduced?{...motion,t:0,distance:0}:motion,state.rain);
         }
@@ -207,6 +225,13 @@ export function walker(state,id,fx,fy,motion){
 }
 
 export function roadTraffic(road,t,visible,state,paint){
+  if(state.filmActor){
+    const draw=paint;
+    paint=(x,y,dx,dy,kind,id,motion)=>{
+      state.filmActor(road,x,y,dx,dy,kind,id,motion);
+      draw(x,y,dx,dy,kind,id,motion);
+    };
+  }
   state.traffic.draw(road,visible,paint,state.bus?.coach);
   state.walkers(road,t,visible,paint,state);
 }

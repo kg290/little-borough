@@ -1,19 +1,21 @@
 import {clamp,distance,segment} from './baner-world.js';
-import {west,westHalf} from './baner-amar.js';
+import {west,westHalf,roadShoulder} from './baner-amar.js';
 import {plazaObstacles} from './baner-plaza.js';
 import {blockObstacles} from './baner-blocks.js';
 
 const lane=103404832;
 // Start and end x coordinates and the clear strip's offset from the road.
-const bays=new Map([[239844585,[-1,34,7.45]],[250162145,[-6,15,5.1]]]);
+const bays=new Map([[239844585,[-1,34,7.92]],[250162145,[-6,15,5.51]]]);
+// Share the lost pavement width across both walking lines, leaving space at doors.
+const pathShift=road=>roadShoulder(road)*2/3;
 const random=n=>{const v=Math.sin(n*.739)*41763.873;return v-Math.floor(v);};
 
 // Allow space for staff and parking on the shop aprons. The plaza shares
 // the same positions and footprints as its painted vehicles and people.
 const occupied=[
-  [135.4,89.5],[143,92.1],[145,92.9],[148.8,94.3],[151.3,94],[154.8,96.4],[156.9,94.7],
-  [166.1,99.4],[167.4,101],[169.2,102.1],[170.5,102.6],[171,100.8],[172,103.2],
-  [176.6,103],[178.2,104.9],[179.8,105.8],[196.1,112.5],[198,113],
+  [135.4,88.7],[143,91.45],[145.6,92.42],[148.8,93.8],[151.3,94],[154.8,95.35],[156.9,94.7],
+  [166.1,99.4],[167.4,101],[169.2,101.03],[170.5,101.56],[171,100.8],[172,103.2],
+  [176.6,103],[178.2,104.6],[179.8,105.24],[196.1,111.79],[198,112.47],
   [161.6,127],[163.2,127.5],[165,131.6],[166.5,129.4],[171,130.1],[178.3,132.7],
   [181.7,133.9],[184.7,135.5],[187.6,137],[196.6,143.6,2.6],[203,142.5,2.6],
   [239,158],[240.4,158.5],[242,160],[240.2,125.6],[252.2,134.3,2.6],
@@ -80,7 +82,7 @@ function junctions(roads){
     for(const a of road.poly)for(const {road:other,i} of byNode.get(a.join())||[]){
       if(road.id===other.id)continue;
       const gap=a[0]>120&&a[0]<370&&Math.abs(a[1]-45-a[0]*.4)<20?1.42:.55;
-      for(const b of [other.poly[i-1],other.poly[i+1]])if(b)mouths.push({a,b,r:other.width/2+gap});
+      for(const b of [other.poly[i-1],other.poly[i+1]])if(b)mouths.push({a,b,r:other.width/2+roadShoulder(other)+gap});
     }
     return ([x,y])=>mouths.some(({a,b,r})=>x>=Math.min(a[0],b[0])-r&&x<=Math.max(a[0],b[0])+r&&
       segment(x,y,a,b)[2]<r);
@@ -92,7 +94,7 @@ function junctions(roads){
 function pavement(road,at,station,side,offset){
   const [x,y]=at(station,0),[u,v]=at(station-2,0),[l,h]=at(station+2,0);
   const length=Math.hypot(l-u,h-v)||1,dx=(l-u)/length,dy=(h-v)/length;
-  let width=road.width/2+offset;
+  let width=road.width/2+offset+pathShift(road);
   // The parked cars at the lawn and the opposite showroom leave just
   // one person’s width clear. Ease across the pavement around each bay.
   const bay=bays.get(road.id);
@@ -156,13 +158,13 @@ function shopWalk(points,door,dir){
 
 // A shopper peels away from the outer walking line on a shallow curve.
 // Stop short of the entrance, preserving the player's path to the counter.
-function visit(path,doors,at,paths,crossing){
+function visit(path,doors,at,paths,crossing,shift){
   for(const {p:door,station,depth,indore} of doors){
     const [x,y]=door;
     if(indore){
       // Between the Indore board and the side lane, the scooter row
       // leaves a short winding aisle instead of a continuous pavement.
-      const aisle=[[x+1.2,y+1.2],[176.4,104.23],[177.5,103.85],[178.6,103.25],[180.9,102.9]];
+      const aisle=[[x+1.2,y+1.2],[176.4,104.23],[177.5,103.75],[178.6,103],[180.9,102.9]];
       if(aisle.every((p,i)=>!crossing(p)&&paths.clear(i?aisle[i-1]:door,p)))return shopWalk(aisle,door,-1);
       continue;
     }
@@ -173,14 +175,14 @@ function visit(path,doors,at,paths,crossing){
     // Ranade's doorway is right on the walking line. Stand a pace to
     // the side there, rather than stepping back into the through walkers.
     const [,,dx,dy]=at(station,0),narrow=depth<7.5;
-    const target=narrow?at(station-dir*1.35,-6.12).slice(0,2):[x-dy*1.35,y+dx*1.35];
+    const target=narrow?at(station-dir*1.35,-6.12-shift).slice(0,2):[x-dy*1.35,y+dx*1.35];
     if(!paths.clear(target,door))continue;
     const lane=path.points.filter(p=>(station-p.station)*dir>clamp(depth-6,3,6)).map(p=>p.p);
     if(lane.length<2)continue;
     if(dir<0)lane.reverse();
     // Try an earlier turn if a row of parked vehicles blocks the near side.
     for(const lead of narrow?[2.2]:[1.1,4.5]){
-      const points=lane.slice(),base=lane.at(-1),control=at(station-dir*lead,-6.26);
+      const points=lane.slice(),base=lane.at(-1),control=at(station-dir*lead,-6.26-shift);
       if(((control[0]-base[0])*dx+(control[1]-base[1])*dy)*dir<0)continue;
       for(let i=1;i<=6;i++){
         const f=i/6,q=1-f;
@@ -253,7 +255,7 @@ function plan(road,paths,template,crossings,stops,places){
       distance(inner.points[0].p,outer.points[0].p)<1.6&&random(id+13)<.36;
     if(!stop&&doors.length){
       const local=doors.filter(p=>p.station>=start-.8&&p.station<end+.8);
-      if(local.length)outer=visit(outer,local,at,paths,crossing);
+      if(local.length)outer=visit(outer,local,at,paths,crossing,pathShift(road));
     }
     for(const [i,path] of [inner,outer].entries()){
       if(!path)continue;

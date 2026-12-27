@@ -158,7 +158,7 @@ let tile,clouds,lastLight,bearing,compose,lastCam,lastTerrain,lastGrid,activePro
 export function drawSky(c,w,h,horizon,s,cam,terrain,grid){
   activeProjection=cam?.project;
   const rows=Math.min(h,Math.ceil(horizon)+2);
-  if(rows<1||w<1){drop=0;skyline=null;return;}
+  if(horizon<1||rows<1||w<1){drop=0;skyline=null;return;}
   const extra=cam&&terrain&&grid?Math.round(Math.min(h*.145,cam.focal*.16)):0;
   if(!tile||tile.width!==w||tile.height!==rows+extra||clouds.length!==w*rows){
     tile=document.createElement('canvas');tile.width=w;tile.height=rows+extra;
