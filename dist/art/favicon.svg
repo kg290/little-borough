@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <title>Little Borough</title>
+  <path fill="#241f38" d="M2 0h12v1h1v1h1v12h-1v1h-1v1H2v-1H1v-1H0V2h1V1h1z"/>
+  <path fill="#392a3d" d="M2 0h12v1h1v1h1v11h-1v1h-1v1H2v-1H1v-1H0V2h1V1h1z"/>
+  <path fill="#69465a" d="M2 0h12v1H2zM1 1h1v1H1zm13 0h1v1h-1z"/>
+  <path fill="#bd684e" d="M2 12h5v1H2zM8 12h5v1H8zM13 11h1v1h-1z"/>
+  <path fill="#fff3cf" d="M2 3h2v7h3v2H2z"/>
+  <path fill="#ffcd6a" fill-rule="evenodd" d="M8 3h5v1h1v3h-1v1h1v3h-1v1H8zM10 5v2h2V5zM10 8v2h2V8z"/>
+  <path fill="#fff3bf" d="M5.5 4h1v1H7v1h-.5v1h-1V6H5V5h.5z"/>
+</svg>

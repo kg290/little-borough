@@ -134,6 +134,7 @@ export async function production(directory) {
     if (!html.includes('<style>') || !html.includes('data-build=') || !html.includes(boot) || !html.includes(analytics)) throw Error('Unexpected template for ' + page);
     await writeFile(join(site, page), html);
   }
+  await copyFile(join(dist, 'favicon.ico'), join(site, 'favicon.ico'));
   await copyFile(csv, join(site, 'baner-locations.csv'));
   await writeFile(join(site, 'release.json'), JSON.stringify({build, source:source.build, modules}) + '\n');
   // Prebuilt deployments share the Git integration's headers but skip its build step.
